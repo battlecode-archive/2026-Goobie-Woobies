@@ -9,7 +9,7 @@ public class MapData {
     RobotController rc;
     int[][] map;
 
-    public MapData() {
+    MapData() {
         rc = Robot.rc;
         map = new int[Robot.W][Robot.H];
     }
@@ -17,7 +17,7 @@ public class MapData {
     final static int SEEN_BIT = 1;
     final static int CHEESE_MINE_BIT = 2;
 
-    public void fill() throws GameActionException {
+    void fill() throws GameActionException {
         MapInfo[] locs = rc.senseNearbyMapInfos();
         for (MapInfo mi : locs) {
             MapLocation mloc = mi.getMapLocation();
@@ -32,11 +32,11 @@ public class MapData {
         }
     }
 
-    public boolean visited(int x, int y) {
+    boolean visited(int x, int y) {
         return (map[x][y] & SEEN_BIT) == SEEN_BIT;
     }
 
-    public void debugBits(int x, int y) {
+    void debugBits(int x, int y) {
         int value = map[x][y];
 
         System.out.println("Debug for location (" + x + ", " + y + "):");

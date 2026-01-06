@@ -9,8 +9,8 @@ import battlecode.common.RobotController;
 import battlecode.common.Team;
 
 public abstract class Robot {
-    public static final Random rng = new Random(6147);
-    public static final Direction[] directions = {
+    static final Random rng = new Random(6147);
+    static final Direction[] directions = {
             Direction.NORTH,
             Direction.NORTHEAST,
             Direction.EAST,
@@ -20,20 +20,21 @@ public abstract class Robot {
             Direction.WEST,
             Direction.NORTHWEST,
     };
-    public static String indicatorString = ""; // append to this through the turn
-    public static int turnCount = 0;
-    public static RobotController rc;
-    public static int H, W;
-    public static Team opponent;
-    public static Team team;
-    public static int visionRadiusSquared;
-    public static int visionAngle;
+    static String indicatorString = ""; // append to this through the turn
+    static int turnCount = 0;
+    static RobotController rc;
+    static int H, W;
+    static Team opponent;
+    static Team team;
+    static int visionRadiusSquared;
+    static int visionAngle;
 
-    public static MapLocation centerLoc;
+    static MapLocation centerLoc;
 
-    public static Explore explore;
+    static Explore explore;
+    static CommsKing commsking;
 
-    public Robot(RobotController rc) {
+    Robot(RobotController rc) throws GameActionException {
         Robot.rc = rc;
         H = rc.getMapHeight();
         W = rc.getMapWidth();
@@ -45,20 +46,25 @@ public abstract class Robot {
         centerLoc = new MapLocation(W / 2, H / 2);
 
         explore = new Explore();
+        commsking = new CommsKing();
     }
 
-    public void generalBeforeTurn() throws GameActionException {
+    void generalBeforeTurn() throws GameActionException {
         indicatorString = "";
         explore.mapData.fill();
     }
 
-    public void generalAfterTurn() throws GameActionException {
+    void generalAfterTurn() throws GameActionException {
         rc.setIndicatorString(indicatorString);
     }
 
-    public abstract void beforeTurn() throws GameActionException;
+    abstract void beforeTurn() throws GameActionException;
 
-    public abstract void afterTurn() throws GameActionException;
+    abstract void afterTurn() throws GameActionException;
 
-    public abstract void runTurn() throws GameActionException;
+    abstract void runTurn() throws GameActionException;
+
+    static void write(int index, int value) throws GameActionException {
+        rc.writeSharedArray(index, value);
+    }
 }
