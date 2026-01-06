@@ -23,11 +23,11 @@ public class MapData {
             MapLocation mloc = mi.getMapLocation();
             int x = mloc.x;
             int y = mloc.y;
-            map[x][y] |= SEEN_BIT;
+            map[x][y] |= SEEN_BIT; // Set the seen bit
 
-            int cm = map[x][y] &= CHEESE_MINE_BIT;
+            int cm = map[x][y] & CHEESE_MINE_BIT; // Grab the cheese mine bit value
             if (mi.hasCheeseMine() && cm == 0) {
-                map[x][y] |= CHEESE_MINE_BIT;
+                map[x][y] |= CHEESE_MINE_BIT; // Set the cheese mine bit
             }
         }
     }
