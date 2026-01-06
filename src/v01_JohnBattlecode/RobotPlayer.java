@@ -14,9 +14,11 @@ public class RobotPlayer {
         while (true) {
             Robot.turnCount++;
             try {
+                r.generalBeforeTurn();
                 r.beforeTurn();
                 r.runTurn();
                 r.afterTurn();
+                r.generalAfterTurn();
             } catch (GameActionException e) {
                 System.out.println("GameActionException");
                 e.printStackTrace();
