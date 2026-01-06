@@ -37,8 +37,8 @@ public class CommsKing {
         int xSlot = index * 2;
         int ySlot = xSlot + 1;
 
-        rc.writeSharedArray(xSlot, loc.x);
-        rc.writeSharedArray(ySlot, loc.y);
+        Robot.write(xSlot, loc.x);
+        Robot.write(ySlot, loc.y);
     }
 
     MapLocation readLocation(int index) throws GameActionException {
