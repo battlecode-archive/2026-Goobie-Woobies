@@ -29,8 +29,8 @@ public class RatKing extends Robot {
     }
 
     public boolean tryBuild(MapLocation loc) throws GameActionException {
-        if (rc.canBuildRobot(loc)) {
-            rc.buildRobot(loc);
+        if (rc.canBuildRat(loc)) {
+            rc.buildRat(loc);
             return true;
         }
         return false;
