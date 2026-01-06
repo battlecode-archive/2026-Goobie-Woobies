@@ -3,19 +3,29 @@ package v01_JohnBattlecode;
 import battlecode.common.*;
 
 public class RobotPlayer {
-    static RobotController rc;
-
-    static int turnCount = 0;
-
     @SuppressWarnings("unused")
     public static void run(RobotController rc) throws GameActionException {
-        RobotPlayer.rc = rc;
-
         Robot r = switch (rc.getType()) {
             case BABY_RAT -> new BabyRat(rc);
             case RAT_KING -> new RatKing(rc);
             case CAT -> throw new RuntimeException("We own a cat now apparently.");
         };
-        r.run();
+
+        while (true) {
+            Robot.turnCount++;
+            try {
+                r.beforeTurn();
+                r.runTurn();
+                r.afterTurn();
+            } catch (GameActionException e) {
+                System.out.println("GameActionException");
+                e.printStackTrace();
+            } catch (Exception e) {
+                System.out.println("Exception");
+                e.printStackTrace();
+            } finally {
+                Clock.yield();
+            }
+        }
     }
 }
