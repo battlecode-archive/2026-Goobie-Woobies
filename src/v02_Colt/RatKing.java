@@ -1,42 +1,47 @@
 package v02_Colt;
 
-import battlecode.common.*;
-import v02_Colt.UnitModules.CheeseManager;
+import battlecode.common.Direction;
+import battlecode.common.GameActionException;
+import battlecode.common.MapLocation;
+import battlecode.common.RobotController;
+import v02_Colt.States.RatKing.CheesingState;
+import v02_Colt.States.RatKing.ExploringState;
+import v02_Colt.States.State;
 import v02_Colt.UnitModules.Comms;
-import v02_Colt.UnitModules.MapData;
-import v02_Colt.Movement.MovementManager;
 
 /**
  * Rat king unit implementation.
  * Handles exploration and cheese collection, and can build baby rats.
  */
 public class RatKing extends Robot {
-
-    public State state;
+    State currentState;
     public MapLocation mineLocation;
 
-    /**
-     * Enumeration of possible states for a rat king.
-     */
-    public enum State {
-        /** Exploring the map for cheese mines */
-        EXPLORING,
-        /** Collecting cheese from a mine */
-        CHEESING,
-    }
+    // State instances
+    public final ExploringState exploringState;
+    public final CheesingState cheesingState;
 
     /**
      * Constructs a new RatKing.
+     *
      * @param rc The RobotController for this robot
      * @throws GameActionException if initialization fails
      */
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
-        state = State.EXPLORING;
+
+        // Initialize all states
+        exploringState = new ExploringState(this);
+        cheesingState = new CheesingState(this);
+
+        // Start in exploring state
+        currentState = exploringState;
+        currentState.transitionTo();
     }
 
     /**
      * Called before each turn for rat king specific logic.
+     *
      * @throws GameActionException if an action fails
      */
     @Override
@@ -45,74 +50,15 @@ public class RatKing extends Robot {
     }
 
     /**
-     * Main turn logic for rat king.
-     * Executes the appropriate behavior based on current state.
-     * @throws GameActionException if an action fails
-     */
-    @Override
-    public void turn() throws GameActionException {
-//        state = calculateState();
-        switch (state) {
-            case State.EXPLORING -> runExploration();
-            case State.CHEESING -> runCheesing();
-        }
-    }
-
-    /**
-     * Calculates the current state based on game conditions.
-     * @return The state the rat king should be in
-     */
-    public State calculateState() {
-        return State.EXPLORING;
-    }
-
-    /**
-     * Executes exploration behavior.
-     * Searches for cheese mines and moves towards them.
-     * @throws GameActionException if movement fails
-     */
-    public void runExploration() throws GameActionException {
-        if (mineLocation != null && !rc.getLocation().equals(mineLocation)) {
-            MovementManager.fuzzyMove(mineLocation);
-        }
-        for (MapInfo info : MapData.getMapInfos()) {
-            if (info.hasCheeseMine()) {
-                mineLocation = info.getMapLocation();
-                MovementManager.fuzzyMove(mineLocation);
-                state = State.CHEESING;
-            }
-        }
-    }
-
-    /**
-     * Executes cheese collection behavior.
-     * Moves to the cheese mine and collects cheese when ready.
-     * @throws GameActionException if movement or action fails
-     */
-    public void runCheesing() throws GameActionException {
-        if (mineLocation != null && !rc.getLocation().equals(mineLocation)) {
-            MovementManager.fuzzyMove(mineLocation);
-        } else if (mineLocation == null) {
-            state = State.EXPLORING;
-        }
-        if (rc.isActionReady()) {
-            for (MapInfo info : MapData.getMapInfos()) {
-                if (info.getCheeseAmount() > 0) {
-                    CheeseManager.tryGrabCheese(info.getMapLocation());
-                }
-            }
-        }
-    }
-
-    /**
      * Called after each turn for rat king specific logic.
-     * Writes location to shared array and attempts to build baby rats.
+     *
      * @throws GameActionException if an action fails
      */
     @Override
     void afterTurn() throws GameActionException {
         Debug.addIndicatorString("slime");
 
+        // Attempt to build a baby rat towards the center of the map
         MapLocation myLoc = rc.getLocation();
         Direction toCenter = myLoc.directionTo(Robot.centerLoc);
         MapLocation potentialBuildLoc = myLoc.add(toCenter).add(toCenter);
@@ -123,7 +69,51 @@ public class RatKing extends Robot {
 
         }
 
+        // Update my (rat king) location in shared array
         Comms.writeLocation(Comms.ratKingIndex);
     }
 
+    /**
+     * Main turn logic for rat king.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    public void turn() throws GameActionException {
+        decideTurnStartingState();
+
+        currentState.runState();
+    }
+
+    /**
+     * Decide whether to stay in current state, or switch to a different state.
+     * <p>
+     * While state transitions are still handled within states themselves, this acts as a global override for
+     * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
+     */
+    private void decideTurnStartingState() {
+        boolean evilAhhCondition = false;
+        if (evilAhhCondition) {
+            currentState = cheesingState;
+        }
+    }
+
+    /**
+     * Transitions to a new state.
+     * <p>
+     * When transitioning, calling code MUST RETURN IMMEDIATELY AFTER THIS CALL.
+     *
+     * @param newState       The state to transition to
+     * @param runImmediately If true, runs the new state immediately this turn.
+     *                       If false, only transitions (state will run next turn).
+     * @throws GameActionException if transition fails
+     */
+    public void transitionTo(State newState, boolean runImmediately) throws GameActionException {
+        currentState = newState;
+        currentState.transitionTo();
+
+        if (runImmediately) {
+            currentState.runState();
+        }
+    }
 }

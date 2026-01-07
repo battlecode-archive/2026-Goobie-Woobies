@@ -1,42 +1,48 @@
 package v02_Colt;
 
-import battlecode.common.*;
-import v02_Colt.Movement.MovementManager;
+import battlecode.common.GameActionException;
+import battlecode.common.RobotController;
+import v02_Colt.States.BabyRat.*;
+import v02_Colt.States.State;
 
 /**
  * Baby rat unit implementation.
  * Handles exploration, combat, cheese collection, and rushing behaviors.
  */
 public class BabyRat extends Robot {
-    public State state;
+    State currentState;
 
-    MapLocation exploreTarget;
-
-    /**
-     * Enumeration of possible states for a baby rat.
-     */
-    public enum State {
-        /** Exploring the map */
-        EXPLORING,
-        /** Engaging in combat */
-        COMBAT,
-        /** Collecting cheese */
-        CHEESING,
-        /** Rushing to a target */
-        RUSHING
-    }
+    // State instances
+    public final ExploringState exploringState;
+    public final CombatState combatState;
+    public final CheesingState cheesingState;
+    public final RushingState rushingState;
+    public final ReturnCheeseState returnCheeseState;
 
     /**
      * Constructs a new BabyRat.
+     *
      * @param rc The RobotController for this robot
      * @throws GameActionException if initialization fails
      */
     public BabyRat(RobotController rc) throws GameActionException {
         super(rc);
+
+        // Initialize all states
+        exploringState = new ExploringState();
+        combatState = new CombatState();
+        cheesingState = new CheesingState();
+        rushingState = new RushingState();
+        returnCheeseState = new ReturnCheeseState();
+
+        // Start in exploring state
+        currentState = exploringState;
+        currentState.transitionTo();
     }
 
     /**
      * Called before each turn for baby rat specific logic.
+     *
      * @throws GameActionException if an action fails
      */
     @Override
@@ -45,68 +51,52 @@ public class BabyRat extends Robot {
     }
 
     /**
-     * Main turn logic for baby rat.
-     * Calculates state and executes the appropriate behavior.
-     * @throws GameActionException if an action fails
-     */
-    @Override
-    public void turn() throws GameActionException {
-        state = calculateState();
-        switch (state) {
-            case State.EXPLORING -> runExploration();
-            case State.COMBAT -> runCombat();
-            case State.CHEESING -> runCheesing();
-            case State.RUSHING -> runRushing();
-        }
-    }
-
-    /**
-     * Calculates the current state based on game conditions.
-     * @return The state the baby rat should be in
-     */
-    public State calculateState() {
-        return State.EXPLORING;
-    }
-
-    /**
-     * Executes exploration behavior.
-     * Moves to random targets on the map.
-     * @throws GameActionException if movement fails
-     */
-    public void runExploration() throws GameActionException {
-        if (exploreTarget == null || rc.getLocation().isWithinDistanceSquared(exploreTarget, 4)) {
-            exploreTarget = new MapLocation(RNG.nextInt(W), RNG.nextInt(H));
-        }
-        MovementManager.bugnavMoveTo(exploreTarget);
-    }
-
-    /**
-     * Executes combat behavior.
-     */
-    public void runCombat() {
-
-    }
-
-    /**
-     * Executes cheese collection behavior.
-     */
-    public void runCheesing() {
-
-    }
-
-    /**
-     * Executes rushing behavior.
-     */
-    public void runRushing() {
-
-    }
-
-    /**
      * Called after each turn for baby rat specific logic.
+     *
      * @throws GameActionException if an action fails
      */
     @Override
     void afterTurn() throws GameActionException {
 
+    }
+
+    /**
+     * /**
+     * Main turn logic for baby rat.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    public void turn() throws GameActionException {
+        decideTurnStartingState();
+
+        currentState.runState();
+    }
+
+    /**
+     * Decide whether to stay in current state, or switch to a different state.
+     * <p>
+     * While state transitions are still handled within states themselves, this acts as a global override for
+     * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
+     */
+    private void decideTurnStartingState() {
+
+    }
+
+    /**
+     * Transitions to a new state.
+     *
+     * @param newState       The state to transition to
+     * @param runImmediately If true, runs the new state immediately this turn.
+     *                       If false, only transitions (state will run next turn).
+     * @throws GameActionException if transition fails
+     */
+    public void transitionTo(State newState, boolean runImmediately) throws GameActionException {
+        currentState = newState;
+        currentState.transitionTo();
+
+        if (runImmediately) {
+            currentState.runState();
+        }
     }
 }

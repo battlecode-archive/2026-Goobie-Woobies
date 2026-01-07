@@ -11,15 +11,14 @@ import v02_Colt.Robot;
  * Handles rat king location sharing and retrieval.
  */
 public class Comms {
-    static final int MAX_RAT_KINGS = GameConstants.MAX_NUMBER_OF_RAT_KINGS;
-    public static int ratKingIndex = 0;
-
-
-    /*
-        Shared Array Layout (64 slots, each 10 bits):
-index:        0
-        [ratKingIndex, ..............................................................................]
+    /**
+     * Shared Array Layout (64 slots, each 10 bits):
+     * [     0-10      , ............ , ]
+     * ratKingIndexes
      */
+
+    // either 0, 2, 4, 6, or 8 (with max 5 rat kings), changes depending on order it is spawned in compared to others
+    public static int ratKingIndex = 0;
 
     /**
      * Initializes Comms module.
@@ -29,25 +28,37 @@ index:        0
      */
     public static void init() throws GameActionException {
         if (Robot.rc.getType() == UnitType.RAT_KING) {
-            getIndex();
+            assignRatKingIndex();
         }
     }
 
     /**
-     * Gets and assigns an index for this rat king in the shared array.
+     * Finds and assigns the first available index for this rat king in the shared array.
      *
      * @throws GameActionException if communication fails
      */
-    public static void getIndex() throws GameActionException {
-        for (int i = 0; i < MAX_RAT_KINGS; i++) {
-            int xSlot = i * 2;
-            int ySlot = xSlot + 1;
-            if (Robot.rc.readSharedArray(xSlot) == 0 && Robot.rc.readSharedArray(ySlot) == 0) {
+    public static void assignRatKingIndex() throws GameActionException {
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (isMapLocSlotEmpty(i)) {
                 ratKingIndex = i;
                 writeLocation(i);
-                break;
+                return;
             }
         }
+    }
+
+    /**
+     * Checks if a MapLocation slot in the shared array is empty.
+     * MapLocations require two consecutive slots (x and y), so this checks both.
+     *
+     * @param index The MapLocation index to check (uses slots index*2 and index*2+1)
+     * @return true if both slots are empty (0), false otherwise
+     * @throws GameActionException if communication fails
+     */
+    private static boolean isMapLocSlotEmpty(int index) throws GameActionException {
+        int xSlot = index * 2;
+        int ySlot = xSlot + 1;
+        return Robot.rc.readSharedArray(xSlot) == 0 && Robot.rc.readSharedArray(ySlot) == 0;
     }
 
     /**
@@ -88,7 +99,7 @@ index:        0
     }
 
     /**
-     * Finds the closest rat king location from the shared array.
+     * Gets the closest rat king location from the shared array.
      *
      * @param loc The location to measure distance from
      * @return The location of the closest rat king, or null if none found
@@ -98,7 +109,7 @@ index:        0
         MapLocation closest = null;
         int closestDist = Integer.MAX_VALUE;
 
-        for (int i = 0; i < MAX_RAT_KINGS; i++) {
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             MapLocation rloc = readLocation(i);
             if (rloc == null)
                 continue;
