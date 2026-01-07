@@ -1,4 +1,4 @@
-package v02_Colt.Util.Fast;
+package v02_Colt.Fast;
 
 import battlecode.common.MapLocation;
 

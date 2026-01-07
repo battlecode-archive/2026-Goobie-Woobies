@@ -1,9 +1,6 @@
-package v02_Colt.Util;
+package v02_Colt.Movement;
 
-import battlecode.common.GameActionException;
-import battlecode.common.MapInfo;
-import battlecode.common.MapLocation;
-import battlecode.common.RobotController;
+import battlecode.common.*;
 import v02_Colt.Debug;
 
 import java.util.Arrays;
@@ -308,4 +305,6 @@ public class Pathfind {
         }
         return paths;
     }
+
+
 }

@@ -1,0 +1,238 @@
+package v02_Colt.Movement;
+
+import battlecode.common.*;
+import v02_Colt.Robot;
+import v02_Colt.UnitModules.MapData;
+
+/**
+ * Central interface for all movement algorithms.
+ * All movements from basic to bugnav should be called through here.
+ */
+public class MovementManager {
+    static final int PASSABLE = 0;
+    static final int IMPASSABLE = 1;
+
+    static int[] movementTypes;
+    static BugNav bugNav;
+    static boolean clockwisePriority = true;
+
+    /**
+     * Initializes MovementManager with the given clockwise priority.
+     * Should be called once during robot initialization.
+     */
+    public static void init(boolean clockwisePriority) {
+        MovementManager.clockwisePriority = clockwisePriority;
+        bugNav = new BugNav();
+    }
+
+    /**
+     * Updates the movement types for all directions based on current map state.
+     * Should be called at the start of each turn.
+     */
+    static public void update() throws GameActionException {
+        movementTypes = new int[9];
+        MapLocation myLoc = Robot.rc.getLocation();
+        for (Direction dir : Direction.allDirections()) {
+            if (Robot.rc.canMove(dir)) {
+                movementTypes[dir.ordinal()] = PASSABLE;
+            } else {
+                movementTypes[dir.ordinal()] = IMPASSABLE;
+            }
+        }
+        movementTypes[Direction.CENTER.ordinal()] = PASSABLE;
+    }
+
+    /**
+     * Gets the movement cost for a direction.
+     * @param dir The direction to check
+     * @return 0 for passable, Integer.MAX_VALUE for impassable
+     */
+    static int getMoveCost(Direction dir) {
+        if (movementTypes[dir.ordinal()] == PASSABLE) {
+            return 0;
+        } else {
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    /**
+     * Checks if a direction is passable.
+     * @param dir The direction to check
+     * @return true if passable, false otherwise
+     */
+    static public boolean canMove(Direction dir) {
+        return movementTypes[dir.ordinal()] == PASSABLE;
+    }
+
+    /**
+     * Moves in the specified direction if possible.
+     * @param dir The direction to move
+     */
+    static public void move(Direction dir) throws GameActionException {
+        if (dir == Direction.CENTER)
+            return;
+        if (Robot.rc.canMove(dir)) {
+            Robot.rc.move(dir);
+        }
+    }
+
+    /**
+     * Tries to move in the specified direction.
+     * @param dir The direction to move
+     * @return true if movement was successful, false otherwise
+     */
+    public static boolean tryMove(Direction dir) throws GameActionException {
+        if (Robot.rc.canMove(dir)) {
+            Robot.rc.move(dir);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Moves to a target location using BugNav pathfinding.
+     * @param target The target location
+     */
+    public static void bugnavMoveTo(MapLocation target) throws GameActionException {
+        bugNav.moveTo(target);
+    }
+
+    /**
+     * Moves to a target using fuzzy navigation (no pathfinding).
+     * Tries direct direction, then right, then left.
+     * @param target The target location
+     */
+    public static void fuzzyMoveTo(MapLocation target) throws GameActionException {
+        Direction dir = Robot.rc.getLocation().directionTo(target);
+        if (Robot.rc.canMove(dir)) {
+            Robot.rc.move(dir);
+            return;
+        }
+        dir = dir.rotateRight();
+        if (Robot.rc.canMove(dir)) {
+            Robot.rc.move(dir);
+            return;
+        }
+        dir = dir.rotateLeft();
+        if (Robot.rc.canMove(dir)) {
+            Robot.rc.move(dir);
+        }
+    }
+
+    /**
+     * Moves using fuzzy navigation in the specified direction.
+     * Tries directions in order based on clockwisePriority.
+     * @param dir The preferred direction
+     * @return The direction actually moved, or Direction.CENTER if no move occurred
+     */
+    public static Direction fuzzyMove(Direction dir) throws GameActionException {
+        for (Direction d : fuzzyDirs(dir)) {
+            if (tryMove(d)) {
+                return d;
+            }
+        }
+        return Direction.CENTER;
+    }
+
+    /**
+     * Moves using fuzzy navigation towards a location.
+     * @param loc The target location
+     * @return The direction actually moved, or Direction.CENTER if no move occurred
+     */
+    public static Direction fuzzyMove(MapLocation loc) throws GameActionException {
+        return fuzzyMove(Robot.rc.getLocation().directionTo(loc));
+    }
+
+    /**
+     * Returns an array of directions to try in order for fuzzy movement.
+     * Order depends on clockwisePriority setting.
+     * @param dir The preferred direction
+     * @return Array of directions to try in order
+     */
+    public static Direction[] fuzzyDirs(Direction dir) {
+        if (dir == Direction.CENTER) {
+            return new Direction[] {Direction.CENTER};
+        } else {
+            Direction right = dir.rotateRight();
+            Direction left = dir.rotateLeft();
+            Direction rightRight = right.rotateRight();
+            if (clockwisePriority) {
+                return new Direction[] {
+                    dir,
+                    right,
+                    left,
+                    rightRight,
+                    rightRight.opposite(),
+                    left.opposite(),
+                    right.opposite(),
+                    dir.opposite()
+                };
+            } else {
+                return new Direction[] {
+                    dir,
+                    left,
+                    right,
+                    rightRight.opposite(),
+                    rightRight,
+                    right.opposite(),
+                    left.opposite(),
+                    dir.opposite()
+                };
+            }
+        }
+    }
+
+    /**
+     * Returns a random direction.
+     * @return A random direction
+     */
+    public static Direction randomMove() throws GameActionException {
+        Direction[] dirs = Robot.DIRECTIONS;
+        return dirs[Robot.RNG.nextInt(dirs.length)];
+    }
+
+    /**
+     * Moves away from a location.
+     * @param loc The location to move away from
+     */
+    public static void moveAwayFromLoc(MapLocation loc) throws GameActionException {
+        Direction dir = Robot.rc.getLocation().directionTo(loc).opposite();
+        move(dir);
+    }
+
+    /**
+     * Moves in a circle around a location.
+     * @param loc The location to circle around
+     */
+    public static void moveInCircleAroundLoc(MapLocation loc) throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
+        int distToBuildLoc = myLoc.distanceSquaredTo(loc);
+        
+        if (distToBuildLoc == 0) {
+            MapLocation topLeft = loc.add(Direction.NORTHWEST);
+            bugnavMoveTo(topLeft);
+        } else if (distToBuildLoc == 1) {
+            Direction dirToCirclingLoc = myLoc.directionTo(loc);
+            move(dirToCirclingLoc.rotateRight().rotateRight());
+        } else if (distToBuildLoc == 2) {
+            Direction dirToCirclingLoc = myLoc.directionTo(loc);
+            MapLocation checkLoc1 = loc.add(dirToCirclingLoc.rotateRight());
+            MapLocation checkLoc2 = loc.add(dirToCirclingLoc.rotateRight().rotateRight());
+            boolean robotCloseAhead = false;
+            
+            for (RobotInfo bot : MapData.getAllBots()) {
+                MapLocation botLoc = bot.getLocation();
+                if (botLoc.equals(checkLoc1) || botLoc.equals(checkLoc2)) {
+                    robotCloseAhead = true;
+                    break;
+                }
+            }
+            if (robotCloseAhead) {
+                return;
+            }
+            move(dirToCirclingLoc.rotateRight());
+        } else {
+            bugnavMoveTo(loc);
+        }
+    }
+}

@@ -3,11 +3,15 @@ package v02_Colt;
 import java.util.Random;
 
 import battlecode.common.*;
+import v02_Colt.Movement.MovementManager;
+import v02_Colt.UnitModules.Comms;
+import v02_Colt.UnitModules.MapData;
 
-import javax.xml.stream.Location;
-
+/**
+ * Base class for all game units.
+ */
 public abstract class Robot {
-    public static final Random RNG = new Random(6147);
+    public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
             Direction.NORTH,
             Direction.NORTHEAST,
@@ -18,50 +22,76 @@ public abstract class Robot {
             Direction.WEST,
             Direction.NORTHWEST,
     };
-
+    /**
+     * Enumeration of buildable objects in the game.
+     */
     public enum Buildable {
+        /** A baby rat unit */
         BABY_RAT,
+        /** A rat trap */
         RAT_TRAP,
+        /** A cat trap */
         CAT_TRAP
     }
 
-    int turnCount = 0;
-    RobotController rc;
-    boolean clockwisePriority = true;
-    int H, W;
-    Team opponent;
-    Team team;
-    int visionRadiusSquared;
-    int visionAngle;
+    // Basic robot attributes
+    public static RobotController rc;
+    public static int turnCount = 0;
+    public static int H, W;
+    public static Team team;
+    public static Team opponent;
+    public static int visionRadiusSquared;
+    public static int visionAngle;
+    public static MapLocation centerLoc;
 
-    MapLocation centerLoc;
+    // Moreso game specific attributes
+    static boolean clockwisePriority = true;
 
-    Explore explore;
-    Comms comms;
-
+    /**
+     * Constructs a new Robot and initializes all modules.
+     * @param rc The RobotController for this robot
+     * @throws GameActionException if initialization fails
+     */
     Robot(RobotController rc) throws GameActionException {
-        this.rc = rc;
+        Robot.rc = rc;
         H = rc.getMapHeight();
         W = rc.getMapWidth();
         team = rc.getTeam();
         opponent = team.opponent();
         visionRadiusSquared = rc.getType().visionConeRadiusSquared;
         visionAngle = rc.getType().getVisionAngle();
-
         centerLoc = new MapLocation(W / 2, H / 2);
 
-        explore = new Explore(this);
-        comms = new Comms();
+        // Initialize all static modules that need it
+        MovementManager.init(clockwisePriority);
+        MapData.init();
+        Comms.init();
     }
 
+    /**
+     * Called before each turn for all units.
+     * Initializes debug, updates movement, and updates map data.
+     * @throws GameActionException if an action fails
+     */
     public void generalBeforeTurn() throws GameActionException {
-        explore.mapData.fill();
         Debug.init();
+        MovementManager.update();
+        MapData.updateTurn();
     }
 
+    /**
+     * Called after each turn for all units.
+     * Flushes debug output.
+     * @throws GameActionException if an action fails
+     */
     public void generalAfterTurn() throws GameActionException {
         Debug.flush();
     }
+
+    /**
+     * Main game loop. Runs continuously until the game ends.
+     * Handles exceptions and ensures proper turn progression.
+     */
     public void run() {
         while (true) {
             try {
@@ -83,163 +113,18 @@ public abstract class Robot {
         }
     }
 
+    /**
+     * Implemented by each unit separately, for any before turn specific logic the unit needs that another doesn't
+     */
     abstract void beforeTurn() throws GameActionException;
 
+    /**
+     * Implemented by each unit separately, for any after turn specific logic the unit needs that another doesn't
+     */
     abstract void afterTurn() throws GameActionException;
 
+    /**
+     * Implemented by each unit separately, for the main logic of the unit (running it's state machine)
+     */
     abstract void turn() throws GameActionException;
-
-    public boolean tryTurn(Direction dir) throws GameActionException {
-        if (rc.getDirection() == dir) return true;
-        if (rc.canTurn()) {
-            rc.turn(dir);
-            return true;
-        }
-        return false;
-    }
-
-    public boolean tryMove(Direction dir) throws GameActionException {
-        if (rc.canMove(dir)) {
-            rc.move(dir);
-            return true;
-        }
-        return false;
-    }
-
-    public Direction fuzzyMove(Direction dir) throws GameActionException {
-        for (Direction d : fuzzyDirs(dir)) {
-            if (tryMove(d)) {
-                return d;
-            }
-        }
-        return Direction.CENTER; // No move occurred
-    }
-
-    public Direction fuzzyMove(MapLocation loc) throws GameActionException {
-        return fuzzyMove(rc.getLocation().directionTo(loc));
-    }
-
-    public Direction[] fuzzyDirs(Direction dir) {
-        if (dir == Direction.CENTER) {
-            return new Direction[] {Direction.CENTER};
-        } else {
-            // Attempted optimization to reduce bytecode usage from method calls
-            // Can be optimized further by creating final arrays for each fuzzy scenario
-            Direction right = dir.rotateRight();
-            Direction left = dir.rotateLeft();
-            Direction rightRight = right.rotateRight();
-            if (clockwisePriority) {
-                return new Direction[] {
-                    dir,
-                    right,
-                    left,
-                    rightRight,
-                    rightRight.opposite(),
-                    left.opposite(),
-                    right.opposite(),
-                    dir.opposite()
-                };
-            } else {
-                return new Direction[] {
-                    dir,
-                    left,
-                    right,
-                    rightRight.opposite(),
-                    rightRight,
-                    right.opposite(),
-                    left.opposite(),
-                    dir.opposite()
-                };
-            }
-        }
-    }
-
-    public MapLocation[] fuzzyLocs(MapLocation loc, Direction dir) {
-        UnitType type = rc.getType();
-        if (type == UnitType.BABY_RAT) {
-            if (dir == Direction.CENTER) {
-                return new MapLocation[]{};
-            } else {
-                // Attempted optimization to reduce bytecode usage from method calls
-                // Can be optimized further by creating final arrays for each fuzzy scenario
-                Direction right = dir.rotateRight();
-                Direction left = dir.rotateLeft();
-                Direction rightRight = right.rotateRight();
-                if (clockwisePriority) {
-                    return new MapLocation[]{
-                        loc.add(dir),
-                        loc.add(right),
-                        loc.add(left),
-                        loc.add(rightRight),
-                        loc.add(rightRight.opposite()),
-                        loc.add(left.opposite()),
-                        loc.add(right.opposite()),
-                        loc.add(dir.opposite())
-                    };
-                } else {
-                    return new MapLocation[]{
-                        loc.add(dir),
-                        loc.add(left),
-                        loc.add(right),
-                        loc.add(rightRight.opposite()),
-                        loc.add(rightRight),
-                        loc.add(right.opposite()),
-                        loc.add(left.opposite()),
-                        loc.add(dir.opposite())
-                    };
-                }
-            }
-        } else {
-            // TODO implement fuzzyBuild for rat kings
-            return new MapLocation[]{};
-        }
-    }
-
-    public Direction dirTo(MapLocation loc) {
-        return rc.getLocation().directionTo(loc);
-    }
-
-    public boolean tryGrabCheese(MapLocation loc) throws GameActionException {
-        if (rc.canPickUpCheese(loc)) {
-            rc.pickUpCheese(loc);
-            return true;
-        }
-        return false;
-    }
-
-    public boolean tryBuild(MapLocation loc, Buildable type) throws GameActionException {
-        switch (type) {
-            case BABY_RAT -> {
-                if (rc.canBuildRat(loc)) {
-                    rc.buildRat(loc);
-                    return true;
-                }
-                return false;
-            }
-            case RAT_TRAP -> {
-                if (rc.canPlaceRatTrap(loc)) {
-                    rc.placeRatTrap(loc);
-                    return true;
-                }
-                return false;
-            }
-            case CAT_TRAP -> {
-                if (rc.canPlaceCatTrap(loc)) {
-                    rc.placeCatTrap(loc);
-                    return true;
-                }
-                return false;
-            }
-            default -> { return false; }
-        }
-    }
-
-    public MapLocation fuzzyBuild(Direction dir, Buildable type) throws GameActionException {
-        for (MapLocation loc : fuzzyLocs(rc.getLocation(), dir)) {
-            if (tryBuild(loc, type)) {
-                return loc;
-            }
-        }
-        return null;
-    }
 }
