@@ -205,6 +205,32 @@ public class Util {
     }
 
     /**
+     * Attempts to turn to face the given direction if not already facing it.
+     * Reduces movement penalty by facing the direction before moving.
+     * @param dir The direction to face
+     * @param allowTurning If false, does nothing
+     * @return true if already facing or successfully turned, false otherwise
+     * @throws GameActionException if turning fails
+     */
+    public static boolean tryTurnToFace(Direction dir, boolean allowTurning) throws GameActionException {
+        if (!allowTurning || dir == Direction.CENTER) {
+            return true;
+        }
+        
+        Direction currentDir = Robot.rc.getDirection();
+        if (currentDir == dir) {
+            return true; // Already facing the direction
+        }
+        
+        if (Robot.rc.canTurn() && Robot.rc.isMovementReady()) {
+            Robot.rc.turn(dir);
+            return true;
+        }
+        
+        return false;
+    }
+
+    /**
      * A generic pair record for storing two related values.
      * @param <T1> The type of the first value
      * @param <T2> The type of the second value

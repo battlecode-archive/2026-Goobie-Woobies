@@ -38,6 +38,10 @@ public class BugNav {
     }
 
     void moveTo(MapLocation target) throws GameActionException {
+        moveTo(target, true);
+    }
+
+    void moveTo(MapLocation target, boolean allowTurning) throws GameActionException {
         if (!rc.isMovementReady())
             return;
         if (target == null)
@@ -78,7 +82,7 @@ public class BugNav {
 
         Direction dir = myLoc.directionTo(target);
         if (lastObstacleFound == null) {
-            if (tryGreedyMove()) {
+            if (tryGreedyMove(allowTurning)) {
                 resetPathfinding();
                 return;
             }
@@ -88,7 +92,7 @@ public class BugNav {
 
         try {
             if (MovementManager.canMove(dir)) {
-                MovementManager.move(dir);
+                MovementManager.move(dir, allowTurning);
                 if (lastObstacleFound != null) {
                     ++turnsMovingToObstacle;
                     lastObstacleFound = rc.getLocation().add(dir);
@@ -107,7 +111,7 @@ public class BugNav {
             int i = 16;
             while (i-- > 0) {
                 if (MovementManager.canMove(dir)) {
-                    MovementManager.move(dir);
+                    MovementManager.move(dir, allowTurning);
                     return;
                 }
                 MapLocation newLoc = myLoc.add(dir);
@@ -122,7 +126,7 @@ public class BugNav {
             }
 
             if (MovementManager.canMove(dir)) {
-                MovementManager.move(dir);
+                MovementManager.move(dir, allowTurning);
             }
         } catch (Throwable t) {
             t.printStackTrace();
@@ -161,7 +165,7 @@ public class BugNav {
 //        return false;
 //    }
 
-    boolean tryGreedyMove() throws GameActionException {
+    boolean tryGreedyMove(boolean allowTurning) throws GameActionException {
         MapLocation myLoc = rc.getLocation();
         Direction dirToTarget = myLoc.directionTo(prevTarget);
 
@@ -194,7 +198,7 @@ public class BugNav {
         }
 
         if (bestDir != null) {
-            MovementManager.move(bestDir);
+            MovementManager.move(bestDir, allowTurning);
             return true;
         }
 

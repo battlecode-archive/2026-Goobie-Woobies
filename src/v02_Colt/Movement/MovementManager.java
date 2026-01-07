@@ -3,6 +3,7 @@ package v02_Colt.Movement;
 import battlecode.common.*;
 import v02_Colt.Robot;
 import v02_Colt.UnitModules.MapData;
+import v02_Colt.UnitModules.Util;
 
 /**
  * Central interface for all movement algorithms.
@@ -67,21 +68,37 @@ public class MovementManager {
     /**
      * Moves in the specified direction if possible.
      * @param dir The direction to move
+     * @param allowTurning If true, turns to face the direction before moving (reduces movement penalty)
      */
-    static public void move(Direction dir) throws GameActionException {
+    static public void move(Direction dir, boolean allowTurning) throws GameActionException {
         if (dir == Direction.CENTER)
             return;
+        
+        Util.tryTurnToFace(dir, allowTurning);
+        
         if (Robot.rc.canMove(dir)) {
             Robot.rc.move(dir);
         }
     }
 
     /**
+     * Moves in the specified direction if possible.
+     * Defaults to allowing turning.
+     * @param dir The direction to move
+     */
+    static public void move(Direction dir) throws GameActionException {
+        move(dir, true);
+    }
+
+    /**
      * Tries to move in the specified direction.
      * @param dir The direction to move
+     * @param allowTurning If true, turns to face the direction before moving (reduces movement penalty)
      * @return true if movement was successful, false otherwise
      */
-    public static boolean tryMove(Direction dir) throws GameActionException {
+    public static boolean tryMove(Direction dir, boolean allowTurning) throws GameActionException {
+        Util.tryTurnToFace(dir, allowTurning);
+        
         if (Robot.rc.canMove(dir)) {
             Robot.rc.move(dir);
             return true;
@@ -90,44 +107,73 @@ public class MovementManager {
     }
 
     /**
+     * Tries to move in the specified direction.
+     * Defaults to allowing turning.
+     * @param dir The direction to move
+     * @return true if movement was successful, false otherwise
+     */
+    public static boolean tryMove(Direction dir) throws GameActionException {
+        return tryMove(dir, true);
+    }
+
+    /**
      * Moves to a target location using BugNav pathfinding.
+     * @param target The target location
+     * @param allowTurning If true, turns to face movement direction before moving (reduces movement penalty)
+     */
+    public static void bugnavMoveTo(MapLocation target, boolean allowTurning) throws GameActionException {
+        // BugNav handles its own movement, but we need to pass allowTurning
+        // For now, BugNav will handle turning internally if needed
+        bugNav.moveTo(target, allowTurning);
+    }
+
+    /**
+     * Moves to a target location using BugNav pathfinding.
+     * Defaults to allowing turning.
      * @param target The target location
      */
     public static void bugnavMoveTo(MapLocation target) throws GameActionException {
-        bugNav.moveTo(target);
+        bugnavMoveTo(target, true);
     }
 
     /**
      * Moves to a target using fuzzy navigation (no pathfinding).
      * Tries direct direction, then right, then left.
      * @param target The target location
+     * @param allowTurning If true, turns to face movement direction before moving (reduces movement penalty)
      */
-    public static void fuzzyMoveTo(MapLocation target) throws GameActionException {
+    public static void fuzzyMoveTo(MapLocation target, boolean allowTurning) throws GameActionException {
         Direction dir = Robot.rc.getLocation().directionTo(target);
-        if (Robot.rc.canMove(dir)) {
-            Robot.rc.move(dir);
+        if (tryMove(dir, allowTurning)) {
             return;
         }
         dir = dir.rotateRight();
-        if (Robot.rc.canMove(dir)) {
-            Robot.rc.move(dir);
+        if (tryMove(dir, allowTurning)) {
             return;
         }
         dir = dir.rotateLeft();
-        if (Robot.rc.canMove(dir)) {
-            Robot.rc.move(dir);
-        }
+        tryMove(dir, allowTurning);
+    }
+
+    /**
+     * Moves to a target using fuzzy navigation (no pathfinding).
+     * Defaults to allowing turning.
+     * @param target The target location
+     */
+    public static void fuzzyMoveTo(MapLocation target) throws GameActionException {
+        fuzzyMoveTo(target, true);
     }
 
     /**
      * Moves using fuzzy navigation in the specified direction.
      * Tries directions in order based on clockwisePriority.
      * @param dir The preferred direction
+     * @param allowTurning If true, turns to face movement direction before moving (reduces movement penalty)
      * @return The direction actually moved, or Direction.CENTER if no move occurred
      */
-    public static Direction fuzzyMove(Direction dir) throws GameActionException {
+    public static Direction fuzzyMove(Direction dir, boolean allowTurning) throws GameActionException {
         for (Direction d : fuzzyDirs(dir)) {
-            if (tryMove(d)) {
+            if (tryMove(d, allowTurning)) {
                 return d;
             }
         }
@@ -135,12 +181,33 @@ public class MovementManager {
     }
 
     /**
+     * Moves using fuzzy navigation in the specified direction.
+     * Defaults to allowing turning.
+     * @param dir The preferred direction
+     * @return The direction actually moved, or Direction.CENTER if no move occurred
+     */
+    public static Direction fuzzyMove(Direction dir) throws GameActionException {
+        return fuzzyMove(dir, true);
+    }
+
+    /**
      * Moves using fuzzy navigation towards a location.
+     * @param loc The target location
+     * @param allowTurning If true, turns to face movement direction before moving (reduces movement penalty)
+     * @return The direction actually moved, or Direction.CENTER if no move occurred
+     */
+    public static Direction fuzzyMove(MapLocation loc, boolean allowTurning) throws GameActionException {
+        return fuzzyMove(Robot.rc.getLocation().directionTo(loc), allowTurning);
+    }
+
+    /**
+     * Moves using fuzzy navigation towards a location.
+     * Defaults to allowing turning.
      * @param loc The target location
      * @return The direction actually moved, or Direction.CENTER if no move occurred
      */
     public static Direction fuzzyMove(MapLocation loc) throws GameActionException {
-        return fuzzyMove(Robot.rc.getLocation().directionTo(loc));
+        return fuzzyMove(loc, true);
     }
 
     /**
@@ -194,26 +261,37 @@ public class MovementManager {
     /**
      * Moves away from a location.
      * @param loc The location to move away from
+     * @param allowTurning If true, turns to face movement direction before moving (reduces movement penalty)
+     */
+    public static void moveAwayFromLoc(MapLocation loc, boolean allowTurning) throws GameActionException {
+        Direction dir = Robot.rc.getLocation().directionTo(loc).opposite();
+        move(dir, allowTurning);
+    }
+
+    /**
+     * Moves away from a location.
+     * Defaults to allowing turning.
+     * @param loc The location to move away from
      */
     public static void moveAwayFromLoc(MapLocation loc) throws GameActionException {
-        Direction dir = Robot.rc.getLocation().directionTo(loc).opposite();
-        move(dir);
+        moveAwayFromLoc(loc, true);
     }
 
     /**
      * Moves in a circle around a location.
      * @param loc The location to circle around
+     * @param allowTurning If true, turns to face movement direction before moving (reduces movement penalty)
      */
-    public static void moveInCircleAroundLoc(MapLocation loc) throws GameActionException {
+    public static void moveInCircleAroundLoc(MapLocation loc, boolean allowTurning) throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         int distToBuildLoc = myLoc.distanceSquaredTo(loc);
         
         if (distToBuildLoc == 0) {
             MapLocation topLeft = loc.add(Direction.NORTHWEST);
-            bugnavMoveTo(topLeft);
+            bugnavMoveTo(topLeft, allowTurning);
         } else if (distToBuildLoc == 1) {
             Direction dirToCirclingLoc = myLoc.directionTo(loc);
-            move(dirToCirclingLoc.rotateRight().rotateRight());
+            move(dirToCirclingLoc.rotateRight().rotateRight(), allowTurning);
         } else if (distToBuildLoc == 2) {
             Direction dirToCirclingLoc = myLoc.directionTo(loc);
             MapLocation checkLoc1 = loc.add(dirToCirclingLoc.rotateRight());
@@ -230,9 +308,18 @@ public class MovementManager {
             if (robotCloseAhead) {
                 return;
             }
-            move(dirToCirclingLoc.rotateRight());
+            move(dirToCirclingLoc.rotateRight(), allowTurning);
         } else {
-            bugnavMoveTo(loc);
+            bugnavMoveTo(loc, allowTurning);
         }
+    }
+
+    /**
+     * Moves in a circle around a location.
+     * Defaults to allowing turning.
+     * @param loc The location to circle around
+     */
+    public static void moveInCircleAroundLoc(MapLocation loc) throws GameActionException {
+        moveInCircleAroundLoc(loc, true);
     }
 }

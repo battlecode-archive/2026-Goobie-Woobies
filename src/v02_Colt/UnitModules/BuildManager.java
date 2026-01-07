@@ -4,6 +4,7 @@ import battlecode.common.Direction;
 import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 import battlecode.common.UnitType;
+import v02_Colt.Debug;
 import v02_Colt.Movement.MovementManager;
 import v02_Colt.Robot;
 
@@ -11,6 +12,11 @@ import v02_Colt.Robot;
  * Manages all building-related operations including traps and units.
  */
 public class BuildManager {
+
+    // amount of rats we want alive, limits spawning
+    // prob just change in increments of 4 due to calc of estimating rat count
+    public static int maxRatsToHave = 12;
+
     /**
      * Gets an array of locations to try for fuzzy building/actions.
      * Order depends on unit type and clockwisePriority.
@@ -88,6 +94,36 @@ public class BuildManager {
             }
         }
         return null;
+    }
+
+    /**
+     * Attempts to build a baby rat towards the center of the map.
+     * Only builds if the current rat count is below the threshold.
+     *
+     * @return true if a rat was built, false otherwise
+     * @throws GameActionException if building fails
+     */
+    public static boolean tryBuildRatTowardsCenter() throws GameActionException {
+        // Check if we have too many rats already
+        if (Robot.estimatedMaxRats >= maxRatsToHave) {
+            return false;
+        }
+
+        if (!Robot.rc.isActionReady()) {
+            return false;
+        }
+
+        MapLocation myLoc = Robot.rc.getLocation();
+        Direction toCenter = myLoc.directionTo(Robot.centerLoc);
+        MapLocation potentialBuildLoc = myLoc.add(toCenter).add(toCenter);
+
+        if (Robot.rc.canBuildRat(potentialBuildLoc)) {
+            Robot.rc.buildRat(potentialBuildLoc);
+            Debug.addIndicatorString("rat build loc: " + potentialBuildLoc);
+            return true;
+        }
+
+        return false;
     }
 }
 

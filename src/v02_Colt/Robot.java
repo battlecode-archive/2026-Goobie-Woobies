@@ -13,24 +13,31 @@ import v02_Colt.UnitModules.MapData;
 public abstract class Robot {
     public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
-            Direction.NORTH,
-            Direction.NORTHEAST,
-            Direction.EAST,
-            Direction.SOUTHEAST,
-            Direction.SOUTH,
-            Direction.SOUTHWEST,
-            Direction.WEST,
-            Direction.NORTHWEST,
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.NORTHWEST,
     };
+
     /**
      * Enumeration of buildable objects in the game.
      */
     public enum Buildable {
-        /** A baby rat unit */
+        /**
+         * A baby rat unit
+         */
         BABY_RAT,
-        /** A rat trap */
+        /**
+         * A rat trap
+         */
         RAT_TRAP,
-        /** A cat trap */
+        /**
+         * A cat trap
+         */
         CAT_TRAP
     }
 
@@ -47,8 +54,15 @@ public abstract class Robot {
     // Moreso game specific attributes
     static boolean clockwisePriority = true;
 
+    // Rat count estimation (calculated from current rat cost)
+    // Formula: cost = 10 + 10 * floor(numRats/4)
+    // So if cost = 10, we have 0-3 rats. If cost = 20, we have 4-7 rats, etc.
+    public static int estimatedMinRats;
+    public static int estimatedMaxRats;
+
     /**
      * Constructs a new Robot and initializes all modules.
+     *
      * @param rc The RobotController for this robot
      * @throws GameActionException if initialization fails
      */
@@ -71,20 +85,26 @@ public abstract class Robot {
     /**
      * Called before each turn for all units.
      * Initializes debug, updates movement, and updates map data.
+     *
      * @throws GameActionException if an action fails
      */
     public void generalBeforeTurn() throws GameActionException {
         Debug.init();
         MovementManager.update();
         MapData.updateTurn();
+
+        calculateRatCountRange();
     }
 
     /**
      * Called after each turn for all units.
      * Flushes debug output.
+     *
      * @throws GameActionException if an action fails
      */
     public void generalAfterTurn() throws GameActionException {
+        Debug.addIndicatorString("cheese: " + rc.getGlobalCheese());
+
         Debug.flush();
     }
 
@@ -127,4 +147,17 @@ public abstract class Robot {
      * Implemented by each unit separately, for the main logic of the unit (running it's state machine)
      */
     abstract void turn() throws GameActionException;
+
+
+    /**
+     * Calculates the estimated range of baby rats alive based on current rat cost.
+     * Cost formula: cost = 10 + 10 * floor(numRats/4)
+     * Reverse: if cost = 10, we have 0-3 rats. If cost = 20, we have 4-7 rats, etc.
+     */
+    private void calculateRatCountRange() {
+        int currentCost = rc.getCurrentRatCost();
+        int costIncrement = (currentCost - 10) / 10; // How many increments of 10 above base
+        estimatedMinRats = costIncrement * 4;
+        estimatedMaxRats = estimatedMinRats + 3;
+    }
 }

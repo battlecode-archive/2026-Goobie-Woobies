@@ -7,11 +7,11 @@ import battlecode.common.RobotController;
 import v02_Colt.States.RatKing.CheesingState;
 import v02_Colt.States.RatKing.ExploringState;
 import v02_Colt.States.State;
+import v02_Colt.UnitModules.BuildManager;
 import v02_Colt.UnitModules.Comms;
 
 /**
  * Rat king unit implementation.
- * Handles exploration and cheese collection, and can build baby rats.
  */
 public class RatKing extends Robot {
     State currentState;
@@ -56,20 +56,10 @@ public class RatKing extends Robot {
      */
     @Override
     void afterTurn() throws GameActionException {
-        Debug.addIndicatorString("slime");
-
         // Attempt to build a baby rat towards the center of the map
-        MapLocation myLoc = rc.getLocation();
-        Direction toCenter = myLoc.directionTo(Robot.centerLoc);
-        MapLocation potentialBuildLoc = myLoc.add(toCenter).add(toCenter);
+        BuildManager.tryBuildRatTowardsCenter();
 
-        if (rc.isActionReady() && rc.canBuildRat(potentialBuildLoc)) {
-            rc.buildRat(potentialBuildLoc);
-            Debug.addIndicatorString("build loc: " + potentialBuildLoc);
-
-        }
-
-        // Update my (rat king) location in shared array
+        // Update my rat king location in shared array
         Comms.writeLocation(Comms.ratKingIndex);
     }
 

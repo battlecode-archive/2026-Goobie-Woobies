@@ -7,7 +7,6 @@ import v02_Colt.States.State;
 
 /**
  * Baby rat unit implementation.
- * Handles exploration, combat, cheese collection, and rushing behaviors.
  */
 public class BabyRat extends Robot {
     State currentState;
