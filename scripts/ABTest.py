@@ -2,6 +2,7 @@
 # Adapted from https://github.com/Tim-gubski/BattleCode2025/blob/ba5976b09bd230d43b8c87efc4c34a1680592202/java/autoscrims/ABtest2.py
 
 import math
+import os
 import subprocess
 import sys
 from argparse import ArgumentParser
@@ -14,6 +15,8 @@ from rich.console import Console
 from rich.segment import Segments
 from rich.table import Table
 from rich.text import Text
+
+gradle_command = "gradlew.bat" if os.name == "nt" else "gradlew"
 
 @dataclass
 class Match:
@@ -215,7 +218,7 @@ def run_match(state: State, map: str, reverse: bool) -> None:
     replay_name = f"replays/run-{state.timestamp}-{player1}-vs-{player2}-on-{map}.bc26"
 
     process = subprocess.run([
-        str(Path(__file__).parent.parent / "gradlew"),
+        str(Path(__file__).parent.parent / gradle_command),
         "run",
         "-x", "unpackClient",
         f"-PteamA={player1}",
