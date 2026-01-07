@@ -25,7 +25,6 @@ public abstract class Robot {
         CAT_TRAP
     }
 
-    StringBuilder indicatorString = new StringBuilder();
     int turnCount = 0;
     RobotController rc;
     boolean clockwisePriority = true;
@@ -56,12 +55,12 @@ public abstract class Robot {
     }
 
     public void generalBeforeTurn() throws GameActionException {
-        indicatorString.setLength(0);
         explore.mapData.fill();
+        Debug.init();
     }
 
     public void generalAfterTurn() throws GameActionException {
-        rc.setIndicatorString(indicatorString.toString());
+        Debug.flush();
     }
     public void run() {
         while (true) {
@@ -72,10 +71,10 @@ public abstract class Robot {
                 afterTurn();
                 generalAfterTurn();
             } catch (GameActionException e) {
-                System.out.println("GameActionException");
+                Debug.println("GameActionException");
                 e.printStackTrace();
             } catch (Exception e) {
-                System.out.println("Exception");
+                Debug.println("Exception");
                 e.printStackTrace();
             } finally {
                 turnCount++;

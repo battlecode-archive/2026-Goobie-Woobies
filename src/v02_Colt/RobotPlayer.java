@@ -8,6 +8,7 @@ public class RobotPlayer {
     @SuppressWarnings("unused")
     public static void run(RobotController rc) throws GameActionException {
         RobotPlayer.rc = rc;
+        Debug.init();
 
         Robot r = switch (rc.getType()) {
             case BABY_RAT -> new BabyRat(rc);

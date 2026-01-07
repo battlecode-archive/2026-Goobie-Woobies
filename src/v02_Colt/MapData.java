@@ -39,9 +39,9 @@ public class MapData {
     public void debugBits(int x, int y) {
         int value = map[x][y];
 
-        System.out.println("Debug for location (" + x + ", " + y + "):");
-        System.out.println("Raw Value: " + value);
-        System.out.println("Seen Bit: " + ((value & SEEN_BIT) == SEEN_BIT ? "TRUE" : "FALSE"));
-        System.out.println("Cheese Mine Bit: " + ((value & CHEESE_MINE_BIT) == CHEESE_MINE_BIT ? "TRUE" : "FALSE"));
+        Debug.println("Debug for location (" + x + ", " + y + "):");
+        Debug.println("Raw Value: " + value);
+        Debug.println("Seen Bit: " + ((value & SEEN_BIT) == SEEN_BIT ? "TRUE" : "FALSE"));
+        Debug.println("Cheese Mine Bit: " + ((value & CHEESE_MINE_BIT) == CHEESE_MINE_BIT ? "TRUE" : "FALSE"));
     }
 }

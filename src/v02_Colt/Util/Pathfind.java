@@ -4,6 +4,7 @@ import battlecode.common.GameActionException;
 import battlecode.common.MapInfo;
 import battlecode.common.MapLocation;
 import battlecode.common.RobotController;
+import v02_Colt.Debug;
 
 import java.util.Arrays;
 
@@ -176,7 +177,7 @@ public class Pathfind {
         int startIndex = start[0] * 8 + start[1];
         int endIndex = end[0] * 8 + end[1];
         if (((longMap << startIndex) & TOP_LEFT) == 0 || ((longMap << endIndex) & TOP_LEFT) == 0) {
-            if (printPath) System.out.println("Invalid start or end point");
+            if (printPath) Debug.println("Invalid start or end point");
             return null;
         }
 
@@ -185,7 +186,7 @@ public class Pathfind {
         if (printPath) {
             printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
             Thread.sleep(1000);
-            System.out.println("\n---------------------------");
+            Debug.println("\n---------------------------");
         }
 
         for (int i = 0; i < maxSteps; i++) {
@@ -193,7 +194,7 @@ public class Pathfind {
             if (printPath) {
                 printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
                 Thread.sleep(1000);
-                System.out.println("\n---------------------------");
+                Debug.println("\n---------------------------");
             }
             if (((paths << endIndex) & TOP_LEFT) != 0) return paths;
         }
@@ -219,7 +220,7 @@ public class Pathfind {
         int endBitIndex = localEndY * 8 + localEndX;
 
         if (((startingLong << startBitIndex) & TOP_LEFT) == 0 || ((endingLong << endBitIndex) & TOP_LEFT) == 0) {
-            if (printPath) System.out.println("Invalid start or end point");
+            if (printPath) Debug.println("Invalid start or end point");
             return null;
         }
 
@@ -231,7 +232,7 @@ public class Pathfind {
         if (printPath) {
             printMap(longs2Map(paths[0]), longs2Map(longsMap), start, end);
             Thread.sleep(1000);
-            System.out.println("\n---------------------------");
+            Debug.println("\n---------------------------");
         }
 
         java.util.ArrayList<Integer> convList = new java.util.ArrayList<>();
