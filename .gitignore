@@ -200,3 +200,6 @@ gradle-app.setting
 .classpath
 /.venv
 /.idea
+
+# gitignore the engine version
+engine_version.txt

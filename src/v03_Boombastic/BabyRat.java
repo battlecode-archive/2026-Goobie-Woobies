@@ -3,7 +3,7 @@ package v03_Boombastic;
 import battlecode.common.GameActionException;
 import battlecode.common.RobotController;
 import v03_Boombastic.States.BabyRat.*;
-import v03_Boombastic.v02_Colt.States.BabyRat.*;
+import v03_Boombastic.States.BabyRat.*;
 import v03_Boombastic.States.State;
 
 /**
