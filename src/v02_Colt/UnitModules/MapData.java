@@ -22,6 +22,9 @@ public class MapData {
     static RobotInfo[] cachedAllBots;
     static RobotInfo[] cachedAllyBots;
     static RobotInfo[] cachedEnemyBots;
+    static RobotInfo[] cachedEnemyBabyRats;
+    static RobotInfo[] cachedEnemyRatKings;
+    static RobotInfo[] cachedCats;
 
     /**
      * Initializes MapData.
@@ -43,23 +46,47 @@ public class MapData {
 
         int allyCount = 0;
         int enemyCount = 0;
+        int enemyRatCount = 0;
+        int enemyKingCount = 0;
+        int catCount = 0;
         for (RobotInfo bot : cachedAllBots) {
             if (bot.getTeam() == Robot.team) {
                 allyCount++;
             } else {
                 enemyCount++;
+                if (bot.getType().isRatKingType()) {
+                    enemyKingCount++;
+                } else if (bot.getType().isBabyRatType()) {
+                    enemyRatCount++;
+                } else if (bot.getType().isCatType()) {
+                    catCount++;
+                }
             }
         }
 
         cachedAllyBots = new RobotInfo[allyCount];
         cachedEnemyBots = new RobotInfo[enemyCount];
+        cachedEnemyBabyRats = new RobotInfo[enemyRatCount];
+        cachedEnemyRatKings = new RobotInfo[enemyKingCount];
+        cachedCats = new RobotInfo[catCount];
+
         allyCount = 0;
         enemyCount = 0;
+        enemyRatCount = 0;
+        enemyKingCount = 0;
+        catCount = 0;
         for (RobotInfo bot : cachedAllBots) {
             if (bot.getTeam() == Robot.team) {
                 cachedAllyBots[allyCount++] = bot;
             } else {
                 cachedEnemyBots[enemyCount++] = bot;
+                if (bot.getType().isRatKingType()) {
+                    cachedEnemyRatKings[enemyKingCount++] = bot;
+                } else if (bot.getType().isBabyRatType()) {
+                    cachedEnemyBabyRats[enemyRatCount++] = bot;
+                } else if (bot.getType().isCatType()) {
+                    cachedCats[catCount++] = bot;
+                }
             }
         }
 
@@ -253,6 +280,33 @@ public class MapData {
      */
     public static RobotInfo[] getEnemyBots() {
         return cachedEnemyBots != null ? cachedEnemyBots:new RobotInfo[0];
+    }
+
+    /**
+     * Gets all enemy baby rats sensed this turn.
+     *
+     * @return Array of enemy baby rat RobotInfo from current vision, or empty array if none
+     */
+    public static RobotInfo[] getEnemyBabyRats() {
+        return cachedEnemyBabyRats != null ? cachedEnemyBabyRats:new RobotInfo[0];
+    }
+
+    /**
+     * Gets all enemy rat kings sensed this turn.
+     *
+     * @return Array of enemy rat king RobotInfo from current vision, or empty array if none
+     */
+    public static RobotInfo[] getEnemyRatKings() {
+        return cachedEnemyRatKings != null ? cachedEnemyRatKings:new RobotInfo[0];
+    }
+
+    /**
+     * Gets all cats sensed this turn.
+     *
+     * @return Array of cat RobotInfo from current vision, or empty array if none
+     */
+    public static RobotInfo[] getCats() {
+        return cachedCats != null ? cachedCats:new RobotInfo[0];
     }
 
     /**

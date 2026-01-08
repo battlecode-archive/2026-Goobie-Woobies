@@ -2,10 +2,7 @@ package v02_Colt;
 
 import battlecode.common.*;
 import v02_Colt.Movement.MovementManager;
-import v02_Colt.UnitModules.CheeseManager;
-import v02_Colt.UnitModules.Comms;
-import v02_Colt.UnitModules.MapData;
-import v02_Colt.UnitModules.Util;
+import v02_Colt.UnitModules.*;
 
 import java.util.Random;
 
@@ -88,7 +85,42 @@ public class BabyRat extends Robot {
      */
     @Override
     void afterTurn() throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
 
+        // no matter the state, if we are close to a cat, try cat trapping it
+        for (RobotInfo cat : MapData.getCats()) {
+            // is cat close enough?
+            int tilesToCat = Util.chebyshevDistanceTo2x2(myLoc, cat.getLocation());
+            Debug.addIndicatorString("toCat: " + tilesToCat);
+            Debug.setIndicatorLine(myLoc, cat.getLocation(), 255, 0, 0);
+
+
+            if (tilesToCat <= 2) {
+                // place trap fuzzy towards cat
+                BuildManager.fuzzyBuild(myLoc, myLoc.directionTo(cat.getLocation()), Robot.Buildable.CAT_TRAP);
+            }
+        }
+
+        // also no matter the state, if still have action cooldown, try biting a cat, then an enemy rat
+        if (Robot.rc.isActionReady()) {
+            for (RobotInfo cat : MapData.getCats()) {
+                if (Robot.rc.canAttack(cat.getLocation())) {
+                    Robot.rc.attack(cat.getLocation());
+                    Debug.addIndicatorString("bit cat at: " + cat.getLocation());
+                    break;
+                }
+            }
+
+            if (Robot.rc.isActionReady()) {
+                for (RobotInfo enemyRat : MapData.getEnemyBots()) {
+                    if (Robot.rc.canAttack(enemyRat.getLocation())) {
+                        Robot.rc.attack(enemyRat.getLocation());
+                        Debug.addIndicatorString("bit rat at: " + enemyRat.getLocation());
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     /**

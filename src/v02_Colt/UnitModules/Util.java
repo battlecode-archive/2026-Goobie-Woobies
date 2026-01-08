@@ -86,6 +86,27 @@ public class Util {
     }
 
     /**
+     * Primarily for finding tiles between loc and a cat (cats are 2x2 and their location is their bottom left one).
+     *
+     * @param loc1           first loc
+     * @param loc2BottomLeft second loc (bottom left of 2x2)
+     * @return The minimum chebyshev distance between loc1 and any of the 4 tiles of loc2's 2x2 area
+     */
+    public static int chebyshevDistanceTo2x2(MapLocation loc1, MapLocation loc2BottomLeft) {
+        int minDistance = Integer.MAX_VALUE;
+        for (int dx = 0; dx <= 1; dx++) {
+            for (int dy = 0; dy <= 1; dy++) {
+                MapLocation tile = new MapLocation(loc2BottomLeft.x + dx, loc2BottomLeft.y + dy);
+                int distance = chebyshevDistanceTo(loc1, tile);
+                if (distance < minDistance) {
+                    minDistance = distance;
+                }
+            }
+        }
+        return minDistance;
+    }
+
+    /**
      * Calculates the distance to the nearest border of the map in the given direction.
      *
      * @param myLoc The unit's location
