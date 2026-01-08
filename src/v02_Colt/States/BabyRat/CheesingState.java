@@ -33,7 +33,7 @@ public class CheesingState implements State {
     @Override
     public void runState() throws GameActionException {
         if (Robot.rc.getRawCheese() > Constants.cheeseThresholdToGoTransfer) {
-            unit.transitionTo(unit.returnCheeseState, false);
+            unit.transitionTo(unit.returnCheeseState, true);
             return;
         }
 
@@ -51,7 +51,7 @@ public class CheesingState implements State {
                 MovementManager.bugnavMoveTo(nearestCheese);
             }
         } else {
-            // No cheese in vision - rotate to search
+            // No cheese in vision, spinning rat to find cheese
             if (!rotatingForCheese) {
                 rotatingForCheese = true;
                 rotationsForCheese = 0;
@@ -72,7 +72,7 @@ public class CheesingState implements State {
                 rotationsForCheese = 0;
                 currentCheeseTarget = nearestCheese;
             } else if (rotationsForCheese >= 4) {
-                // Completed full rotation without finding cheese - return to exploring
+                // Completed full rotation without finding cheese, return to exploring
                 unit.transitionTo(unit.exploringState, false);
             }
         }

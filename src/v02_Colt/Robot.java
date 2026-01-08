@@ -27,17 +27,8 @@ public abstract class Robot {
      * Enumeration of buildable objects in the game.
      */
     public enum Buildable {
-        /**
-         * A baby rat unit
-         */
         BABY_RAT,
-        /**
-         * A rat trap
-         */
         RAT_TRAP,
-        /**
-         * A cat trap
-         */
         CAT_TRAP
     }
 

@@ -13,8 +13,8 @@ import v02_Colt.Robot;
 public class Comms {
     /**
      * Shared Array Layout (64 slots, each 10 bits):
-     * [     0-10      , ............ , ]
-     * ratKingIndexes
+     * [     0-10      , ......................................................... , ]
+     * ratKingIndexes     cheese mine locs?
      */
 
     // either 0, 2, 4, 6, or 8 (with max 5 rat kings), changes depending on order it is spawned in compared to others

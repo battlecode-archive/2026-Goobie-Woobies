@@ -36,6 +36,7 @@ public class Util {
     /**
      * Converts a location into an int using 5 bits for each coordinate.
      * This represents a 2x2 location on the map, not an exact location.
+     *
      * @param location The location to convert (if null, returns 0)
      * @return Integer representation of the 2x2 location
      */
@@ -48,6 +49,7 @@ public class Util {
 
     /**
      * Converts an int representing a 2x2 location into a MapLocation.
+     *
      * @param int2By2 The integer to convert (if 0, returns null)
      * @return The MapLocation representing the 2x2 area
      */
@@ -62,6 +64,7 @@ public class Util {
 
     /**
      * Checks if a direction is cardinal (north, south, east, west).
+     *
      * @param dir The direction to check
      * @return true if the direction is cardinal, false otherwise
      */
@@ -73,6 +76,7 @@ public class Util {
 
     /**
      * Calculates the Chebyshev distance between two locations.
+     *
      * @param loc1 The first location
      * @param loc2 The second location
      * @return The Chebyshev distance (max of x and y differences)
@@ -83,8 +87,9 @@ public class Util {
 
     /**
      * Calculates the distance to the nearest border of the map in the given direction.
+     *
      * @param myLoc The unit's location
-     * @param dir The direction to calculate distance in
+     * @param dir   The direction to calculate distance in
      * @return The distance to the border in that direction
      */
     public static int calcDistanceUntilBorder(MapLocation myLoc, Direction dir) {
@@ -119,6 +124,7 @@ public class Util {
 
     /**
      * Calculates the midpoint between two locations.
+     *
      * @param twoPossibleEnemyTowerLocs Array containing exactly two locations
      * @return The midpoint location
      */
@@ -129,9 +135,10 @@ public class Util {
 
     /**
      * Checks if a location is within range of both locations in the array.
-     * @param loc The location to check
+     *
+     * @param loc     The location to check
      * @param twoLocs Array containing exactly two locations
-     * @param range The range (distance squared) to check
+     * @param range   The range (distance squared) to check
      * @return true if the location is within range of both locations, false otherwise
      */
     public static boolean locWithinRangeOfTwoLocs(MapLocation loc, MapLocation[] twoLocs, int range) {
@@ -167,7 +174,8 @@ public class Util {
 
     /**
      * Checks how many allies are adjacent to a location.
-     * @param loc The location to check around
+     *
+     * @param loc  The location to check around
      * @param myID The ID of the current robot (excluded from count)
      * @return The number of allies adjacent to this location, 0 if none
      */
@@ -184,7 +192,8 @@ public class Util {
 
     /**
      * Finds the closest robot to a location from an array of robots.
-     * @param loc The location to measure distance from
+     *
+     * @param loc    The location to measure distance from
      * @param robots Array of robots to search through (must not be empty)
      * @return The location of the closest robot
      */
@@ -207,7 +216,8 @@ public class Util {
     /**
      * Attempts to turn to face the given direction if not already facing it.
      * Reduces movement penalty by facing the direction before moving.
-     * @param dir The direction to face
+     *
+     * @param dir          The direction to face
      * @param allowTurning If false, does nothing
      * @return true if already facing or successfully turned, false otherwise
      * @throws GameActionException if turning fails
@@ -216,25 +226,56 @@ public class Util {
         if (!allowTurning || dir == Direction.CENTER) {
             return true;
         }
-        
+
         Direction currentDir = Robot.rc.getDirection();
         if (currentDir == dir) {
             return true; // Already facing the direction
         }
-        
+
         if (Robot.rc.canTurn() && Robot.rc.isMovementReady()) {
             Robot.rc.turn(dir);
             return true;
         }
-        
+
         return false;
     }
 
     /**
+     * Projects a location along a direction until it hits the map edge.
+     */
+    public static MapLocation projectToMapEdge(MapLocation start, Direction dir) {
+        int dx = dir.dx;
+        int dy = dir.dy;
+
+        if (dx == 0 && dy == 0) {
+            // No direction, return a random edge location
+            return new MapLocation(Robot.RNG.nextInt(Robot.W), Robot.RNG.nextInt(Robot.H));
+        }
+
+        // Calculate how far we can go in each direction
+        int maxSteps = Math.max(Robot.W, Robot.H);
+        MapLocation result = start;
+
+        for (int i = 0; i < maxSteps; i++) {
+            MapLocation next = result.add(dir);
+            if (!Robot.rc.onTheMap(next)) {
+                break;
+            }
+            result = next;
+        }
+
+        // Clamp to map bounds
+        int x = Math.max(0, Math.min(Robot.W - 1, result.x));
+        int y = Math.max(0, Math.min(Robot.H - 1, result.y));
+        return new MapLocation(x, y);
+    }
+
+    /**
      * A generic pair record for storing two related values.
-     * @param <T1> The type of the first value
-     * @param <T2> The type of the second value
-     * @param first The first value
+     *
+     * @param <T1>   The type of the first value
+     * @param <T2>   The type of the second value
+     * @param first  The first value
      * @param second The second value
      */
     public record Pair<T1, T2>(T1 first, T2 second) {

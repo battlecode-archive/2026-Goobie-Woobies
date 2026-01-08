@@ -1,7 +1,6 @@
 package v02_Colt;
 
-import battlecode.common.GameActionException;
-import battlecode.common.RobotController;
+import battlecode.common.*;
 import v02_Colt.States.BabyRat.*;
 import v02_Colt.States.State;
 
@@ -11,7 +10,8 @@ import v02_Colt.States.State;
 public class BabyRat extends Robot {
     State currentState;
 
-    // State instances
+    public Integer spawnerRatKingIndex = null; // Index in shared array of the rat king that spawned us
+
     public final ExploringState exploringState;
     public final CombatState combatState;
     public final CheesingState cheesingState;
@@ -44,7 +44,31 @@ public class BabyRat extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
+        // On turn 1, identify which rat king spawned us
+        if (Robot.turnCount == 1 && spawnerRatKingIndex == null) {
+            identifySpawnerRatKing();
+        }
+    }
 
+    /**
+     * Identifies which rat king spawned this baby rat by checking which rat king
+     * is within build distance of our spawn location.
+     */
+    private void identifySpawnerRatKing() throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
+
+        // Check all rat king locations in shared array
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            MapLocation kingLoc = v02_Colt.UnitModules.Comms.readLocation(i);
+            if (kingLoc != null) {
+                int distSq = myLoc.distanceSquaredTo(kingLoc);
+                // If within build distance, this our guy
+                if (distSq <= GameConstants.BUILD_DISTANCE_SQUARED) {
+                    spawnerRatKingIndex = i;
+                    return;
+                }
+            }
+        }
     }
 
     /**
