@@ -150,4 +150,12 @@ public abstract class Robot {
         estimatedMinRats = costIncrement * 4;
         estimatedMaxRats = estimatedMinRats + 3;
     }
+
+    /**
+     * Gets a seeded RNG based on robot ID and round number for consistent randomness.
+     */
+    protected Random getSeededRNG() {
+        long seed = (long) Robot.rc.getID() * 10000L + Robot.rc.getRoundNum();
+        return new Random(seed);
+    }
 }

@@ -1,25 +1,24 @@
 package v02_Colt;
 
-import battlecode.common.Direction;
 import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 import battlecode.common.RobotController;
-import v02_Colt.States.RatKing.CheesingState;
-import v02_Colt.States.RatKing.ExploringState;
-import v02_Colt.States.State;
+import v02_Colt.Movement.MovementManager;
 import v02_Colt.UnitModules.BuildManager;
+import v02_Colt.UnitModules.CheeseManager;
 import v02_Colt.UnitModules.Comms;
+import v02_Colt.UnitModules.MapData;
 
 /**
  * Rat king unit implementation.
  */
 public class RatKing extends Robot {
+    public enum State {
+        EXPLORING,
+        CHEESING
+    }
     State currentState;
     public MapLocation mineLocation;
-
-    // State instances
-    public final ExploringState exploringState;
-    public final CheesingState cheesingState;
 
     /**
      * Constructs a new RatKing.
@@ -29,12 +28,7 @@ public class RatKing extends Robot {
      */
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
-
-        exploringState = new ExploringState(this);
-        cheesingState = new CheesingState(this);
-
-        currentState = exploringState;
-        currentState.transitionTo();
+        currentState = State.EXPLORING;
     }
 
     /**
@@ -65,9 +59,10 @@ public class RatKing extends Robot {
      */
     @Override
     public void turn() throws GameActionException {
-        decideTurnStartingState();
-
-        currentState.runState();
+        switch (decideTurnStartingState()) {
+            case EXPLORING -> runExploring();
+            case CHEESING ->  runCheesing();
+        }
     }
 
     /**
@@ -76,29 +71,50 @@ public class RatKing extends Robot {
      * While state transitions are still handled within states themselves, this acts as a global override for
      * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
-    private void decideTurnStartingState() {
+    private State decideTurnStartingState() {
         boolean evilAhhCondition = false;
         if (evilAhhCondition) {
-            currentState = cheesingState;
+            currentState = State.CHEESING;
+        }
+        return currentState;
+    }
+
+    //region STATE METHODS
+
+    public void runCheesing() throws GameActionException {
+        if (mineLocation == null) {
+            System.err.println();
+            currentState = State.EXPLORING;
+            return;
+        }
+
+        if (!Robot.rc.getLocation().equals(mineLocation)) {
+            MovementManager.fuzzyMove(mineLocation);
+        }
+
+        if (Robot.rc.isActionReady()) {
+            for (var info : MapData.getMapInfos()) {
+                if (info.getCheeseAmount() > 0) {
+                    CheeseManager.tryGrabCheese(info.getMapLocation());
+                }
+            }
         }
     }
 
-    /**
-     * Transitions to a new state.
-     * <p>
-     * When transitioning, calling code MUST RETURN IMMEDIATELY AFTER THIS CALL.
-     *
-     * @param newState       The state to transition to
-     * @param runImmediately If true, runs the new state immediately this turn.
-     *                       If false, only transitions (state will run next turn).
-     * @throws GameActionException if transition fails
-     */
-    public void transitionTo(State newState, boolean runImmediately) throws GameActionException {
-        currentState = newState;
-        currentState.transitionTo();
+    public void runExploring() throws GameActionException {
+        if (mineLocation != null && !Robot.rc.getLocation().equals(mineLocation)) {
+            MovementManager.fuzzyMove(mineLocation);
+        }
 
-        if (runImmediately) {
-            currentState.runState();
+        for (var info : MapData.getMapInfos()) {
+            if (info.hasCheeseMine()) {
+                mineLocation = info.getMapLocation();
+                MovementManager.fuzzyMove(mineLocation);
+                currentState = State.CHEESING;
+                return;
+            }
         }
     }
+
+    //endregion
 }
