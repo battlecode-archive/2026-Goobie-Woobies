@@ -1,0 +1,103 @@
+package v03_Boombastic;
+
+import battlecode.common.GameActionException;
+import battlecode.common.MapLocation;
+import battlecode.common.RobotController;
+import v03_Boombastic.States.RatKing.CheesingState;
+import v03_Boombastic.States.RatKing.ExploringState;
+import v03_Boombastic.States.State;
+import v03_Boombastic.UnitModules.BuildManager;
+import v03_Boombastic.UnitModules.Comms;
+
+/**
+ * Rat king unit implementation.
+ */
+public class RatKing extends Robot {
+    State currentState;
+    public MapLocation mineLocation;
+
+    // State instances
+    public final ExploringState exploringState;
+    public final CheesingState cheesingState;
+
+    /**
+     * Constructs a new RatKing.
+     *
+     * @param rc The RobotController for this robot
+     * @throws GameActionException if initialization fails
+     */
+    public RatKing(RobotController rc) throws GameActionException {
+        super(rc);
+
+        exploringState = new ExploringState(this);
+        cheesingState = new CheesingState(this);
+
+        currentState = exploringState;
+        currentState.transitionTo();
+    }
+
+    /**
+     * Called before each turn for rat king specific logic.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    void beforeTurn() throws GameActionException {
+
+    }
+
+    /**
+     * Called after each turn for rat king specific logic.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    void afterTurn() throws GameActionException {
+        BuildManager.tryBuildRatTowardsCenter();
+        Comms.writeLocation(Comms.ratKingIndex);
+    }
+
+    /**
+     * Main turn logic for rat king.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    public void turn() throws GameActionException {
+        decideTurnStartingState();
+
+        currentState.runState();
+    }
+
+    /**
+     * Decide whether to stay in current state, or switch to a different state.
+     * <p>
+     * While state transitions are still handled within states themselves, this acts as a global override for
+     * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
+     */
+    private void decideTurnStartingState() {
+        boolean evilAhhCondition = false;
+        if (evilAhhCondition) {
+            currentState = cheesingState;
+        }
+    }
+
+    /**
+     * Transitions to a new state.
+     * <p>
+     * When transitioning, calling code MUST RETURN IMMEDIATELY AFTER THIS CALL.
+     *
+     * @param newState       The state to transition to
+     * @param runImmediately If true, runs the new state immediately this turn.
+     *                       If false, only transitions (state will run next turn).
+     * @throws GameActionException if transition fails
+     */
+    public void transitionTo(State newState, boolean runImmediately) throws GameActionException {
+        currentState = newState;
+        currentState.transitionTo();
+
+        if (runImmediately) {
+            currentState.runState();
+        }
+    }
+}
