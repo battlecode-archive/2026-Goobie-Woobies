@@ -1,0 +1,99 @@
+package v03_Boombastic;
+
+import battlecode.common.GameActionException;
+import battlecode.common.RobotController;
+import v03_Boombastic.States.BabyRat.*;
+import v03_Boombastic.v02_Colt.States.BabyRat.*;
+import v03_Boombastic.States.State;
+
+/**
+ * Baby rat unit implementation.
+ */
+public class BabyRat extends Robot {
+    State currentState;
+
+    // State instances
+    public final ExploringState exploringState;
+    public final CombatState combatState;
+    public final CheesingState cheesingState;
+    public final RushingState rushingState;
+    public final ReturnCheeseState returnCheeseState;
+
+    /**
+     * Constructs a new BabyRat.
+     *
+     * @param rc The RobotController for this robot
+     * @throws GameActionException if initialization fails
+     */
+    public BabyRat(RobotController rc) throws GameActionException {
+        super(rc);
+
+        exploringState = new ExploringState(this);
+        combatState = new CombatState();
+        cheesingState = new CheesingState(this);
+        rushingState = new RushingState();
+        returnCheeseState = new ReturnCheeseState(this);
+
+        currentState = exploringState;
+        currentState.transitionTo();
+    }
+
+    /**
+     * Called before each turn for baby rat specific logic.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    void beforeTurn() throws GameActionException {
+
+    }
+
+    /**
+     * Called after each turn for baby rat specific logic.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    void afterTurn() throws GameActionException {
+
+    }
+
+    /**
+     * Main turn logic for baby rat.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    public void turn() throws GameActionException {
+        decideTurnStartingState();
+
+        currentState.runState();
+    }
+
+    /**
+     * Decide whether to stay in current state, or switch to a different state.
+     * <p>
+     * While state transitions are still handled within states themselves, this acts as a global override for
+     * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
+     */
+    private void decideTurnStartingState() {
+
+    }
+
+    /**
+     * Transitions to a new state.
+     *
+     * @param newState       The state to transition to
+     * @param runImmediately If true, runs the new state immediately this turn.
+     *                       If false, only transitions (state will run next turn).
+     * @throws GameActionException if transition fails
+     */
+    public void transitionTo(State newState, boolean runImmediately) throws GameActionException {
+        currentState = newState;
+        currentState.transitionTo();
+
+        if (runImmediately) {
+            currentState.runState();
+        }
+    }
+}
