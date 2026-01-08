@@ -20,6 +20,7 @@ public class BabyRat extends Robot {
         RETURNING,
         RUSHING
     }
+
     State currentState;
     public Integer spawnerRatKingIndex = null; // Index in shared array of the rat king that spawned us
 
@@ -30,8 +31,8 @@ public class BabyRat extends Robot {
 
     // EXPLORING
     private MapLocation exploreTarget;
-    private final boolean useDenseExploration = false; // Toggle between sparse and dense exploration
-    
+    private final boolean useDenseExploration = true; // Toggle between sparse and dense exploration
+
     /**
      * Constructs a new BabyRat.
      *
@@ -40,7 +41,7 @@ public class BabyRat extends Robot {
      */
     public BabyRat(RobotController rc) throws GameActionException {
         super(rc);
-        
+
         currentState = State.EXPLORING;
     }
 
@@ -51,8 +52,8 @@ public class BabyRat extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
-        // On turn 1, identify which rat king spawned us
-        if (Robot.turnCount == 1 && spawnerRatKingIndex == null) {
+        // On first turn, identify which rat king spawned us
+        if (Robot.turnCount == 0 || Robot.turnCount == 1) {
             identifySpawnerRatKing();
         }
     }
@@ -70,8 +71,10 @@ public class BabyRat extends Robot {
             if (kingLoc != null) {
                 int distSq = myLoc.distanceSquaredTo(kingLoc);
                 // If within build distance, this our guy
-                if (distSq <= GameConstants.BUILD_DISTANCE_SQUARED) {
+                if (distSq <= 8) {
                     spawnerRatKingIndex = i;
+                    Debug.addIndicatorString("rk index: " + spawnerRatKingIndex);
+                    Debug.println("Identified spawner rat king at index " + spawnerRatKingIndex);
                     return;
                 }
             }
@@ -180,7 +183,8 @@ public class BabyRat extends Robot {
         MovementManager.bugnavMoveTo(exploreTarget);
     }
 
-    public void runCombat() throws GameActionException {}
+    public void runCombat() throws GameActionException {
+    }
 
     public void runReturning() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
@@ -194,8 +198,9 @@ public class BabyRat extends Robot {
             MovementManager.bugnavMoveTo(closestKing);
         }
     }
-    
-    public void runRushing() throws GameActionException {}
+
+    public void runRushing() throws GameActionException {
+    }
 
     //region EXPLORE HELPERS
 
@@ -214,25 +219,24 @@ public class BabyRat extends Robot {
         }
     }
 
-    /**
-     * Turn 1: Project from rat king center through our location to map edge.
-     */
     private MapLocation chooseTurn1ExploreTarget(MapLocation myLoc) throws GameActionException {
+        System.out.println("choosing turn 1 target");
+
         if (spawnerRatKingIndex == null) {
             // Fallback if we couldn't identify spawner
             return chooseSparseExploreTarget(myLoc);
         }
 
-        MapLocation kingLoc = Comms.readLocation(spawnerRatKingIndex);
-        if (kingLoc == null) {
+
+        // TODO: change this to be based on spawned num rats from rat kings instead (to guarantee distribution)
+        if (Robot.rc.getID() % 2 == 0) {
+            Debug.println("SPARSE SLIME");
+            System.out.println("turn 1 target is sparse");
             return chooseSparseExploreTarget(myLoc);
+        } else {
+            Debug.println("DENSE SLIME");
+            return chooseDenseExploreTarget(myLoc);
         }
-
-        // Calculate direction from king to our location
-        Direction dirFromKing = kingLoc.directionTo(myLoc);
-
-        // Project to map edge in this direction
-        return Util.projectToMapEdge(myLoc, dirFromKing);
     }
 
     /**
@@ -240,25 +244,38 @@ public class BabyRat extends Robot {
      */
     private MapLocation chooseSparseExploreTarget(MapLocation myLoc) throws GameActionException {
         Random rng = getSeededRNG();
-        MapLocation target;
+        MapLocation target = null;
         int attempts = 0;
+        final int MAX_ATTEMPTS = 50;
 
-        do {
+        // Try to find a location far enough away
+        while (attempts < MAX_ATTEMPTS) {
             target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
+            if (myLoc.distanceSquaredTo(target) >= Constants.EXPLORE_MIN_DISTANCE_SQ) {
+                Debug.addIndicatorString("exp s: " + target + " ");
+                return target;
+            }
             attempts++;
-        } while (myLoc.distanceSquaredTo(target) < Constants.EXPLORE_MIN_DISTANCE_SQ && attempts < 100);
+        }
 
+        // Fallback: return a location at least some distance away, or just return any valid location
+        if (target == null) {
+            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
+        }
+        Debug.addIndicatorString("exp s: " + target + " ");
         return target;
     }
 
     /**
-     * Dense exploration: choose location within radius around spawner rat king, >= EXPLORE_MIN_DISTANCE_SQ away.
+     * Dense exploration: choose random location within radius around spawner rat king.
+     * Gets rat king location from shared array to account for movement.
      */
     private MapLocation chooseDenseExploreTarget(MapLocation myLoc) throws GameActionException {
         if (spawnerRatKingIndex == null) {
             return chooseSparseExploreTarget(myLoc);
         }
 
+        // Get current rat king location from shared array (in case it moved)
         MapLocation kingLoc = Comms.readLocation(spawnerRatKingIndex);
         if (kingLoc == null) {
             return chooseSparseExploreTarget(myLoc);
@@ -269,30 +286,65 @@ public class BabyRat extends Robot {
         int currentRadiusSq = calculateDenseExploreRadiusSq(roundNum);
 
         Random rng = getSeededRNG();
-        MapLocation target;
-        int attempts = 0;
 
-        do {
-            // generate random offsets from king loc
-            int maxOffset = 10;
-            int offsetX = rng.nextInt(maxOffset * 2 + 1) - maxOffset;
-            int offsetY = rng.nextInt(maxOffset * 2 + 1) - maxOffset;
 
-            int x = kingLoc.x + offsetX;
-            int y = kingLoc.y + offsetY;
+        // Generate points using directions and distances
+        for (int attempt = 0; attempt < 10; attempt++) {
+            // Pick a random direction
+            Direction dir = Robot.DIRECTIONS[rng.nextInt(8)];
 
-            // Clamp to map bounds
-            x = Math.max(0, Math.min(Robot.W - 1, x));
-            y = Math.max(0, Math.min(Robot.H - 1, y));
+            // Pick a random distance (1 to maxOffset)
+            int maxDist = 11;
+            if (currentRadiusSq <= 50) maxDist = 8;
+            else if (currentRadiusSq <= 65) maxDist = 9;
+            else if (currentRadiusSq <= 85) maxDist = 10;
 
-            target = new MapLocation(x, y);
-            attempts++;
-        } while ((target.distanceSquaredTo(kingLoc) > currentRadiusSq ||
-            myLoc.distanceSquaredTo(target) < Constants.EXPLORE_MIN_DISTANCE_SQ) &&
-            attempts < 100);
+            int dist = rng.nextInt(maxDist) + 1;
+            int offsetX = dir.dx * dist;
+            int offsetY = dir.dy * dist;
+            int distSq = offsetX * offsetX + offsetY * offsetY;
 
-        return target;
+            // Check if within radius
+            if (distSq <= currentRadiusSq) {
+                int x = Math.max(0, Math.min(Robot.W - 1, kingLoc.x + offsetX));
+                int y = Math.max(0, Math.min(Robot.H - 1, kingLoc.y + offsetY));
+                MapLocation candidate = new MapLocation(x, y);
+
+                // Check if far enough from current location
+                if (myLoc.distanceSquaredTo(candidate) >= Constants.EXPLORE_MIN_DISTANCE_SQ) {
+                    Debug.addIndicatorString("exp d: " + candidate + " ");
+                    return candidate;
+                }
+            }
+        }
+
+        // Fallback: return any location within radius (ignore distance requirement)
+        for (int attempt = 0; attempt < 10; attempt++) {
+            Direction dir = Robot.DIRECTIONS[rng.nextInt(8)];
+            int maxDist = 11;
+            if (currentRadiusSq <= 50) maxDist = 8;
+            else if (currentRadiusSq <= 65) maxDist = 9;
+            else if (currentRadiusSq <= 85) maxDist = 10;
+
+            int dist = rng.nextInt(maxDist) + 1;
+            int offsetX = dir.dx * dist;
+            int offsetY = dir.dy * dist;
+            int distSq = offsetX * offsetX + offsetY * offsetY;
+
+            if (distSq <= currentRadiusSq) {
+                int x = Math.max(0, Math.min(Robot.W - 1, kingLoc.x + offsetX));
+                int y = Math.max(0, Math.min(Robot.H - 1, kingLoc.y + offsetY));
+                MapLocation candidate = new MapLocation(x, y);
+                Debug.addIndicatorString("exp d fallback: " + candidate + " ");
+                return candidate;
+            }
+        }
+
+        // Last resort: return king location
+        Debug.addIndicatorString("exp d last: " + kingLoc + " ");
+        return kingLoc;
     }
+
 
     /**
      * Calculates the exploration radius squared based on round number.
