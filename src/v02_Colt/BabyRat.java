@@ -74,7 +74,7 @@ public class BabyRat extends Robot {
                 if (distSq <= 8) {
                     spawnerRatKingIndex = i;
                     Debug.addIndicatorString("rk index: " + spawnerRatKingIndex);
-                    Debug.println("Identified spawner rat king at index " + spawnerRatKingIndex);
+//                    Debug.println("Identified spawner rat king at index " + spawnerRatKingIndex);
                     return;
                 }
             }
@@ -115,6 +115,25 @@ public class BabyRat extends Robot {
      */
     private State decideTurnStartingState() {
         return currentState;
+    }
+
+    public void runExploring() throws GameActionException {
+        MapLocation nearestCheese = CheeseManager.findNearestCheese();
+        if (nearestCheese != null) {
+            rotatingForCheese = false;
+            rotationsForCheese = 0;
+            currentCheeseTarget = null;
+            currentState = State.CHEESING;
+            return;
+        }
+
+        MapLocation myLoc = Robot.rc.getLocation();
+
+        if (exploreTarget == null || myLoc.isWithinDistanceSquared(exploreTarget, 4)) {
+            exploreTarget = chooseNewExploreTarget(myLoc);
+        }
+
+        MovementManager.bugnavMoveTo(exploreTarget);
     }
 
     public void runCheesing() throws GameActionException {
@@ -162,25 +181,6 @@ public class BabyRat extends Robot {
                 currentState = State.EXPLORING;
             }
         }
-    }
-
-    public void runExploring() throws GameActionException {
-        MapLocation nearestCheese = CheeseManager.findNearestCheese();
-        if (nearestCheese != null) {
-            rotatingForCheese = false;
-            rotationsForCheese = 0;
-            currentCheeseTarget = null;
-            currentState = State.CHEESING;
-            return;
-        }
-
-        MapLocation myLoc = Robot.rc.getLocation();
-
-        if (exploreTarget == null || myLoc.isWithinDistanceSquared(exploreTarget, 4)) {
-            exploreTarget = chooseNewExploreTarget(myLoc);
-        }
-
-        MovementManager.bugnavMoveTo(exploreTarget);
     }
 
     public void runCombat() throws GameActionException {
@@ -268,7 +268,6 @@ public class BabyRat extends Robot {
 
     /**
      * Dense exploration: choose random location within radius around spawner rat king.
-     * Gets rat king location from shared array to account for movement.
      */
     private MapLocation chooseDenseExploreTarget(MapLocation myLoc) throws GameActionException {
         if (spawnerRatKingIndex == null) {
@@ -287,62 +286,34 @@ public class BabyRat extends Robot {
 
         Random rng = getSeededRNG();
 
+        MapLocation exploreLoc = kingLoc;
+        Direction dirFromRatToKing = myLoc.directionTo(kingLoc);
 
-        // Generate points using directions and distances
-        for (int attempt = 0; attempt < 10; attempt++) {
-            // Pick a random direction
-            Direction dir = Robot.DIRECTIONS[rng.nextInt(8)];
-
-            // Pick a random distance (1 to maxOffset)
-            int maxDist = 11;
-            if (currentRadiusSq <= 50) maxDist = 8;
-            else if (currentRadiusSq <= 65) maxDist = 9;
-            else if (currentRadiusSq <= 85) maxDist = 10;
-
-            int dist = rng.nextInt(maxDist) + 1;
-            int offsetX = dir.dx * dist;
-            int offsetY = dir.dy * dist;
-            int distSq = offsetX * offsetX + offsetY * offsetY;
-
-            // Check if within radius
-            if (distSq <= currentRadiusSq) {
-                int x = Math.max(0, Math.min(Robot.W - 1, kingLoc.x + offsetX));
-                int y = Math.max(0, Math.min(Robot.H - 1, kingLoc.y + offsetY));
-                MapLocation candidate = new MapLocation(x, y);
-
-                // Check if far enough from current location
-                if (myLoc.distanceSquaredTo(candidate) >= Constants.EXPLORE_MIN_DISTANCE_SQ) {
-                    Debug.addIndicatorString("exp d: " + candidate + " ");
-                    return candidate;
-                }
+        // randomly rotate the king to edge of radius direction, so explore loc isn't just "behind" king always
+        Direction dirFromKingToRadiusEdge = dirFromRatToKing;
+        int randomDir = rng.nextInt(-2, 3);
+        if (randomDir < 0) {
+            for (int i = 0; i < -randomDir; i++) {
+                dirFromKingToRadiusEdge = dirFromRatToKing.rotateLeft();
+            }
+        } else if (randomDir > 0) {
+            for (int i = 0; i < randomDir; i++) {
+                dirFromKingToRadiusEdge = dirFromRatToKing.rotateRight();
             }
         }
 
-        // Fallback: return any location within radius (ignore distance requirement)
-        for (int attempt = 0; attempt < 10; attempt++) {
-            Direction dir = Robot.DIRECTIONS[rng.nextInt(8)];
-            int maxDist = 11;
-            if (currentRadiusSq <= 50) maxDist = 8;
-            else if (currentRadiusSq <= 65) maxDist = 9;
-            else if (currentRadiusSq <= 85) maxDist = 10;
-
-            int dist = rng.nextInt(maxDist) + 1;
-            int offsetX = dir.dx * dist;
-            int offsetY = dir.dy * dist;
-            int distSq = offsetX * offsetX + offsetY * offsetY;
-
-            if (distSq <= currentRadiusSq) {
-                int x = Math.max(0, Math.min(Robot.W - 1, kingLoc.x + offsetX));
-                int y = Math.max(0, Math.min(Robot.H - 1, kingLoc.y + offsetY));
-                MapLocation candidate = new MapLocation(x, y);
-                Debug.addIndicatorString("exp d fallback: " + candidate + " ");
-                return candidate;
+        // project from rat king loc outwards by one .add(), until we are outside currentRadiusSq
+        while (kingLoc.distanceSquaredTo(exploreLoc) < currentRadiusSq) {
+            exploreLoc = exploreLoc.add(dirFromKingToRadiusEdge);
+            if (!rc.onTheMap(exploreLoc)) {
+                exploreLoc = exploreLoc.add(dirFromKingToRadiusEdge.opposite());
+                break;
             }
+
         }
 
-        // Last resort: return king location
-        Debug.addIndicatorString("exp d last: " + kingLoc + " ");
-        return kingLoc;
+        Debug.addIndicatorString("exp d: " + exploreLoc);
+        return exploreLoc;
     }
 
 
