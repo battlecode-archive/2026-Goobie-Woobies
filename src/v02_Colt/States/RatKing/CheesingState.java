@@ -21,13 +21,11 @@ public class CheesingState implements State {
 
     @Override
     public void transitionTo() throws GameActionException {
-        // Initialize cheesing state
     }
 
     @Override
     public void runState() throws GameActionException {
         if (unit.mineLocation == null) {
-            // Lost the mine, go back to exploring
             unit.transitionTo(unit.exploringState, false);
             return;
         }
@@ -36,7 +34,6 @@ public class CheesingState implements State {
             MovementManager.fuzzyMove(unit.mineLocation);
         }
 
-        // Collect cheese if action is ready
         if (Robot.rc.isActionReady()) {
             for (var info : MapData.getMapInfos()) {
                 if (info.getCheeseAmount() > 0) {

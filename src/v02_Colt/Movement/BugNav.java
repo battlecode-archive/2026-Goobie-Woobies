@@ -96,6 +96,7 @@ public class BugNav {
                 if (lastObstacleFound != null) {
                     ++turnsMovingToObstacle;
                     lastObstacleFound = rc.getLocation().add(dir);
+                    // Reset if we've been moving toward obstacle too long or hit map edge
                     if (turnsMovingToObstacle >= MAX_TURNS_MOVING_TO_OBSTACLE) {
                         resetPathfinding();
                     } else if (!rc.onTheMap(lastObstacleFound)) {
@@ -108,6 +109,7 @@ public class BugNav {
 
             checkRotate(dir);
 
+            // Bug navigation: follow obstacle boundary by rotating around it
             int i = 16;
             while (i-- > 0) {
                 if (MovementManager.canMove(dir)) {
@@ -116,7 +118,7 @@ public class BugNav {
                 }
                 MapLocation newLoc = myLoc.add(dir);
                 if (!rc.onTheMap(newLoc))
-                    rotateRight = !rotateRight;
+                    rotateRight = !rotateRight; // Reverse direction at map edge
                 else
                     lastObstacleFound = newLoc;
                 if (rotateRight)
@@ -169,12 +171,11 @@ public class BugNav {
         MapLocation myLoc = rc.getLocation();
         Direction dirToTarget = myLoc.directionTo(prevTarget);
 
-        // Prioritize move with lowest cost and closest to target
+        // Find best move: prioritize lower cost, then closer distance
         Direction bestDir = null;
         int bestCost = Integer.MAX_VALUE;
         int bestDist = Integer.MAX_VALUE;
 
-        // Check direct direction and adjacent directions
         Direction[] dirsToCheck = {
             dirToTarget,
             dirToTarget.rotateRight(),
@@ -187,7 +188,6 @@ public class BugNav {
                 int moveCost = MovementManager.getMoveCost(dir);
                 int distToTarget = newLoc.distanceSquaredTo(prevTarget);
 
-                // Prioritize lower cost, then closer distance
                 if (moveCost < bestCost ||
                     (moveCost == bestCost && distToTarget < bestDist)) {
                     bestDir = dir;
@@ -207,6 +207,10 @@ public class BugNav {
     }
 
 
+    /**
+     * Determines rotation direction by finding first passable direction on each side,
+     * then choosing the side that gets closer to the target.
+     */
     void checkRotate(Direction dir) throws GameActionException {
         if (rotateRight != null)
             return;
@@ -245,10 +249,15 @@ public class BugNav {
             resetPathfinding();
     }
 
+    /**
+     * Checks for cycles by encoding pathfinding state into a single integer.
+     * State encoding: [bugPathIndex (14 bits)] [obstacle x (6 bits)] [obstacle y (6 bits)] [rotation (2 bits)]
+     * If we've been in this exact state before, we're in a cycle and reset.
+     */
     void checkState() {
         int x, y;
         if (lastObstacleFound == null) {
-            x = 61;
+            x = 61; // Sentinel value when no obstacle
             y = 61;
         } else {
             x = lastObstacleFound.x;

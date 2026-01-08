@@ -20,7 +20,6 @@ public class ExploringState implements State {
 
     @Override
     public void transitionTo() throws GameActionException {
-        // Reset mine location when entering exploration
         unit.mineLocation = null;
     }
 
@@ -30,12 +29,10 @@ public class ExploringState implements State {
             MovementManager.fuzzyMove(unit.mineLocation);
         }
 
-        // Search for cheese mines in vision
         for (var info : MapData.getMapInfos()) {
             if (info.hasCheeseMine()) {
                 unit.mineLocation = info.getMapLocation();
                 MovementManager.fuzzyMove(unit.mineLocation);
-                // Transition to cheesing state (will happen next turn or can be called immediately)
                 unit.transitionTo(unit.cheesingState, false);
                 return;
             }

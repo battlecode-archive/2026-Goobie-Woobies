@@ -52,7 +52,7 @@ public abstract class Robot {
     public static MapLocation centerLoc;
 
     // Moreso game specific attributes
-    static boolean clockwisePriority = true;
+    public static boolean clockwisePriority = true;
 
     // Rat count estimation (calculated from current rat cost)
     // Formula: cost = 10 + 10 * floor(numRats/4)
@@ -76,7 +76,6 @@ public abstract class Robot {
         visionAngle = rc.getType().getVisionAngle();
         centerLoc = new MapLocation(W / 2, H / 2);
 
-        // Initialize all static modules that need it
         MovementManager.init(clockwisePriority);
         MapData.init();
         Comms.init();
@@ -103,7 +102,7 @@ public abstract class Robot {
      * @throws GameActionException if an action fails
      */
     public void generalAfterTurn() throws GameActionException {
-        Debug.addIndicatorString("cheese: " + rc.getGlobalCheese());
+        Debug.addIndicatorString("cheese: " + rc.getRawCheese() + "|" + rc.getGlobalCheese());
 
         Debug.flush();
     }

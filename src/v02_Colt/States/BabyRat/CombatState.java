@@ -14,11 +14,6 @@ public class CombatState implements State {
     public CombatState() {
     }
 
-    /**
-     * Transition to combat state, resetting anything needed, etc.
-     *
-     * @throws GameActionException
-     */
     @Override
     public void transitionTo() throws GameActionException {
     }

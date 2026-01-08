@@ -11,21 +11,10 @@ public class RushingState implements State {
     public RushingState() {
     }
 
-    /**
-     * Transition to rushing state, resetting anything needed, etc.
-     *
-     * @throws GameActionException
-     */
     @Override
     public void transitionTo() throws GameActionException {
-        // Initialize rushing state
     }
 
-    /**
-     * Run the rushing state logic.
-     *
-     * @throws GameActionException
-     */
     @Override
     public void runState() throws GameActionException {
         // TODO: Implement rushing logic

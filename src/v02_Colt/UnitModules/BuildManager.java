@@ -104,7 +104,6 @@ public class BuildManager {
      * @throws GameActionException if building fails
      */
     public static boolean tryBuildRatTowardsCenter() throws GameActionException {
-        // Check if we have too many rats already
         if (Robot.estimatedMaxRats >= maxRatsToHave) {
             return false;
         }

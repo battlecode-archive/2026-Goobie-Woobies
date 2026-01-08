@@ -27,14 +27,12 @@ public class BabyRat extends Robot {
     public BabyRat(RobotController rc) throws GameActionException {
         super(rc);
 
-        // Initialize all states
-        exploringState = new ExploringState();
+        exploringState = new ExploringState(this);
         combatState = new CombatState();
-        cheesingState = new CheesingState();
+        cheesingState = new CheesingState(this);
         rushingState = new RushingState();
-        returnCheeseState = new ReturnCheeseState();
+        returnCheeseState = new ReturnCheeseState(this);
 
-        // Start in exploring state
         currentState = exploringState;
         currentState.transitionTo();
     }
@@ -60,7 +58,6 @@ public class BabyRat extends Robot {
     }
 
     /**
-     * /**
      * Main turn logic for baby rat.
      *
      * @throws GameActionException if an action fails

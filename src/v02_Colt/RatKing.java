@@ -30,11 +30,9 @@ public class RatKing extends Robot {
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
 
-        // Initialize all states
         exploringState = new ExploringState(this);
         cheesingState = new CheesingState(this);
 
-        // Start in exploring state
         currentState = exploringState;
         currentState.transitionTo();
     }
@@ -56,10 +54,7 @@ public class RatKing extends Robot {
      */
     @Override
     void afterTurn() throws GameActionException {
-        // Attempt to build a baby rat towards the center of the map
         BuildManager.tryBuildRatTowardsCenter();
-
-        // Update my rat king location in shared array
         Comms.writeLocation(Comms.ratKingIndex);
     }
 

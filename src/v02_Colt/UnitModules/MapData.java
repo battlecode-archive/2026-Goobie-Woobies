@@ -16,6 +16,7 @@ public class MapData {
     final static int SEEN_BIT = 1;
     final static int CHEESE_MINE_BIT = 2;
     final static int WALL_BIT = 4;
+    final static int DIRT_BIT = 8;
     static int[][] persistentMap;
     static MapInfo[] cachedMapInfos;
     static RobotInfo[] cachedAllBots;
@@ -75,6 +76,13 @@ public class MapData {
 
             if (!mi.isPassable() && (persistentMap[x][y] & WALL_BIT) == 0) {
                 persistentMap[x][y] |= WALL_BIT;
+            }
+
+            if (mi.isDirt() && (persistentMap[x][y] & DIRT_BIT) == 0) {
+                persistentMap[x][y] |= DIRT_BIT;
+            } else {
+                // make sure any cleared dirt is reflected
+                persistentMap[x][y] &= ~DIRT_BIT;
             }
         }
     }
@@ -165,6 +173,46 @@ public class MapData {
      */
     public static boolean isPassable(MapLocation loc) {
         return isPassable(loc.x, loc.y);
+    }
+
+    /**
+     * Checks if a location is dirt.
+     *
+     * @param x The x coordinate
+     * @param y The y coordinate
+     * @return true if the location has dirt, false otherwise
+     */
+    public static boolean isDirt(int x, int y) {
+        return (persistentMap[x][y] & DIRT_BIT) == DIRT_BIT;
+    }
+
+    /**
+     * Checks if a location is dirt.
+     *
+     * @param loc The location to check
+     * @return true if the location has dirt, false otherwise
+     */
+    public static boolean isDirt(MapLocation loc) {
+        return isDirt(loc.x, loc.y);
+    }
+
+    /**
+     * Clears the dirt bit for a location (e.g., after removing dirt).
+     *
+     * @param loc The location to clear dirt for
+     */
+    public static void clearDirt(MapLocation loc) {
+        clearDirt(loc.x, loc.y);
+    }
+
+    /**
+     * Clears the dirt bit for a location (e.g., after removing dirt).
+     *
+     * @param x The x coordinate
+     * @param y The y coordinate
+     */
+    public static void clearDirt(int x, int y) {
+        persistentMap[x][y] &= ~DIRT_BIT;
     }
 
     // ============================================================================
