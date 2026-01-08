@@ -201,5 +201,6 @@ gradle-app.setting
 /.venv
 /.idea
 
-# gitignore the engine version
+# gitignore the engine and client version
 engine_version.txt
+client_version.txt
