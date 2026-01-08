@@ -17,8 +17,14 @@ public class RatKing extends Robot {
         EXPLORING,
         CHEESING
     }
+
     State currentState;
     public MapLocation mineLocation;
+
+    // amount of rats we want alive, limits spawning
+    // prob just change in increments of 4 due to calc of estimating rat count
+    public static int maxRatsToHave = 12;
+
 
     /**
      * Constructs a new RatKing.
@@ -48,7 +54,9 @@ public class RatKing extends Robot {
      */
     @Override
     void afterTurn() throws GameActionException {
-        BuildManager.tryBuildRatTowardsCenter();
+        if (Robot.rc.isActionReady() && Robot.estimatedMaxRats < maxRatsToHave) {
+            BuildManager.tryBuildRatAround();
+        }
         Comms.writeLocation(Comms.ratKingIndex);
     }
 
@@ -61,7 +69,7 @@ public class RatKing extends Robot {
     public void turn() throws GameActionException {
         switch (decideTurnStartingState()) {
             case EXPLORING -> runExploring();
-            case CHEESING ->  runCheesing();
+            case CHEESING -> runCheesing();
         }
     }
 

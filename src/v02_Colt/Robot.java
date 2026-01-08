@@ -1,5 +1,6 @@
 package v02_Colt;
 
+import java.util.ArrayList;
 import java.util.Random;
 
 import battlecode.common.*;
@@ -80,7 +81,7 @@ public abstract class Robot {
      */
     public void generalBeforeTurn() throws GameActionException {
         Debug.init();
-        MovementManager.update();
+//        MovementManager.update();
         MapData.updateTurn();
 
         calculateRatCountRange();

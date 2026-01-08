@@ -67,7 +67,7 @@ public class BabyRat extends Robot {
 
         // Check all rat king locations in shared array
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            MapLocation kingLoc = v02_Colt.UnitModules.Comms.readLocation(i);
+            MapLocation kingLoc = Comms.readLocation(i);
             if (kingLoc != null) {
                 int distSq = myLoc.distanceSquaredTo(kingLoc);
                 // If within build distance, this our guy
@@ -133,7 +133,7 @@ public class BabyRat extends Robot {
             exploreTarget = chooseNewExploreTarget(myLoc);
         }
 
-        MovementManager.bugnavMoveTo(exploreTarget);
+        MovementManager.bugnavMoveTo(exploreTarget, true, true);
     }
 
     public void runCheesing() throws GameActionException {
@@ -153,7 +153,7 @@ public class BabyRat extends Robot {
             if (myLoc.distanceSquaredTo(nearestCheese) <= GameConstants.BUILD_DISTANCE_SQUARED) {
                 CheeseManager.tryGrabCheese(nearestCheese);
             } else {
-                MovementManager.bugnavMoveTo(nearestCheese);
+                MovementManager.bugnavMoveTo(nearestCheese, true, true);
             }
         } else {
             // No cheese in vision, spinning rat to find cheese
@@ -195,7 +195,7 @@ public class BabyRat extends Robot {
             Robot.rc.transferCheese(closestKing, Robot.rc.getRawCheese());
             currentState = State.EXPLORING;
         } else {
-            MovementManager.bugnavMoveTo(closestKing);
+            MovementManager.bugnavMoveTo(closestKing, true, true);
         }
     }
 
@@ -208,11 +208,11 @@ public class BabyRat extends Robot {
      * Chooses a new exploration target based on turn number and exploration mode.
      */
     private MapLocation chooseNewExploreTarget(MapLocation myLoc) throws GameActionException {
-        if (Robot.turnCount == 1) {
+        if (Robot.turnCount == 0 || Robot.turnCount == 1) {
             return chooseTurn1ExploreTarget(myLoc);
         } else {
             if (useDenseExploration) {
-                return chooseDenseExploreTarget(myLoc);
+                return chooseDenseExploreTarget(myLoc, null);
             } else {
                 return chooseSparseExploreTarget(myLoc);
             }
@@ -220,23 +220,27 @@ public class BabyRat extends Robot {
     }
 
     private MapLocation chooseTurn1ExploreTarget(MapLocation myLoc) throws GameActionException {
-        System.out.println("choosing turn 1 target");
-
         if (spawnerRatKingIndex == null) {
             // Fallback if we couldn't identify spawner
             return chooseSparseExploreTarget(myLoc);
         }
 
+        MapLocation spawnerRatKingLoc = Comms.readLocation(spawnerRatKingIndex);
+        assert spawnerRatKingLoc != null;
+        Direction dirAwayFromRatKingThatSpawnedMe = spawnerRatKingLoc.directionTo(myLoc);
 
-        // TODO: change this to be based on spawned num rats from rat kings instead (to guarantee distribution)
-        if (Robot.rc.getID() % 2 == 0) {
-            Debug.println("SPARSE SLIME");
-            System.out.println("turn 1 target is sparse");
-            return chooseSparseExploreTarget(myLoc);
-        } else {
-            Debug.println("DENSE SLIME");
-            return chooseDenseExploreTarget(myLoc);
-        }
+        return chooseDenseExploreTarget(myLoc, dirAwayFromRatKingThatSpawnedMe);
+
+
+//        // TODO: change this to be based on spawned num rats from rat kings instead (to guarantee distribution)
+//        if (Robot.rc.getID() % 4 == 0) {
+//            Debug.println("SPARSE SLIME");
+//            System.out.println("turn 1 target is sparse");
+//            return chooseSparseExploreTarget(myLoc);
+//        } else {
+//            Debug.println("DENSE SLIME");
+//            return chooseDenseExploreTarget(myLoc);
+//        }
     }
 
     /**
@@ -269,7 +273,7 @@ public class BabyRat extends Robot {
     /**
      * Dense exploration: choose random location within radius around spawner rat king.
      */
-    private MapLocation chooseDenseExploreTarget(MapLocation myLoc) throws GameActionException {
+    private MapLocation chooseDenseExploreTarget(MapLocation myLoc, Direction specialDirFromRatKingToEdge) throws GameActionException {
         if (spawnerRatKingIndex == null) {
             return chooseSparseExploreTarget(myLoc);
         }
@@ -288,17 +292,22 @@ public class BabyRat extends Robot {
 
         MapLocation exploreLoc = kingLoc;
         Direction dirFromRatToKing = myLoc.directionTo(kingLoc);
-
-        // randomly rotate the king to edge of radius direction, so explore loc isn't just "behind" king always
         Direction dirFromKingToRadiusEdge = dirFromRatToKing;
-        int randomDir = rng.nextInt(-2, 3);
-        if (randomDir < 0) {
-            for (int i = 0; i < -randomDir; i++) {
-                dirFromKingToRadiusEdge = dirFromRatToKing.rotateLeft();
-            }
-        } else if (randomDir > 0) {
-            for (int i = 0; i < randomDir; i++) {
-                dirFromKingToRadiusEdge = dirFromRatToKing.rotateRight();
+
+        if (specialDirFromRatKingToEdge != null) {
+            // for turn 1, spawn loc determines explore dir, so use that to project to radius edge!
+            dirFromKingToRadiusEdge = specialDirFromRatKingToEdge;
+        } else {
+            // randomly rotate the king to edge of radius direction, so explore loc isn't just "behind" king always
+            int randomDir = rng.nextInt(-2, 3);
+            if (randomDir < 0) {
+                for (int i = 0; i < -randomDir; i++) {
+                    dirFromKingToRadiusEdge = dirFromRatToKing.rotateLeft();
+                }
+            } else if (randomDir > 0) {
+                for (int i = 0; i < randomDir; i++) {
+                    dirFromKingToRadiusEdge = dirFromRatToKing.rotateRight();
+                }
             }
         }
 
