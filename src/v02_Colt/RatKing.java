@@ -1,8 +1,6 @@
 package v02_Colt;
 
-import battlecode.common.GameActionException;
-import battlecode.common.MapLocation;
-import battlecode.common.RobotController;
+import battlecode.common.*;
 import v02_Colt.Movement.MovementManager;
 import v02_Colt.UnitModules.BuildManager;
 import v02_Colt.UnitModules.CheeseManager;
@@ -25,6 +23,9 @@ public class RatKing extends Robot {
     // prob just change in increments of 4 due to calc of estimating rat count
     public static int maxRatsToHave = 12;
 
+    // EXPLORING
+    private MapLocation exploreTarget;
+    private final boolean useDenseExploration = true; // Toggle between sparse and dense exploration
 
     /**
      * Constructs a new RatKing.
@@ -80,10 +81,6 @@ public class RatKing extends Robot {
      * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
     private State decideTurnStartingState() {
-        boolean evilAhhCondition = false;
-        if (evilAhhCondition) {
-            currentState = State.CHEESING;
-        }
         return currentState;
     }
 
@@ -91,7 +88,15 @@ public class RatKing extends Robot {
 
     public void runCheesing() throws GameActionException {
         if (mineLocation == null) {
-            System.err.println();
+            System.err.println("mineLocation somehow null when entering CHEESING state.");
+            currentState = State.EXPLORING;
+            return;
+        }
+
+        RobotInfo bot = rc.senseRobotAtLocation(mineLocation);
+        // Already occupied
+        if (bot != null && bot.getID() != rc.getID() && bot.getTeam() == rc.getTeam() && bot.getType() == UnitType.RAT_KING) {
+            mineLocation = null;
             currentState = State.EXPLORING;
             return;
         }
@@ -102,26 +107,35 @@ public class RatKing extends Robot {
 
         if (Robot.rc.isActionReady()) {
             for (var info : MapData.getMapInfos()) {
-                if (info.getCheeseAmount() > 0) {
-                    CheeseManager.tryGrabCheese(info.getMapLocation());
+                if (info.getCheeseAmount() > 0 && CheeseManager.tryGrabCheese(info.getMapLocation())) {
+                    break;
                 }
             }
         }
     }
 
     public void runExploring() throws GameActionException {
-        if (mineLocation != null && !Robot.rc.getLocation().equals(mineLocation)) {
-            MovementManager.fuzzyMove(mineLocation);
+        if (mineLocation != null) {
+            currentState = State.CHEESING;
+            if (!Robot.rc.getLocation().equals(mineLocation)) MovementManager.fuzzyMove(mineLocation);
         }
 
         for (var info : MapData.getMapInfos()) {
             if (info.hasCheeseMine()) {
-                mineLocation = info.getMapLocation();
-                MovementManager.fuzzyMove(mineLocation);
-                currentState = State.CHEESING;
-                return;
+                RobotInfo bot = rc.senseRobotAtLocation(info.getMapLocation());
+                if (bot == null || !(bot.getTeam() == rc.getTeam() && bot.getType() == UnitType.RAT_KING)) {
+                    mineLocation = info.getMapLocation();
+                    MovementManager.fuzzyMove(mineLocation);
+                    currentState = State.CHEESING;
+                    return;
+                }
             }
         }
+
+        if (exploreTarget == null || rc.canSenseLocation(exploreTarget)) {
+            exploreTarget = chooseNewExploreTarget(rc.getLocation());
+        }
+        MovementManager.bugnavMoveTo(exploreTarget, true, false);
     }
 
     //endregion

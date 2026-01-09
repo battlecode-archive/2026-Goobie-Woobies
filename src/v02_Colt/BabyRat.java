@@ -19,16 +19,11 @@ public class BabyRat extends Robot {
     }
 
     State currentState;
-    public Integer spawnerRatKingIndex = null; // Index in shared array of the rat king that spawned us
 
     // CHEESING
     private boolean rotatingForCheese = false;
     private int rotationsForCheese = 0;
     private MapLocation currentCheeseTarget = null;
-
-    // EXPLORING
-    private MapLocation exploreTarget;
-    private final boolean useDenseExploration = true; // Toggle between sparse and dense exploration
 
     /**
      * Constructs a new BabyRat.
@@ -233,148 +228,4 @@ public class BabyRat extends Robot {
 
     public void runRushing() throws GameActionException {
     }
-
-    //region EXPLORE HELPERS
-
-    /**
-     * Chooses a new exploration target based on turn number and exploration mode.
-     */
-    private MapLocation chooseNewExploreTarget(MapLocation myLoc) throws GameActionException {
-        if (Robot.turnCount == 0 || Robot.turnCount == 1) {
-            return chooseTurn1ExploreTarget(myLoc);
-        } else {
-            if (useDenseExploration) {
-                return chooseDenseExploreTarget(myLoc, null);
-            } else {
-                return chooseSparseExploreTarget(myLoc);
-            }
-        }
-    }
-
-    private MapLocation chooseTurn1ExploreTarget(MapLocation myLoc) throws GameActionException {
-        if (spawnerRatKingIndex == null) {
-            // Fallback if we couldn't identify spawner
-            return chooseSparseExploreTarget(myLoc);
-        }
-
-        MapLocation spawnerRatKingLoc = Comms.readRatKingLoc(spawnerRatKingIndex);
-        assert spawnerRatKingLoc != null;
-        Direction dirAwayFromRatKingThatSpawnedMe = spawnerRatKingLoc.directionTo(myLoc);
-
-        return chooseDenseExploreTarget(myLoc, dirAwayFromRatKingThatSpawnedMe);
-
-
-//        // TODO: change this to be based on spawned num rats from rat kings instead (to guarantee distribution)
-//        if (Robot.rc.getID() % 4 == 0) {
-//            Debug.println("SPARSE SLIME");
-//            System.out.println("turn 1 target is sparse");
-//            return chooseSparseExploreTarget(myLoc);
-//        } else {
-//            Debug.println("DENSE SLIME");
-//            return chooseDenseExploreTarget(myLoc);
-//        }
-    }
-
-    /**
-     * Sparse exploration: choose random location on map, >= EXPLORE_MIN_DISTANCE_SQ away.
-     */
-    private MapLocation chooseSparseExploreTarget(MapLocation myLoc) throws GameActionException {
-        Random rng = getSeededRNG();
-        MapLocation target = null;
-        int attempts = 0;
-        final int MAX_ATTEMPTS = 50;
-
-        // Try to find a location far enough away
-        while (attempts < MAX_ATTEMPTS) {
-            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
-            if (myLoc.distanceSquaredTo(target) >= Constants.EXPLORE_MIN_DISTANCE_SQ) {
-                Debug.addIndicatorString("exp s: " + target + " ");
-                return target;
-            }
-            attempts++;
-        }
-
-        // Fallback: return a location at least some distance away, or just return any valid location
-        if (target == null) {
-            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
-        }
-        Debug.addIndicatorString("exp s: " + target + " ");
-        return target;
-    }
-
-    /**
-     * Dense exploration: choose random location within radius around spawner rat king.
-     */
-    private MapLocation chooseDenseExploreTarget(MapLocation myLoc, Direction specialDirFromRatKingToEdge) throws GameActionException {
-        if (spawnerRatKingIndex == null) {
-            return chooseSparseExploreTarget(myLoc);
-        }
-
-        // Get current rat king location from shared array (in case it moved)
-        MapLocation kingLoc = Comms.readRatKingLoc(spawnerRatKingIndex);
-        if (kingLoc == null) {
-            return chooseSparseExploreTarget(myLoc);
-        }
-
-        // Calculate current radius based on round number
-        int roundNum = Robot.rc.getRoundNum();
-        int currentRadiusSq = calculateDenseExploreRadiusSq(roundNum);
-
-        Random rng = getSeededRNG();
-
-        MapLocation exploreLoc = kingLoc;
-        Direction dirFromRatToKing = myLoc.directionTo(kingLoc);
-        Direction dirFromKingToRadiusEdge = dirFromRatToKing;
-
-        if (specialDirFromRatKingToEdge != null) {
-            // for turn 1, spawn loc determines explore dir, so use that to project to radius edge!
-            dirFromKingToRadiusEdge = specialDirFromRatKingToEdge;
-        } else {
-            // randomly rotate the king to edge of radius direction, so explore loc isn't just "behind" king always
-            int randomDir = rng.nextInt(-2, 3);
-            if (randomDir < 0) {
-                for (int i = 0; i < -randomDir; i++) {
-                    dirFromKingToRadiusEdge = dirFromRatToKing.rotateLeft();
-                }
-            } else if (randomDir > 0) {
-                for (int i = 0; i < randomDir; i++) {
-                    dirFromKingToRadiusEdge = dirFromRatToKing.rotateRight();
-                }
-            }
-        }
-
-        // project from rat king loc outwards by one .add(), until we are outside currentRadiusSq
-        while (kingLoc.distanceSquaredTo(exploreLoc) < currentRadiusSq) {
-            exploreLoc = exploreLoc.add(dirFromKingToRadiusEdge);
-            if (!rc.onTheMap(exploreLoc)) {
-                exploreLoc = exploreLoc.add(dirFromKingToRadiusEdge.opposite());
-                break;
-            }
-
-        }
-
-        Debug.addIndicatorString("exp d: " + exploreLoc);
-        return exploreLoc;
-    }
-
-
-    /**
-     * Calculates the exploration radius squared based on round number.
-     * Linearly interpolates from start radius to end radius over max rounds.
-     */
-    private int calculateDenseExploreRadiusSq(int roundNum) {
-        if (roundNum >= GameConstants.GAME_MAX_NUMBER_OF_ROUNDS) {
-            return Constants.DENSE_EXPLORE_END_RADIUS_SQ;
-        }
-
-        // Linear interpolation
-        double progress = (double) roundNum / GameConstants.GAME_MAX_NUMBER_OF_ROUNDS;
-        int startRadiusSq = Constants.DENSE_EXPLORE_START_RADIUS_SQ;
-        int endRadiusSq = Constants.DENSE_EXPLORE_END_RADIUS_SQ;
-
-        int radiusSq = (int) (startRadiusSq + (endRadiusSq - startRadiusSq) * progress);
-        return radiusSq;
-    }
-
-    //endregion
 }
