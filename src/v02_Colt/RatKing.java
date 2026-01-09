@@ -57,7 +57,7 @@ public class RatKing extends Robot {
         if (Robot.rc.isActionReady() && Robot.estimatedMaxRats < maxRatsToHave) {
             BuildManager.tryBuildRatAround();
         }
-        Comms.writeLocation(Comms.ratKingIndex);
+        Comms.writeRatKingLoc();
     }
 
     /**

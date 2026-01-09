@@ -7,6 +7,7 @@ import battlecode.common.*;
 import v02_Colt.Movement.MovementManager;
 import v02_Colt.UnitModules.Comms;
 import v02_Colt.UnitModules.MapData;
+import v02_Colt.UnitModules.Symmetry;
 
 /**
  * Base class for all game units.
@@ -70,6 +71,7 @@ public abstract class Robot {
 
         MovementManager.init(clockwisePriority);
         MapData.init();
+        Symmetry.init();
         Comms.init();
     }
 
@@ -83,6 +85,7 @@ public abstract class Robot {
         Debug.init();
 //        MovementManager.update();
         MapData.updateTurn();
+        Symmetry.update();
 
         calculateRatCountRange();
     }

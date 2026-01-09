@@ -64,7 +64,7 @@ public class BabyRat extends Robot {
 
         // Check all rat king locations in shared array
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            MapLocation kingLoc = Comms.readLocation(i);
+            MapLocation kingLoc = Comms.readRatKingLoc(i);
             if (kingLoc != null) {
                 int distSq = myLoc.distanceSquaredTo(kingLoc);
                 // If within build distance, this our guy
@@ -196,7 +196,7 @@ public class BabyRat extends Robot {
 
             if (Robot.rc.canTurn()) {
                 Direction fDir = Robot.rc.getDirection();
-                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight():
+                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight() :
                     fDir.rotateLeft().rotateLeft();
                 Robot.rc.turn(rotateDir);
                 rotationsForCheese++;
@@ -220,7 +220,7 @@ public class BabyRat extends Robot {
 
     public void runReturning() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
-        MapLocation closestKing = Comms.getClosestKing(myLoc);
+        MapLocation closestKing = Comms.getClosestRatKing(myLoc);
         assert closestKing != null;
 
         if (Robot.rc.canTransferCheese(closestKing, Robot.rc.getRawCheese())) {
@@ -257,7 +257,7 @@ public class BabyRat extends Robot {
             return chooseSparseExploreTarget(myLoc);
         }
 
-        MapLocation spawnerRatKingLoc = Comms.readLocation(spawnerRatKingIndex);
+        MapLocation spawnerRatKingLoc = Comms.readRatKingLoc(spawnerRatKingIndex);
         assert spawnerRatKingLoc != null;
         Direction dirAwayFromRatKingThatSpawnedMe = spawnerRatKingLoc.directionTo(myLoc);
 
@@ -311,7 +311,7 @@ public class BabyRat extends Robot {
         }
 
         // Get current rat king location from shared array (in case it moved)
-        MapLocation kingLoc = Comms.readLocation(spawnerRatKingIndex);
+        MapLocation kingLoc = Comms.readRatKingLoc(spawnerRatKingIndex);
         if (kingLoc == null) {
             return chooseSparseExploreTarget(myLoc);
         }

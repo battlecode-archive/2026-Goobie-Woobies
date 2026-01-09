@@ -7,59 +7,82 @@ import v02_Colt.Robot;
  * Utility class containing helper methods for various game operations.
  */
 public class Util {
+    /** Null coordinate marker - uses 63 to represent "coord 64" (out of bounds) */
+    private static final int NULL_COORD = 63;
+    
+    /** Encoded value representing a null location: (63 << 6) | 63 = 4095 */
+    public static final int NULL_LOCATION_INT = (NULL_COORD << 6) | NULL_COORD;
+    
     /**
-     * puts a map location to an integer (last 12 bits are x and y, with y the last six bits)
+     * Encodes a MapLocation into 12 bits (6 bits x, 6 bits y).
+     * 
+     * Encoding: coords stored directly (0=0, 59=59).
+     * Null location uses 63 for both coords (representing "coord 64" which is out of bounds).
      *
-     * @param location location to convert (if null passed, 0,0 is returned!!!)
-     * @return integer representation of the location
+     * @param location Location to convert, or null
+     * @return 12-bit integer (4095 if null)
      */
     public static int locationToInt(MapLocation location) {
         if (location == null) {
-            return 0;
+            return NULL_LOCATION_INT;
         }
-        return (location.x << 6) + location.y;
+        return (location.x << 6) | location.y;
     }
 
     /**
-     * puts an integer to a map location (if 0,0 passed, null is returned!!!)
+     * Decodes a 12-bit integer back into a MapLocation.
+     * 
+     * Any coord >= 60 is considered invalid/null (out of bounds for 60x60 max map).
      *
-     * @param integerLocation int to convert to map location
-     * @return map location representation of the int
+     * @param encoded The 12-bit encoded location
+     * @return The MapLocation, or null if any coord is out of bounds
      */
-    public static MapLocation intToLocation(int integerLocation) {
-        if (integerLocation == 0) {
+    public static MapLocation intToLocation(int encoded) {
+        int y = encoded & 0x3F;
+        int x = (encoded >> 6) & 0x3F;
+        // Coords 60-63 are out of bounds, treat as null
+        if (x >= 60 || y >= 60) {
             return null;
         }
-        return new MapLocation(integerLocation >> 6, integerLocation & 63);
+        return new MapLocation(x, y);
     }
 
+    /** Null 2x2 coordinate marker - uses 31 (max 5-bit value) */
+    private static final int NULL_COORD_2BY2 = 31;
+    
+    /** Encoded value for null 2x2 location: (31 << 5) | 31 = 1023 */
+    public static final int NULL_LOCATION_2BY2_INT = (NULL_COORD_2BY2 << 5) | NULL_COORD_2BY2;
+    
     /**
      * Converts a location into an int using 5 bits for each coordinate.
      * This represents a 2x2 location on the map, not an exact location.
+     * Coords stored directly as (x/2, y/2). Null uses 31 for both.
      *
-     * @param location The location to convert (if null, returns 0)
+     * @param location The location to convert (if null, returns 1023)
      * @return Integer representation of the 2x2 location
      */
     public static int locationTo2by2Int(MapLocation location) {
         if (location == null) {
-            return 0;
+            return NULL_LOCATION_2BY2_INT;
         }
-        return ((location.x >> 1) << 5) + (location.y >> 1);
+        return ((location.x >> 1) << 5) | (location.y >> 1);
     }
 
     /**
      * Converts an int representing a 2x2 location into a MapLocation.
+     * Any coord >= 30 is out of bounds (max map 60x60, so max 2x2 coord is 29).
      *
-     * @param int2By2 The integer to convert (if 0, returns null)
-     * @return The MapLocation representing the 2x2 area
+     * @param int2By2 The integer to convert
+     * @return The MapLocation representing the 2x2 area, or null if out of bounds
      */
     public static MapLocation int2By2ToLocation(int int2By2) {
-        if (int2By2 == 0) {
+        int x2 = (int2By2 >> 5) & 0x1F;
+        int y2 = int2By2 & 0x1F;
+        // 2x2 coords 30-31 are out of bounds
+        if (x2 >= 30 || y2 >= 30) {
             return null;
         }
-        int x = (int2By2 >> 5) << 1;
-        int y = (int2By2 & 31) << 1;
-        return new MapLocation(x, y);
+        return new MapLocation(x2 << 1, y2 << 1);
     }
 
     /**
@@ -291,6 +314,18 @@ public class Util {
         return new MapLocation(x, y);
     }
 
+    /**
+     * Calculates minimum bits needed to represent n distinct values.
+     * 
+     * @param n Number of distinct values
+     * @return Number of bits needed (ceiling of log2)
+     */
+    public static int bitsNeeded(int n) {
+        if (n <= 1) return 1; // At minimum 1 bit
+        // Calculate ceiling of log2(n)
+        return 32 - Integer.numberOfLeadingZeros(n - 1);
+    }
+    
     /**
      * A generic pair record for storing two related values.
      *
