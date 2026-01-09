@@ -43,7 +43,7 @@ public class MapData {
     public static void updateTurn() throws GameActionException {
         cachedMapInfos = Robot.rc.senseNearbyMapInfos();
         cachedAllBots = Robot.rc.senseNearbyRobots();
-
+        
         int allyCount = 0;
         int enemyCount = 0;
         int enemyRatCount = 0;
@@ -118,126 +118,50 @@ public class MapData {
     // PERSISTENT DATA QUERIES
     // ============================================================================
 
-    /**
-     * Checks if a location has been seen before.
-     *
-     * @param x The x coordinate
-     * @param y The y coordinate
-     * @return true if the location has been seen, false otherwise
-     */
     public static boolean hasSeen(int x, int y) {
         return (persistentMap[x][y] & SEEN_BIT) == SEEN_BIT;
     }
 
-    /**
-     * Checks if a location has been seen before.
-     *
-     * @param loc The location to check
-     * @return true if the location has been seen, false otherwise
-     */
     public static boolean hasSeen(MapLocation loc) {
         return hasSeen(loc.x, loc.y);
     }
 
-    /**
-     * Checks if a location has a cheese mine.
-     *
-     * @param x The x coordinate
-     * @param y The y coordinate
-     * @return true if the location has a cheese mine, false otherwise
-     */
     public static boolean hasCheeseMine(int x, int y) {
         return (persistentMap[x][y] & CHEESE_MINE_BIT) == CHEESE_MINE_BIT;
     }
 
-    /**
-     * Checks if a location has a cheese mine.
-     *
-     * @param loc The location to check
-     * @return true if the location has a cheese mine, false otherwise
-     */
     public static boolean hasCheeseMine(MapLocation loc) {
         return hasCheeseMine(loc.x, loc.y);
     }
 
-    /**
-     * Checks if a location is a wall.
-     *
-     * @param x The x coordinate
-     * @param y The y coordinate
-     * @return true if the location is a wall, false otherwise
-     */
     public static boolean isWall(int x, int y) {
         return (persistentMap[x][y] & WALL_BIT) == WALL_BIT;
     }
 
-    /**
-     * Checks if a location is a wall.
-     *
-     * @param loc The location to check
-     * @return true if the location is a wall, false otherwise
-     */
     public static boolean isWall(MapLocation loc) {
         return isWall(loc.x, loc.y);
     }
 
-    /**
-     * Checks if a location is passable based on wall data.
-     *
-     * @param x The x coordinate
-     * @param y The y coordinate
-     * @return true if the location is passable, false otherwise
-     */
     public static boolean isPassable(int x, int y) {
         return !isWall(x, y);
     }
 
-    /**
-     * Checks if a location is passable based on wall data.
-     *
-     * @param loc The location to check
-     * @return true if the location is passable, false otherwise
-     */
     public static boolean isPassable(MapLocation loc) {
         return isPassable(loc.x, loc.y);
     }
 
-    /**
-     * Checks if a location is dirt.
-     *
-     * @param x The x coordinate
-     * @param y The y coordinate
-     * @return true if the location has dirt, false otherwise
-     */
     public static boolean isDirt(int x, int y) {
         return (persistentMap[x][y] & DIRT_BIT) == DIRT_BIT;
     }
 
-    /**
-     * Checks if a location is dirt.
-     *
-     * @param loc The location to check
-     * @return true if the location has dirt, false otherwise
-     */
     public static boolean isDirt(MapLocation loc) {
         return isDirt(loc.x, loc.y);
     }
 
-    /**
-     * Clears the dirt bit for a location (e.g., after removing dirt).
-     *
-     * @param loc The location to clear dirt for
-     */
     public static void clearDirt(MapLocation loc) {
         clearDirt(loc.x, loc.y);
     }
 
-    /**
-     * Clears the dirt bit for a location (e.g., after removing dirt).
-     *
-     * @param x The x coordinate
-     * @param y The y coordinate
-     */
     public static void clearDirt(int x, int y) {
         persistentMap[x][y] &= ~DIRT_BIT;
     }
