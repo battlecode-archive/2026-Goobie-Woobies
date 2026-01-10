@@ -258,6 +258,29 @@ public class Util {
     }
 
     /**
+     * Finds the closest robot to a location from an array of robots.
+     *
+     * @param loc    The location to measure distance from
+     * @param robots Array of robots to search through (must not be empty)
+     * @return The RobotInfo of the closest robot, or null if array is empty
+     */
+    public static RobotInfo closestRobotInfo(MapLocation loc, RobotInfo[] robots) {
+        if (robots == null || robots.length == 0) return null;
+        RobotInfo closestRobot = null;
+        int closestRobotDist = Integer.MAX_VALUE;
+        for (int i = robots.length; --i >= 0; ) {
+            RobotInfo robot = robots[i];
+            if (robot == null) continue;
+            int dist = robot.getLocation().distanceSquaredTo(loc);
+            if (dist < closestRobotDist) {
+                closestRobotDist = dist;
+                closestRobot = robot;
+            }
+        }
+        return closestRobot;
+    }
+
+    /**
      * Attempts to turn to face the given direction if not already facing it.
      * Reduces movement penalty by facing the direction before moving.
      *

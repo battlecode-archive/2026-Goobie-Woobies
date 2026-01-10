@@ -17,7 +17,7 @@ public class RatKing extends Robot {
     }
 
     State currentState;
-    public MapLocation mineLocation;
+    public static MapLocation mineLocation;
 
     // amount of rats we want alive, limits spawning
     // prob just change in increments of 4 due to calc of estimating rat count
@@ -25,7 +25,12 @@ public class RatKing extends Robot {
 
     // EXPLORING
     private MapLocation exploreTarget;
-    private final boolean useDenseExploration = true; // Toggle between sparse and dense exploration
+    private static final boolean useDenseExploration = true; // Toggle between sparse and dense exploration
+
+    // COMMS
+    // Store previous alive bit states to detect if other rat kings flipped their bit
+    private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+
 
     /**
      * Constructs a new RatKing.
@@ -45,7 +50,8 @@ public class RatKing extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
-
+        Comms.writeRatKingLocAndFlipAlive();
+        checkOtherRatKingsForDeath();
     }
 
     /**
@@ -58,7 +64,34 @@ public class RatKing extends Robot {
         if (Robot.rc.isActionReady() && Robot.estimatedMaxRats < maxRatsToHave) {
             BuildManager.tryBuildRatAround();
         }
-        Comms.writeRatKingLoc();
+    }
+
+    /**
+     * Checks all other rat kings to see if they've died.
+     * If a rat king didn't flip their alive bit, clear their slot.
+     */
+    private void checkOtherRatKingsForDeath() throws GameActionException {
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (i == Comms.ratKingIndex) continue;
+
+            Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
+            if (tagged == null) {
+                otherRatKingPreviousAlive[i] = -1;
+                continue;
+            }
+
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
+            int previousAlive = otherRatKingPreviousAlive[i];
+
+            // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
+            if (previousAlive != -1 && currentAlive == previousAlive && Robot.turnCount > 0) {
+                Comms.clearRatKingSlot(i);
+                otherRatKingPreviousAlive[i] = -1;
+            } else {
+                // Bit flipped or first time seeing it, update previous state
+                otherRatKingPreviousAlive[i] = currentAlive;
+            }
+        }
     }
 
     /**

@@ -12,9 +12,9 @@ import v02_Colt.Robot;
  * This allows efficient packing of data that doesn't align to 10-bit boundaries.
  * <p>
  * Memory Layout:
- * [0-59]   : 5 Rat King locations (12 bits each = 60 bits)
- * [60-61]  : Symmetry type (2 bits)
- * [62-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
+ * [0-64]   : 5 Rat King locations (12 bits location + RAT_KING_INFO_BITS info each = 65 bits)
+ * [65-66]  : Symmetry type (2 bits)
+ * [67-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
  * <p>
  */
 public class Comms {
@@ -23,9 +23,20 @@ public class Comms {
 
     // bits for a maploc (6 for each coord)
     private static final int LOCATION_BITS = 12;
+    // bits for symmetry type
+    private static final int SYMMETRY_BITS = 2;
 
-    // bit offset where rat king locs end (60 with 5 rat kings using 1x1 maplocs)
-    private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * LOCATION_BITS + 2;
+    // types of info stored with rat king locations. Num entries determines how many bits used
+    public enum RatKingLocInfo {
+        ALIVE_INDICATOR
+    }
+
+    // bits needed for rat king location info
+    private static final int RAT_KING_INFO_BITS = Util.bitsNeeded(RatKingLocInfo.values().length);
+    // bits per rat king location (location + info)
+    private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_INFO_BITS;
+    // bit offset where rat king section ends (5 rat kings * 13 bits + 2 symmetry = 67)
+    private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
 
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
@@ -68,52 +79,115 @@ public class Comms {
     private static void assignRatKingIndex() throws GameActionException {
         assert Robot.rc.getType().isRatKingType();
 
+        boolean allEmpty = true;
+        int firstEmptyIndex = -1;
+        
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            MapLocation loc = readRatKingLoc(i);
-            if (loc == null) {
-                ratKingIndex = i;
-                writeRatKingLoc(i, Robot.rc.getLocation());
-                return;
+            TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
+            if (tagged != null) {
+                allEmpty = false;
+            } else {
+                if (firstEmptyIndex == -1) {
+                    firstEmptyIndex = i;
+                }
+            }
+        }
+        
+        if (firstEmptyIndex == -1) {
+            throw new IllegalStateException("This should never happen");
+            return; // No empty slots
+        }
+        
+        ratKingIndex = firstEmptyIndex;
+        writeTaggedRatKingLoc(ratKingIndex, Robot.rc.getLocation(), RatKingLocInfo.ALIVE_INDICATOR);
+        
+        // First rat king: set other slots to null
+        if (allEmpty) {
+            for (int j = 0; j < GameConstants.MAX_NUMBER_OF_RAT_KINGS; j++) {
+                if (j != ratKingIndex) {
+                    writeTaggedRatKingLoc(j, null, null);
+                }
             }
         }
     }
 
-    // ============= RAT KING LOCATIONS (bits 0-59) =============
+    // ============= RAT KING LOCATIONS (bits 0-64) =============
 
     /**
-     * Writes a rat king location to the specified index.
+     * Writes a tagged rat king location (location + info) to the specified index.
      *
      * @param index Rat king index (0-4)
-     * @param loc   Location to write
+     * @param loc   Location to write (or null to clear)
+     * @param info  Info to write (or null if clearing)
      */
-    public static void writeRatKingLoc(int index, MapLocation loc) throws GameActionException {
+    public static void writeTaggedRatKingLoc(int index, MapLocation loc, RatKingLocInfo info) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS) return;
 
-        int bitOffset = index * LOCATION_BITS;
-        int encoded = Util.locationToInt(loc);
-        writeBits(bitOffset, LOCATION_BITS, encoded);
+        int bitOffset = index * RAT_KING_LOCATION_BITS;
+        int encodedLoc = Util.locationToInt(loc);
+        // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
+        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
+
+        int combined = (encodedLoc << RAT_KING_INFO_BITS) | infoValue;
+        writeBits(bitOffset, RAT_KING_LOCATION_BITS, combined);
     }
 
     /**
-     * Writes this robot's current location to its assigned rat king slot.
-     * Convenience method for rat kings to update their position.
-     */
-    public static void writeRatKingLoc() throws GameActionException {
-        writeRatKingLoc(ratKingIndex, Robot.rc.getLocation());
-    }
-
-    /**
-     * Reads a rat king location from the specified index.
+     * Reads a tagged rat king location from the specified index.
      *
      * @param index Rat king index (0-4)
-     * @return The location, or null if empty
+     * @return TaggedRatKingLocation containing location and info, or null if empty
      */
-    public static MapLocation readRatKingLoc(int index) throws GameActionException {
+    public static TaggedRatKingLocation readTaggedRatKingLoc(int index) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS) return null;
 
-        int bitOffset = index * LOCATION_BITS;
-        int encoded = readBits(bitOffset, LOCATION_BITS);
-        return Util.intToLocation(encoded);
+        int bitOffset = index * RAT_KING_LOCATION_BITS;
+        int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
+
+        int infoValue = combined & ((1 << RAT_KING_INFO_BITS) - 1);
+        int encodedLoc = combined >> RAT_KING_INFO_BITS;
+
+        MapLocation loc = Util.intToLocation(encodedLoc);
+        if (loc == null) return null; // Empty slot
+
+        // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
+        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR : null;
+        return new TaggedRatKingLocation(loc, info);
+    }
+
+    /**
+     * Writes this rat king's location and sets the alive bit.
+     * Combines location write and alive bit set for efficiency.
+     */
+    public static void writeRatKingLocAndFlipAlive() throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
+        TaggedRatKingLocation current = readTaggedRatKingLoc(ratKingIndex);
+        
+        // Flip the alive bit: toggle between set and cleared
+        boolean currentlyAlive = (current != null && current.info() == RatKingLocInfo.ALIVE_INDICATOR);
+        RatKingLocInfo newInfo = currentlyAlive ? null : RatKingLocInfo.ALIVE_INDICATOR;
+        
+        writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
+    }
+
+    /**
+     * Checks if a rat king is alive by checking if the alive bit was flipped.
+     *
+     * @param index Rat king index (0-4)
+     * @return true if alive, false if dead or empty
+     */
+    public static boolean isRatKingAlive(int index) throws GameActionException {
+        TaggedRatKingLocation tagged = readTaggedRatKingLoc(index);
+        return tagged != null && tagged.info() == RatKingLocInfo.ALIVE_INDICATOR;
+    }
+
+    /**
+     * Clears a rat king slot by writing null location and null info.
+     *
+     * @param index Rat king index to clear
+     */
+    public static void clearRatKingSlot(int index) throws GameActionException {
+        writeTaggedRatKingLoc(index, null, null);
     }
 
     /**
@@ -124,7 +198,8 @@ public class Comms {
     public static MapLocation[] getAllRatKingLocs() throws GameActionException {
         MapLocation[] locs = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            locs[i] = readRatKingLoc(i);
+            TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
+            locs[i] = (tagged != null) ? tagged.location() : null;
         }
         return locs;
     }
@@ -140,9 +215,10 @@ public class Comms {
         int closestDist = Integer.MAX_VALUE;
 
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            MapLocation loc = readRatKingLoc(i);
-            if (loc == null) continue;
-
+            TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
+            if (tagged == null) continue;
+            
+            MapLocation loc = tagged.location();
             int dist = from.distanceSquaredTo(loc);
             if (dist < closestDist) {
                 closest = loc;
@@ -386,6 +462,12 @@ public class Comms {
     public record TaggedLocation(MapLocation location, LocationType type) {
     }
 
+    /**
+     * Container for a rat king location with its info.
+     */
+    public record TaggedRatKingLocation(MapLocation location, RatKingLocInfo info) {
+    }
+
     // ============= DEBUG/INFO METHODS =============
 
     /**
@@ -393,10 +475,10 @@ public class Comms {
      */
     public static String getLayoutInfo() {
         return String.format(
-            "Comms Layout: %d total bits, Rat Kings: 0-%d (%d bits each), " +
+            "Comms Layout: %d total bits, Rat Kings: 0-%d (%d bits each = %d loc + %d info), " +
                 "Tagged: %d-%d (%d bits each = %d loc + %d tag), Max tagged: %d, Types: %d",
             TOTAL_BITS,
-            RAT_KING_SECTION_END - 1, LOCATION_BITS,
+            RAT_KING_SECTION_END - 1, RAT_KING_LOCATION_BITS, LOCATION_BITS, RAT_KING_INFO_BITS,
             RAT_KING_SECTION_END, TOTAL_BITS - 1,
             TAGGED_LOCATION_BITS, LOCATION_BITS, TAG_BITS,
             MAX_TAGGED_LOCATIONS, LocationType.values().length

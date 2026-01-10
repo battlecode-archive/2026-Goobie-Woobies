@@ -79,6 +79,10 @@ public class MapData {
     public static final int TEAM_B = 1;
     public static final int TEAM_NEUTRAL = 2;
 
+    // Blank RobotInfo for carrying rat (when we only know it's carrying, not the carried rat's details)
+    private static final RobotInfo BLANK_CARRYING_RAT = new RobotInfo(-1, Team.NEUTRAL, UnitType.BABY_RAT, 5,
+        new MapLocation(0, 0), Direction.NORTH, 1, 0, null);
+
     static MapInfo[] cachedMapInfos;
     static RobotInfo[] cachedAllBots;
     static RobotInfo[] cachedAllyBots;
@@ -454,6 +458,64 @@ public class MapData {
 
     public static boolean isSemiRobotFriendly(MapLocation loc) {
         return isSemiRobotFriendly(loc.x, loc.y);
+    }
+
+    /**
+     * Gets a RobotInfo object for the robot stored at the given location in semi-persistent data.
+     * Returns null if no valid robot data exists at that location.
+     * 
+     * @return RobotInfo object, or null if no valid robot data
+     */
+    public static RobotInfo getSemiRobotInfo(int x, int y) {
+        if (!hasSemiRobot(x, y)) return null;
+        
+        long data = semiPersistentMap[x][y];
+        int type = extractType(data);
+        int teamEncoded = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
+        int health = (int) ((data >> HEALTH_SHIFT) & HEALTH_MASK);
+        int directionOrd = (int) ((data >> DIR_SHIFT) & DIR_MASK);
+        int cheese = extractCheese(data);
+        boolean carrying = ((data >> CARRYING_SHIFT) & CARRYING_MASK) == 1;
+        
+        UnitType unitType;
+        if (type == TYPE_BABY_RAT) {
+            unitType = UnitType.BABY_RAT;
+        } else if (type == TYPE_RAT_KING) {
+            unitType = UnitType.RAT_KING;
+        } else if (type == TYPE_CAT) {
+            unitType = UnitType.CAT;
+        } else {
+            return null; // Invalid type
+        }
+        
+        Team team;
+        if (teamEncoded == TEAM_A) {
+            team = Team.A;
+        } else if (teamEncoded == TEAM_B) {
+            team = Team.B;
+        } else {
+            team = Team.NEUTRAL;
+        }
+        
+        // Adjust health for cats
+        if (type == TYPE_CAT) {
+            health = health * CAT_HEALTH_DIVISOR;
+        }
+        
+        Direction direction = Direction.values()[directionOrd];
+        RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
+        
+        MapLocation loc = new MapLocation(x, y);
+        return new RobotInfo(-1, team, unitType, health, loc, direction, 1, cheese, carryingRobot);
+    }
+
+    /**
+     * Gets a RobotInfo object for the robot stored at the given location in semi-persistent data.
+     * 
+     * @return RobotInfo object, or null if no valid robot data
+     */
+    public static RobotInfo getSemiRobotInfo(MapLocation loc) {
+        return getSemiRobotInfo(loc.x, loc.y);
     }
 
     private static final MapLocation[] queryBuffer = new MapLocation[50];

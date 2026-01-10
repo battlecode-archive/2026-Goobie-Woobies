@@ -72,7 +72,8 @@ public class BabyRat extends Robot {
         if (Robot.turnCount == 0 || Robot.turnCount == 1) {
             identifySpawnerRatKing();
         }
-
+        
+        checkSpawnRatKingAlive();
     }
 
     /**
@@ -83,13 +84,40 @@ public class BabyRat extends Robot {
         MapLocation myLoc = Robot.rc.getLocation();
 
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            MapLocation kingLoc = Comms.readRatKingLoc(i);
-            if (kingLoc != null) {
+            Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
+            if (tagged != null) {
+                MapLocation kingLoc = tagged.location();
                 int distSq = myLoc.distanceSquaredTo(kingLoc);
                 if (distSq <= 8) {
                     spawnerRatKingIndex = i;
                     Debug.addIndicatorString("rk index: " + spawnerRatKingIndex);
                     return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks if the spawn rat king is still alive.
+     * If not, swaps to the closest rat king.
+     */
+    private void checkSpawnRatKingAlive() throws GameActionException {
+        if (spawnerRatKingIndex == null) return;
+        
+        Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
+        if (tagged == null) {
+            // Spawn rat king is dead, find closest
+            MapLocation myLoc = Robot.rc.getLocation();
+            MapLocation closestKing = Comms.getClosestRatKing(myLoc);
+            if (closestKing != null) {
+                // Find the index of the closest king
+                for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+                    Comms.TaggedRatKingLocation otherTagged = Comms.readTaggedRatKingLoc(i);
+                    if (otherTagged != null && otherTagged.location().equals(closestKing)) {
+                        spawnerRatKingIndex = i;
+                        Debug.addIndicatorString("switched to rk: " + spawnerRatKingIndex);
+                        return;
+                    }
                 }
             }
         }
@@ -282,57 +310,32 @@ public class BabyRat extends Robot {
 
     public void runCombat() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
-//        int round = Robot.rc.getRoundNum();
 
+        // First check cached enemies (current vision)
         RobotInfo[] cachedEnemies = MapData.getEnemyBots();
+        RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemies);
+        MapLocation nearestEnemy = null;
 
-        if (cachedEnemies.length > 0) {
-            MapLocation nearestEnemy = null;
+        if (nearestEnemyInfo != null) {
+            nearestEnemy = nearestEnemyInfo.getLocation();
+        } else {
+            // If no cached enemies, check semi-persistent data
+            MapLocation[] enemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
+            
+            if (enemyRats.length == 0) {
+                Debug.addIndicatorString("->EX");
+                currentState = State.EXPLORING;
+                return;
+            }
+
+            // Find the nearest enemy rat location directly
             int minDistSq = Integer.MAX_VALUE;
-            for (RobotInfo enemy : cachedEnemies) {
-                int distSq = myLoc.distanceSquaredTo(enemy.getLocation());
+            for (MapLocation enemyLoc : enemyRats) {
+                int distSq = myLoc.distanceSquaredTo(enemyLoc);
                 if (distSq < minDistSq) {
                     minDistSq = distSq;
-                    nearestEnemy = enemy.getLocation();
+                    nearestEnemy = enemyLoc;
                 }
-            }
-
-            if (nearestEnemy != null) {
-                if (Robot.rc.isActionReady() && Robot.rc.canAttack(nearestEnemy)) {
-                    Robot.rc.attack(nearestEnemy);
-                    Debug.addIndicatorString("atk:" + nearestEnemy.x + "," + nearestEnemy.y);
-                }
-
-                Direction dirToEnemy = myLoc.directionTo(nearestEnemy);
-                if (Robot.rc.isMovementReady() && Robot.rc.canTurn(dirToEnemy)) {
-                    Robot.rc.turn(dirToEnemy);
-                }
-                if (Robot.rc.isMovementReady()) {
-                    MovementManager.bugnavMoveTo(nearestEnemy, true, true);
-                }
-            }
-            return;
-        }
-
-        MapLocation[] enemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
-
-        if (enemyRats.length == 0) {
-            Debug.addIndicatorString("->EX");
-            currentState = State.EXPLORING;
-            return;
-        }
-
-        RobotInfo robotInfo = new RobotInfo(-1, Team.A, UnitType.BABY_RAT, 5, new MapLocation(6, 7), Direction.NORTH,
-            1, 5, null);
-
-        // Find the nearest enemy rat
-        MapLocation nearestEnemy = null;
-        int minDistSq = Integer.MAX_VALUE;
-        for (MapLocation enemyLoc : enemyRats) {
-            int distSq = myLoc.distanceSquaredTo(enemyLoc);
-            if (distSq < minDistSq) {
-                minDistSq = distSq;
-                nearestEnemy = enemyLoc;
             }
         }
 
@@ -348,11 +351,9 @@ public class BabyRat extends Robot {
         }
 
         Direction dirToEnemy = myLoc.directionTo(nearestEnemy);
-
         if (Robot.rc.isMovementReady() && Robot.rc.canTurn(dirToEnemy)) {
             Robot.rc.turn(dirToEnemy);
         }
-
         if (Robot.rc.isMovementReady()) {
             MovementManager.bugnavMoveTo(nearestEnemy, true, true);
         }
@@ -531,7 +532,8 @@ public class BabyRat extends Robot {
     private MapLocation getRatKingLocation() {
         try {
             if (spawnerRatKingIndex != null) {
-                return Comms.readRatKingLoc(spawnerRatKingIndex);
+                Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
+                return (tagged != null) ? tagged.location() : null;
             }
         } catch (GameActionException e) {
             // Failed to read, return null
@@ -627,8 +629,9 @@ public class BabyRat extends Robot {
         try {
             // Check all rat kings
             for (int i = 0; i < 5; i++) {
-                MapLocation kingLoc = Comms.readRatKingLoc(i);
-                if (kingLoc != null) {
+                Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
+                if (tagged != null) {
+                    MapLocation kingLoc = tagged.location();
                     int myToKing = myLoc.distanceSquaredTo(kingLoc);
                     int catToKing = catLoc.distanceSquaredTo(kingLoc);
 

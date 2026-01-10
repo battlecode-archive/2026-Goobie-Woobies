@@ -71,7 +71,10 @@ public abstract class Robot {
     public void generalBeforeTurn() throws GameActionException {
         Debug.init();
         MapData.updateTurn();
-        Symmetry.update();
+        // Skip symmetry checking on turn 0 and 1 to save bytecode
+        if (turnCount > 0) {
+            Symmetry.update();
+        }
         calculateRatCountRange();
     }
 
@@ -140,8 +143,9 @@ public abstract class Robot {
             return chooseSparseExploreTarget(myLoc);
         }
 
-        MapLocation spawnerRatKingLoc = Comms.readRatKingLoc(spawnerRatKingIndex);
-        assert spawnerRatKingLoc != null;
+        Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
+        assert tagged != null;
+        MapLocation spawnerRatKingLoc = tagged.location();
         Direction dirAwayFromRatKingThatSpawnedMe = spawnerRatKingLoc.directionTo(myLoc);
 
         return chooseDenseExploreTarget(myLoc, dirAwayFromRatKingThatSpawnedMe);
@@ -185,10 +189,11 @@ public abstract class Robot {
             return chooseSparseExploreTarget(myLoc);
         }
 
-        MapLocation kingLoc = Comms.readRatKingLoc(spawnerRatKingIndex);
-        if (kingLoc == null) {
+        Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
+        if (tagged == null) {
             return chooseSparseExploreTarget(myLoc);
         }
+        MapLocation kingLoc = tagged.location();
 
         int roundNum = Robot.rc.getRoundNum();
         int currentRadiusSq = calculateDenseExploreRadiusSq(roundNum);
