@@ -23,23 +23,6 @@ public class BuildManager {
      * @return Array of locations to try in order
      */
     public static MapLocation[] fuzzyLocs(MapLocation loc, Direction dir) {
-//        UnitType type = Robot.rc.getType();
-//        if (type == UnitType.BABY_RAT) {
-//            if (dir == Direction.CENTER) {
-//                return new MapLocation[]{};
-//            } else {
-//                Direction[] dirs = MovementManager.fuzzyDirs(dir);
-//                MapLocation[] locs = new MapLocation[dirs.length];
-//                for (int i = 0; i < dirs.length; i++) {
-//                    locs[i] = loc.add(dirs[i]);
-//                }
-//                return locs;
-//            }
-//        } else {
-//            // TODO implement fuzzyBuild for rat kings
-//            return new MapLocation[]{};
-//        }
-
         if (dir == Direction.CENTER) {
             return new MapLocation[]{};
         } else {
@@ -137,7 +120,6 @@ public class BuildManager {
      * repeating.
      */
     public static void tryBuildRatAround() throws GameActionException {
-        Debug.bytecodeBefore("BuildManager.tryBuildRatAround");
         assert Robot.rc.getType().isRatKingType();
 
         MapLocation myLoc = Robot.rc.getLocation();
@@ -169,13 +151,9 @@ public class BuildManager {
         // Try any unused direction
         for (int i = 0; i < 8; i++) {
             if (!usedDirThisCycle[i]) {
-                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) {
-                    Debug.bytecodeAfter("BuildManager.tryBuildRatAround");
-                    return;
-                }
+                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) return;
             }
         }
-        Debug.bytecodeAfter("BuildManager.tryBuildRatAround");
     }
 
     private static boolean buildRatWithSpawnDir(Direction dir, MapLocation myLoc) throws GameActionException {

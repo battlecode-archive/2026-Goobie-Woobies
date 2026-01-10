@@ -79,10 +79,6 @@ public class BugNav {
             Direction dirToTarget = dirTo(loc);
             Direction bestDir = null;
             int bestScore = -9999;
-//            boolean ignoreEmpty = rc.getType() == UnitType.SOLDIER && state != UnitState.REFILLING;
-//            int score1 = tileScore(rc.getLocation().add(dirToTarget), ignoreEmpty);
-//            int score2 = tileScore(rc.getLocation().add(dirToTarget.rotateLeft()), ignoreEmpty);
-//            int score3 = tileScore(rc.getLocation().add(dirToTarget.rotateRight()), ignoreEmpty);
 
             int score1 = 0;
             int score2 = 0;
@@ -220,7 +216,6 @@ public class BugNav {
             return;
         }
 
-        // if can remove dirt and dirt is in the way, remove it
         if (allowRemoveDirt) {
             // get tile we wanna move to from mapdata and check if it has dirt
             MapLocation targetLoc = rc.getLocation().add(dir);

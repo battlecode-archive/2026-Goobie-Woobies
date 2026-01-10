@@ -78,22 +78,18 @@ public class Symmetry {
      * Will check visible locations and try to eliminate impossible symmetries.
      */
     public static void update() throws GameActionException {
-        Debug.bytecodeBefore("Symmetry.update");
         // If we already know the symmetry, nothing to do
         if (symmetry != UNKNOWN) {
-            Debug.bytecodeAfter("Symmetry.update");
             return;
         }
         
         // Skip early turns to save bytecode for more important things
         if (Robot.rc.getRoundNum() <= 1) {
-            Debug.bytecodeAfter("Symmetry.update");
             return;
         }
         
         // Skip if low on bytecode
         if (Clock.getBytecodesLeft() < 5000) {
-            Debug.bytecodeAfter("Symmetry.update");
             return;
         }
 
@@ -114,7 +110,6 @@ public class Symmetry {
         if (!symmetryBroken[ROTATIONAL]) {
             checkRotationalSymmetry(x, y);
         }
-        Debug.bytecodeAfter("Symmetry.update");
     }
 
     /**

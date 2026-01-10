@@ -17,7 +17,6 @@ public class RatKing extends Robot {
     public static MapLocation mineLocation;
 
     // amount of rats we want alive, limits spawning
-    // prob just change in increments of 4 due to calc of estimating rat count
     public static int maxRatsToHave = 12;
 
     // EXPLORING

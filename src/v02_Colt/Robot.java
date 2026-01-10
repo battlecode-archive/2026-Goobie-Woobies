@@ -69,7 +69,6 @@ public abstract class Robot {
     }
 
     public void generalBeforeTurn() throws GameActionException {
-        Debug.init();
         MapData.updateTurn();
         // Skip symmetry checking on turn 0 and 1 to save bytecode
         if (turnCount > 0) {
@@ -87,11 +86,13 @@ public abstract class Robot {
         while (true) {
             try {
                 Debug.startBytecodeCheck();
+                Debug.init();
                 generalBeforeTurn();
                 beforeTurn();
                 turn();
                 afterTurn();
                 generalAfterTurn();
+
                 Debug.checkBytecode();
             } catch (GameActionException e) {
                 Debug.println("GameActionException");
@@ -149,17 +150,6 @@ public abstract class Robot {
         Direction dirAwayFromRatKingThatSpawnedMe = spawnerRatKingLoc.directionTo(myLoc);
 
         return chooseDenseExploreTarget(myLoc, dirAwayFromRatKingThatSpawnedMe);
-
-
-//        // TODO: change this to be based on spawned num rats from rat kings instead (to guarantee distribution)
-//        if (Robot.rc.getID() % 4 == 0) {
-//            Debug.println("SPARSE SLIME");
-//            System.out.println("turn 1 target is sparse");
-//            return chooseSparseExploreTarget(myLoc);
-//        } else {
-//            Debug.println("DENSE SLIME");
-//            return chooseDenseExploreTarget(myLoc);
-//        }
     }
 
     protected MapLocation chooseSparseExploreTarget(MapLocation myLoc) throws GameActionException {

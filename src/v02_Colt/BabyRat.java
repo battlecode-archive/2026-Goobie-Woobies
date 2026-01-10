@@ -59,6 +59,10 @@ public class BabyRat extends Robot {
     private MapLocation cachedRatKingLoc = null;
     private int cachedRatKingLocTurn = -1;
 
+    // Semi-persistent packed query cache (to avoid re-scanning in the same turn)
+    private long[] cachedSemiEnemyRats = null;
+    private int cachedSemiEnemyRatsRound = -1;
+
     //endregion
 
     //region ============= CONSTRUCTOR =============
@@ -141,11 +145,9 @@ public class BabyRat extends Robot {
      * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
     private void decideTurnStartingState() throws GameActionException {
-        Debug.bytecodeBefore("BabyRat.decideTurnStartingState");
         // PRIORITY 1: Check if we're being carried or thrown (highest priority - can't do anything else)
         if (Robot.rc.isBeingCarried() || Robot.rc.isBeingThrown()) {
             currentState = State.CARRIED_OR_THROWN;
-            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -153,7 +155,6 @@ public class BabyRat extends Robot {
         if (Robot.rc.getCarrying() != null) {
             currentState = State.CARRYING_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -162,7 +163,6 @@ public class BabyRat extends Robot {
         if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
             currentState = State.COMBAT_CAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -171,24 +171,23 @@ public class BabyRat extends Robot {
         if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
         // On early rounds, skip expensive semi-persistent queries
         if (Robot.rc.getRoundNum() <= 2) {
-            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
-        // Only do expensive semi-persistent check if no visible enemies
-        // Single check with radiusSq=17 covers both vision range and slightly beyond
+        // Semi-persistent scan (packed longs). If any exist, enter combat rat.
+        // We reuse the same scan result later in runCombatRat() to avoid re-scanning.
         MapLocation myLoc = Robot.rc.getLocation();
-        if (MapData.getSemiIsEnemyRatNearby(myLoc, 17)) {
+        cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
+        cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
+        if (cachedSemiEnemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
         }
-        Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
     }
 
     //endregion
@@ -275,8 +274,38 @@ public class BabyRat extends Robot {
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
-            MapLocation[] enemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
-            nearestEnemy = Util.closestLocation(myLoc, enemyRats);
+            long[] enemyRatsPacked;
+            int round = Robot.rc.getRoundNum();
+            if (cachedSemiEnemyRatsRound == round && cachedSemiEnemyRats != null) {
+                enemyRatsPacked = cachedSemiEnemyRats;
+            } else {
+                enemyRatsPacked = MapData.getSemiEnemyBabyRats(myLoc, 17);
+                cachedSemiEnemyRats = enemyRatsPacked;
+                cachedSemiEnemyRatsRound = round;
+            }
+
+            if (enemyRatsPacked.length > 0) {
+                int bestIdx = -1;
+                int bestDist = Integer.MAX_VALUE;
+                int mx = myLoc.x;
+                int my = myLoc.y;
+                for (int i = 0; i < enemyRatsPacked.length; i++) {
+                    long e = enemyRatsPacked[i];
+                    int ex = MapData.semiEntryX(e);
+                    int ey = MapData.semiEntryY(e);
+                    int dx = ex - mx;
+                    int dy = ey - my;
+                    int dist = dx * dx + dy * dy;
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        bestIdx = i;
+                    }
+                }
+                if (bestIdx >= 0) {
+                    long best = enemyRatsPacked[bestIdx];
+                    nearestEnemy = new MapLocation(MapData.semiEntryX(best), MapData.semiEntryY(best));
+                }
+            }
         }
 
         // If no enemies found, exit combat
@@ -306,7 +335,10 @@ public class BabyRat extends Robot {
 
         // Only use expensive semi-persistent search if no cat in vision
         if (closestCatLoc == null) {
-            closestCatLoc = MapData.getSemiClosestCat(myLoc);
+            long catEntry = MapData.getSemiClosestCat(myLoc);
+            if (catEntry != 0L) {
+                closestCatLoc = new MapLocation(MapData.semiEntryX(catEntry), MapData.semiEntryY(catEntry));
+            }
         }
 
         if (closestCatLoc == null) {
@@ -665,7 +697,6 @@ public class BabyRat extends Robot {
             }
         }
 
-        // Priority 4: Default to perpendicular/neutral kiting
         return KiteStrategy.PERPENDICULAR;
     }
 
@@ -696,8 +727,6 @@ public class BabyRat extends Robot {
             return enemyKings[0].getLocation();
         }
 
-        // Could also check comms for enemy king locations if we track them
-        // For now, return null
         return null;
     }
 

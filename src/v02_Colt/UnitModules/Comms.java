@@ -50,8 +50,7 @@ public class Comms {
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
     public enum LocationType {
         WALL,
-        CHEESE_MINE,    // Location of a cheese mine
-//        RUSH_TARGET     // A loc we want to rush
+        CHEESE_MINE
     }
 
     // how many things we have for tag_bits, is how many location types there are (2 things == 1 bit needed, 3 things
@@ -66,14 +65,8 @@ public class Comms {
 
     private static FastIntSet lastMessages = new FastIntSet();
 
-    /* Rat kings specifics */
-
     // rat kings index in array, 0-4 (for rat kings only)
     public static int ratKingIndex = 0;
-
-    /* Baby rat specifics */
-
-    // empty
 
     /**
      * Initializes Comms module.
@@ -163,13 +156,11 @@ public class Comms {
      * @return ArrayList of squeak messages
     */
     public static java.util.ArrayList<Integer> readSqueaks() {
-        Debug.bytecodeBefore("Comms.readSqueaks");
         java.util.ArrayList<Integer> messages = new java.util.ArrayList<>();
         int count = readSqueaksCount();
         for (int i = 0; i < count; i++) {
             messages.add(squeakBuffer[i]);
         }
-        Debug.bytecodeAfter("Comms.readSqueaks");
         return messages;
     }
 
@@ -224,7 +215,6 @@ public class Comms {
      * Combines location write and alive bit set for efficiency.
      */
     public static void writeRatKingLocAndFlipAlive() throws GameActionException {
-        Debug.bytecodeBefore("Comms.writeRatKingLocAndFlipAlive");
         MapLocation myLoc = Robot.rc.getLocation();
         TaggedRatKingLocation current = readTaggedRatKingLoc(ratKingIndex);
 
@@ -233,7 +223,6 @@ public class Comms {
         RatKingLocInfo newInfo = currentlyAlive ? null:RatKingLocInfo.ALIVE_INDICATOR;
 
         writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
-        Debug.bytecodeAfter("Comms.writeRatKingLocAndFlipAlive");
     }
 
     /**
