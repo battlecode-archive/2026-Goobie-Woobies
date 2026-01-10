@@ -140,8 +140,7 @@ public class Comms {
     public static int readSqueaksCount() {
         FastIntSet newMessages = new FastIntSet();
         squeakBufferCount = 0;
-        int currentRound = Robot.rc.getRoundNum();
-        for (Message message : Robot.rc.readSqueaks(currentRound)) {
+        for (Message message : Robot.rc.readSqueaks(-1)) {
             int content = message.getBytes();
             if (!lastMessages.contains(content) && squeakBufferCount < squeakBuffer.length) {
                 newMessages.add(content);
@@ -431,21 +430,15 @@ public class Comms {
      * @param type The type to search for
      * @return Array of all locations of that type (may contain nulls at end, use count)
      */
-    public static MapLocation[] getAllLocsOfType(LocationType type) throws GameActionException {
-        MapLocation[] results = new MapLocation[MAX_TAGGED_LOCATIONS];
-        int count = 0;
-
+    public static FastIterableLocSet getAllLocsOfType(LocationType type) throws GameActionException {
+        FastIterableLocSet result = new FastIterableLocSet();
         for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
             TaggedLocation tagged = readTaggedLoc(i);
             if (tagged != null && tagged.type() == type) {
-                results[count++] = tagged.location();
+                result.add(tagged.location());
             }
         }
-
-        // Return trimmed array
-        MapLocation[] trimmed = new MapLocation[count];
-        System.arraycopy(results, 0, trimmed, 0, count);
-        return trimmed;
+        return result;
     }
 
     public static int taggedLocationToInt(TaggedLocation loc) {
