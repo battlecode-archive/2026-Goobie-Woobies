@@ -9,13 +9,45 @@ public class Debug {
     public static final boolean INDICATORS = true;
     public static final boolean PATHING = true;
     public static final boolean MICRO = true;
+    public static final boolean MAP_DATA = false;
+    public static final boolean CHECK_BYTECODE = false;
 
-    public static StringBuilder bytecodeDebug;
     private static StringBuilder sb;
+    private static int startRound = -1;
 
     static void init() {
         sb = new StringBuilder();
-        bytecodeDebug = new StringBuilder();
+    }
+
+    /**
+     * Starts bytecode checking by storing the current round number.
+     * Should be called at the start of each turn.
+     */
+    public static void startBytecodeCheck() {
+        if (CHECK_BYTECODE && RobotPlayer.rc != null) {
+            startRound = RobotPlayer.rc.getRoundNum();
+        }
+    }
+
+    /**
+     * Checks if bytecode was exceeded by comparing round numbers.
+     * If round number changed during the turn, we exceeded bytecode and should resign.
+     * Should be called at the end of each turn.
+     */
+    public static void checkBytecode() throws GameActionException {
+        if (CHECK_BYTECODE && RobotPlayer.rc != null && startRound != -1) {
+            int endRound = RobotPlayer.rc.getRoundNum();
+            if (startRound != endRound) {
+                String errorMsg = String.format(
+                    "BYTECODE EXCEEDED! Robot ID: %d, Start Round: %d, End Round: %d, Turn Count: %d",
+                    RobotPlayer.rc.getID(), startRound, endRound, Robot.turnCount
+                );
+                System.out.println(errorMsg);
+                System.err.println(errorMsg);
+                RobotPlayer.rc.resign();
+                throw new IllegalStateException(errorMsg);
+            }
+        }
     }
 
     static void flush() {
@@ -23,13 +55,6 @@ public class Debug {
             RobotPlayer.rc.setIndicatorString(sb.toString());
         }
         sb = new StringBuilder();
-        bytecodeDebug = new StringBuilder();
-    }
-
-    public static void addBytecodeCheckpoint(String s) {
-        bytecodeDebug.append(s);
-        bytecodeDebug.append("=");
-        bytecodeDebug.append(Clock.getBytecodeNum());
     }
 
     public static void addIndicatorString(boolean cond, String s) {
