@@ -163,11 +163,13 @@ public class Comms {
      * @return ArrayList of squeak messages
     */
     public static java.util.ArrayList<Integer> readSqueaks() {
+        Debug.bytecodeBefore("Comms.readSqueaks");
         java.util.ArrayList<Integer> messages = new java.util.ArrayList<>();
         int count = readSqueaksCount();
         for (int i = 0; i < count; i++) {
             messages.add(squeakBuffer[i]);
         }
+        Debug.bytecodeAfter("Comms.readSqueaks");
         return messages;
     }
 
@@ -222,6 +224,7 @@ public class Comms {
      * Combines location write and alive bit set for efficiency.
      */
     public static void writeRatKingLocAndFlipAlive() throws GameActionException {
+        Debug.bytecodeBefore("Comms.writeRatKingLocAndFlipAlive");
         MapLocation myLoc = Robot.rc.getLocation();
         TaggedRatKingLocation current = readTaggedRatKingLoc(ratKingIndex);
 
@@ -230,6 +233,7 @@ public class Comms {
         RatKingLocInfo newInfo = currentlyAlive ? null:RatKingLocInfo.ALIVE_INDICATOR;
 
         writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
+        Debug.bytecodeAfter("Comms.writeRatKingLocAndFlipAlive");
     }
 
     /**

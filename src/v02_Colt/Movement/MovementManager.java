@@ -1,6 +1,7 @@
 package v02_Colt.Movement;
 
 import battlecode.common.*;
+import v02_Colt.Debug;
 import v02_Colt.Robot;
 
 /**
@@ -28,7 +29,9 @@ public class MovementManager {
      * @param allowRemoveDirt If true, allows removing dirt in the way
      */
     public static void bugnavMoveTo(MapLocation target, boolean allowTurning, boolean allowRemoveDirt) throws GameActionException {
+        Debug.bytecodeBefore("MovementManager.bugnavMoveTo");
         bugNav.moveTo(target, allowTurning, allowRemoveDirt);
+        Debug.bytecodeAfter("MovementManager.bugnavMoveTo");
     }
 
     /**
@@ -39,7 +42,9 @@ public class MovementManager {
      * @return The direction actually moved, or Direction.CENTER if no move occurred
      */
     public static Direction fuzzyMove(Direction dir) throws GameActionException {
+        Debug.bytecodeBefore("MovementManager.fuzzyMove");
         if (dir == Direction.CENTER) {
+            Debug.bytecodeAfter("MovementManager.fuzzyMove");
             return Direction.CENTER;
         }
 
@@ -47,9 +52,11 @@ public class MovementManager {
         for (Direction d : dirsToTry) {
             if (Robot.rc.canMove(d)) {
                 Robot.rc.move(d);
+                Debug.bytecodeAfter("MovementManager.fuzzyMove");
                 return d;
             }
         }
+        Debug.bytecodeAfter("MovementManager.fuzzyMove");
         return Direction.CENTER;
     }
 

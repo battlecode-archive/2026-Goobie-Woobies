@@ -137,6 +137,7 @@ public class BuildManager {
      * repeating.
      */
     public static void tryBuildRatAround() throws GameActionException {
+        Debug.bytecodeBefore("BuildManager.tryBuildRatAround");
         assert Robot.rc.getType().isRatKingType();
 
         MapLocation myLoc = Robot.rc.getLocation();
@@ -168,9 +169,13 @@ public class BuildManager {
         // Try any unused direction
         for (int i = 0; i < 8; i++) {
             if (!usedDirThisCycle[i]) {
-                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) return;
+                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) {
+                    Debug.bytecodeAfter("BuildManager.tryBuildRatAround");
+                    return;
+                }
             }
         }
+        Debug.bytecodeAfter("BuildManager.tryBuildRatAround");
     }
 
     private static boolean buildRatWithSpawnDir(Direction dir, MapLocation myLoc) throws GameActionException {

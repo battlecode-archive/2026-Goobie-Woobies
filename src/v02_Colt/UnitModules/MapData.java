@@ -113,12 +113,14 @@ public class MapData {
      * ~Cost: 2 sense calls + O(bots + mapInfos) iteration
      */
     public static void updateTurn() throws GameActionException {
+        Debug.bytecodeBefore("MapData.updateTurn");
         updateRobots();
         updateMapInfos();
         
         if (Debug.MAP_DATA) {
             debugSemiPersistentCompact();
         }
+        Debug.bytecodeAfter("MapData.updateTurn");
     }
 
     /**
@@ -127,6 +129,7 @@ public class MapData {
      * ~Cost: 1 sense call + O(bots) iteration
      */
     public static void updateRobots() throws GameActionException {
+        Debug.bytecodeBefore("MapData.updateRobots");
         cachedAllBots = Robot.rc.senseNearbyRobots();
 
         int allyCount = 0;
@@ -183,6 +186,7 @@ public class MapData {
                 }
             }
         }
+        Debug.bytecodeAfter("MapData.updateRobots");
     }
 
     /**
@@ -222,6 +226,7 @@ public class MapData {
      * ~Cost: 1 sense call + O(mapInfos) iteration
      */
     public static void updateMapInfos() throws GameActionException {
+        Debug.bytecodeBefore("MapData.updateMapInfos");
         cachedMapInfos = Robot.rc.senseNearbyMapInfos();
         int currentRound = Robot.rc.getRoundNum();
         int mapInfoCount = cachedMapInfos != null ? cachedMapInfos.length : 0;
@@ -252,6 +257,7 @@ public class MapData {
                 }
             }
         }
+        Debug.bytecodeAfter("MapData.updateMapInfos");
     }
 
     /**

@@ -141,9 +141,11 @@ public class BabyRat extends Robot {
      * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
     private void decideTurnStartingState() throws GameActionException {
+        Debug.bytecodeBefore("BabyRat.decideTurnStartingState");
         // PRIORITY 1: Check if we're being carried or thrown (highest priority - can't do anything else)
         if (Robot.rc.isBeingCarried() || Robot.rc.isBeingThrown()) {
             currentState = State.CARRIED_OR_THROWN;
+            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -151,6 +153,7 @@ public class BabyRat extends Robot {
         if (Robot.rc.getCarrying() != null) {
             currentState = State.CARRYING_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -159,6 +162,7 @@ public class BabyRat extends Robot {
         if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
             currentState = State.COMBAT_CAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -167,11 +171,13 @@ public class BabyRat extends Robot {
         if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
         // On early rounds, skip expensive semi-persistent queries
         if (Robot.rc.getRoundNum() <= 2) {
+            Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
             return;
         }
 
@@ -182,6 +188,7 @@ public class BabyRat extends Robot {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
         }
+        Debug.bytecodeAfter("BabyRat.decideTurnStartingState");
     }
 
     //endregion

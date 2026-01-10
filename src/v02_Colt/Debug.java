@@ -13,8 +13,12 @@ public class Debug {
     public static final boolean MAP_DATA = false;
     public static final boolean CHECK_BYTECODE = false;
 
+    // Bytecode profiling: set to a specific bot ID to enable profiling for that bot only, or -1 to disable
+    public static final int BYTECODE_PROFILING_BOT_ID = 10865;
+
     private static StringBuilder sb;
     private static int startRound = -1;
+    private static int bytecodeProfilingDepth = 0; // Track nesting level for indentation
 
     static void init() {
         sb = new StringBuilder();
@@ -127,5 +131,44 @@ public class Debug {
 
     public static void setIndicatorLine(MapLocation startLoc, MapLocation endLoc, int r, int g, int b) throws GameActionException {
         setIndicatorLine(INDICATORS, startLoc, endLoc, r, g, b);
+    }
+
+    /**
+     * Prints bytecode count before an operation.
+     * Only prints if BYTECODE_PROFILING_BOT_ID matches the current robot's ID.
+     * Includes indentation based on call depth.
+     *
+     * @param label The label for this profiling point
+     */
+    public static void bytecodeBefore(String label) {
+        if (BYTECODE_PROFILING_BOT_ID >= 0 && RobotPlayer.rc != null && RobotPlayer.rc.getID() == BYTECODE_PROFILING_BOT_ID) {
+            StringBuilder indent = new StringBuilder();
+            for (int i = 0; i < bytecodeProfilingDepth; i++) {
+                indent.append("    "); // 4 spaces per level
+            }
+            System.out.println(indent + "bytecode before " + label + ": " + Clock.getBytecodeNum());
+            bytecodeProfilingDepth++;
+        }
+    }
+
+    /**
+     * Prints bytecode count after an operation.
+     * Only prints if BYTECODE_PROFILING_BOT_ID matches the current robot's ID.
+     * Includes indentation based on call depth.
+     *
+     * @param label The label for this profiling point
+     */
+    public static void bytecodeAfter(String label) {
+        if (BYTECODE_PROFILING_BOT_ID >= 0 && RobotPlayer.rc != null && RobotPlayer.rc.getID() == BYTECODE_PROFILING_BOT_ID) {
+            bytecodeProfilingDepth--;
+            if (bytecodeProfilingDepth < 0) {
+                bytecodeProfilingDepth = 0; // Safety check
+            }
+            StringBuilder indent = new StringBuilder();
+            for (int i = 0; i < bytecodeProfilingDepth; i++) {
+                indent.append("    "); // 4 spaces per level
+            }
+            System.out.println(indent + "bytecode after " + label + ": " + Clock.getBytecodeNum());
+        }
     }
 }
