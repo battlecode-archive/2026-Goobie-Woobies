@@ -436,6 +436,140 @@ public class MapData {
         return new RobotInfo(-1, team, unitType, health, loc, direction, 1, cheese, carryingRobot);
     }
 
+    /**
+     * Check if there are any enemy baby rats.
+     */
+    public static boolean getSemiIsEnemyRatNearby(MapLocation center, int radiusSq) {
+        int currentRound = Robot.rc.getRoundNum();
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
+        int[] bounds = new int[4];
+        calculateQueryBounds(center, radiusSq, bounds);
+        int minX = bounds[0], maxX = bounds[1], minY = bounds[2], maxY = bounds[3];
+        int cx = center.x;
+        int cy = center.y;
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                int dx = x - cx;
+                int dy = y - cy;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > radiusSq) continue;
+
+                long data = semiPersistentMap[x][y];
+                int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
+                if (round == 0) continue;
+
+                int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
+                if (type != TYPE_BABY_RAT) continue;
+
+                int team = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
+                if (team != enemyTeam) continue;
+
+                int staleness = currentRound - round;
+                int cheese = (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
+                int maxStale = Constants.STALE_BABY_RAT_BASE + (cheese / Constants.STALE_BABY_RAT_CHEESE_PER_TURN);
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if there are any enemy rat kings.
+     */
+    public static boolean getSemiIsEnemyRatKingNearby(MapLocation center, int radiusSq) {
+        int currentRound = Robot.rc.getRoundNum();
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
+        int maxStale = Constants.STALE_RAT_KING_MAX;
+        int[] bounds = new int[4];
+        calculateQueryBounds(center, radiusSq, bounds);
+        int minX = bounds[0], maxX = bounds[1], minY = bounds[2], maxY = bounds[3];
+        int cx = center.x;
+        int cy = center.y;
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                int dx = x - cx;
+                int dy = y - cy;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > radiusSq) continue;
+
+                long data = semiPersistentMap[x][y];
+                int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
+                if (round == 0) continue;
+
+                int staleness = currentRound - round;
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
+                }
+
+                int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
+                if (type != TYPE_RAT_KING) continue;
+
+                int team = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
+                if (team != enemyTeam) continue;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Check if there are any cats.
+     */
+    public static boolean getSemiIsCatNearby(MapLocation center, int radiusSq) {
+        int currentRound = Robot.rc.getRoundNum();
+        int maxStale = Constants.STALE_CAT_MAX;
+        int cx = center.x;
+        int cy = center.y;
+
+        // Optimized: use fixed radius of 5 for vision range (radiusSq=20)
+        int linearRadius = 5;
+        int minX = cx >= linearRadius ? cx - linearRadius : 0;
+        int maxX = cx + linearRadius < Robot.W ? cx + linearRadius : Robot.W - 1;
+        int minY = cy >= linearRadius ? cy - linearRadius : 0;
+        int maxY = cy + linearRadius < Robot.H ? cy + linearRadius : Robot.H - 1;
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                int dx = x - cx;
+                int dy = y - cy;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > radiusSq) continue;
+
+                long data = semiPersistentMap[x][y];
+                int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
+                if (round == 0) continue;
+
+                int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
+                if (type != TYPE_CAT) continue;
+
+                int staleness = currentRound - round;
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
+                }
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Get all locations of enemy baby rats.
+     * @return
+     */
     public static MapLocation[] getSemiEnemyBabyRats(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
         int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;

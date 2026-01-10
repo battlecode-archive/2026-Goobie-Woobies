@@ -268,8 +268,6 @@ public class Util {
     /**
      * Finds the closest robot to a location from an array of robots.
      *
-     * @param loc    The location to measure distance from
-     * @param robots Array of robots to search through (must not be empty)
      * @return The RobotInfo of the closest robot, or null if array is empty
      */
     public static RobotInfo closestRobotInfo(MapLocation loc, RobotInfo[] robots) {
@@ -286,6 +284,27 @@ public class Util {
             }
         }
         return closestRobot;
+    }
+
+    /**
+     * Finds the closest location to a target location from an array of locations.
+     *
+     * @return The closest location, or null if array is empty or null
+     */
+    public static MapLocation closestLocation(MapLocation target, MapLocation[] locations) {
+        if (locations == null || locations.length == 0) return null;
+        MapLocation closest = null;
+        int minDistSq = Integer.MAX_VALUE;
+        for (int i = locations.length; --i >= 0; ) {
+            MapLocation loc = locations[i];
+            if (loc == null) continue;
+            int distSq = target.distanceSquaredTo(loc);
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                closest = loc;
+            }
+        }
+        return closest;
     }
 
     /**
