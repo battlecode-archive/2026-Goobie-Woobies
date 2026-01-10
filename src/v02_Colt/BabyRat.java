@@ -264,8 +264,10 @@ public class BabyRat extends Robot {
 
     public void runCombat() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
+//        int round = Robot.rc.getRoundNum();
 
         RobotInfo[] cachedEnemies = MapData.getEnemyBots();
+
         if (cachedEnemies.length > 0) {
             MapLocation nearestEnemy = null;
             int minDistSq = Integer.MAX_VALUE;
@@ -294,14 +296,6 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // BYTECODE OPTIMIZATION: On early rounds, no stale data exists.
-        int round = Robot.rc.getRoundNum();
-        if (round <= 2) {
-            Debug.addIndicatorString("->EX");
-            currentState = State.EXPLORING;
-            return;
-        }
-
         MapLocation[] enemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
 
         if (enemyRats.length == 0) {
@@ -309,6 +303,9 @@ public class BabyRat extends Robot {
             currentState = State.EXPLORING;
             return;
         }
+
+        RobotInfo robotInfo = new RobotInfo(-1, Team.A, UnitType.BABY_RAT, 5, new MapLocation(6, 7), Direction.NORTH,
+            1, 5, null);
 
         // Find the nearest enemy rat
         MapLocation nearestEnemy = null;
@@ -537,6 +534,7 @@ public class BabyRat extends Robot {
 
     /**
      * Get the location of the rat king that spawned this baby rat.
+     *
      * @return MapLocation of the rat king, or null if not found
      */
     private MapLocation getRatKingLocation() {
@@ -573,10 +571,10 @@ public class BabyRat extends Robot {
             return dir1.rotateLeft();
         } else if (diff == 4) {
             // Opposite directions, pick one randomly
-            return Robot.RNG.nextBoolean() ? dir1.rotateRight() : dir1.rotateLeft();
+            return Robot.RNG.nextBoolean() ? dir1.rotateRight():dir1.rotateLeft();
         } else {
             // Blend toward the closer one
-            return diff < 4 ? dir1.rotateRight() : dir1.rotateLeft();
+            return diff < 4 ? dir1.rotateRight():dir1.rotateLeft();
         }
     }
 
@@ -587,14 +585,14 @@ public class BabyRat extends Robot {
         // If carrying cheese, return it
         if (Robot.rc.getRawCheese() > 0) {
             currentState = State.RETURNING;
-        }
-        else {
+        } else {
             currentState = State.EXPLORING;
         }
     }
 
     /**
      * Check if this baby rat should kite a cat.
+     *
      * @return true if there's a cat nearby and conditions are right for kiting
      */
     private boolean shouldKite() {
