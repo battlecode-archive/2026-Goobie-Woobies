@@ -85,6 +85,9 @@ public class MapData {
     static RobotInfo[] cachedEnemyBabyRats;
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
+    
+    // Cached Direction array to avoid Direction.values() creating new array each call
+    private static final Direction[] DIRECTIONS = Direction.values();
 
     //endregion
 
@@ -430,7 +433,7 @@ public class MapData {
             health = health * CAT_HEALTH_DIVISOR;
         }
 
-        Direction direction = Direction.values()[directionOrd];
+        Direction direction = DIRECTIONS[directionOrd];
         RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
 
         return new RobotInfo(-1, team, unitType, health, loc, direction, 1, cheese, carryingRobot);
@@ -658,7 +661,7 @@ public class MapData {
 
                 Team teamObj = decodeTeam(team);
 
-                Direction direction = Direction.values()[directionOrd];
+                Direction direction = DIRECTIONS[directionOrd];
                 RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
                 MapLocation loc = new MapLocation(x, y);
 
@@ -758,7 +761,7 @@ public class MapData {
 
                 Team teamObj = decodeTeam(team);
 
-                Direction direction = Direction.values()[directionOrd];
+                Direction direction = DIRECTIONS[directionOrd];
                 RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
                 MapLocation loc = new MapLocation(x, y);
 

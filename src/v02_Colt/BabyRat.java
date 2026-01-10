@@ -55,6 +55,10 @@ public class BabyRat extends Robot {
     private KiteStrategy currentKiteStrategy = KiteStrategy.AWAY_FROM_KING;
     private final MapLocation customKiteTarget = null;
 
+    // Per-turn caches to avoid repeated computations
+    private MapLocation cachedRatKingLoc = null;
+    private int cachedRatKingLocTurn = -1;
+
     //endregion
 
     //region ============= CONSTRUCTOR =============
@@ -137,8 +141,6 @@ public class BabyRat extends Robot {
      * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
     private void decideTurnStartingState() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
-
         // PRIORITY 1: Check if we're being carried or thrown (highest priority - can't do anything else)
         if (Robot.rc.isBeingCarried() || Robot.rc.isBeingThrown()) {
             currentState = State.CARRIED_OR_THROWN;
@@ -146,36 +148,36 @@ public class BabyRat extends Robot {
         }
 
         // PRIORITY 2: Check if we're carrying another rat
-        // Check nearby robots to see if any are being carried by us
-        RobotInfo[] nearbyBots = MapData.getCachedAllyBots();
-        for (RobotInfo bot : nearbyBots) {
-            RobotInfo carryingRobot = bot.getCarryingRobot();
-            if (carryingRobot != null && carryingRobot.getID() == Robot.rc.getID()) {
-                currentState = State.CARRYING_RAT;
-                return;
-            }
+        if (Robot.rc.getCarrying() != null) {
+            currentState = State.CARRYING_RAT;
+            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            return;
         }
 
-        // PRIORITY 3: If any cats nearby, decide whether to combat/kite the rat
-        if (currentState != State.COMBAT_CAT && shouldKite()) {
+        // PRIORITY 3: Check for visible cats first (cheap check using cached data)
+        RobotInfo[] cats = MapData.getCachedCats();
+        if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
             currentState = State.COMBAT_CAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
             return;
         }
 
-        // PRIORITY 4: Check for enemy rats nearby (its on sight)
-        if (MapData.getSemiIsEnemyRatNearby(myLoc, UnitType.BABY_RAT.getVisionRadiusSquared())) {
+        // PRIORITY 4: Check for visible enemy rats first (cheap)
+        RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
+        if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
             return;
         }
 
-        // On early rounds, skip semi-persistent queries to save bytecode
+        // On early rounds, skip expensive semi-persistent queries
         if (Robot.rc.getRoundNum() <= 2) {
             return;
         }
 
-        // Check semi-persistent data for enemy rats
+        // Only do expensive semi-persistent check if no visible enemies
+        // Single check with radiusSq=17 covers both vision range and slightly beyond
+        MapLocation myLoc = Robot.rc.getLocation();
         if (MapData.getSemiIsEnemyRatNearby(myLoc, 17)) {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
@@ -235,11 +237,11 @@ public class BabyRat extends Robot {
 
             if (Robot.rc.canTurn()) {
                 Direction fDir = Robot.rc.getDirection();
-                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight() :
+                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight():
                     fDir.rotateLeft().rotateLeft();
                 Robot.rc.turn(rotateDir);
                 rotationsForCheese++;
-                MapData.updateTurn();
+                // NOTE: Removed MapData.updateTurn() - too expensive. We'll find cheese next turn.
             }
 
             nearestCheese = CheeseManager.findNearestCheese();
@@ -261,7 +263,7 @@ public class BabyRat extends Robot {
         // First check cached enemy baby rats
         RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
         RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
+        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation():null;
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
@@ -326,14 +328,8 @@ public class BabyRat extends Robot {
                 !currentDir.rotateLeft().equals(toCat) &&
                 !currentDir.rotateRight().equals(toCat)) {
                 Robot.rc.turn(toCat);
-                MapData.updateTurn(); // Update vision after turning
-
-                // OPTIMIZATION: After turning, just check vision (cat likely visible now)
-                MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
-                if (updatedCatLoc != null) {
-                    closestCatLoc = updatedCatLoc;
-                    distToCat = myLoc.distanceSquaredTo(closestCatLoc);
-                }
+                // NOTE: Removed MapData.updateTurn() - too expensive (re-senses entire vision).
+                // Cat position is approximate anyway from semi-persistent data.
             }
         }
 
@@ -342,26 +338,15 @@ public class BabyRat extends Robot {
     }
 
     public void runCarryingRat() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
-
-        // Check if we're still carrying a rat
-        RobotInfo[] nearbyBots = MapData.getCachedAllyBots();
-        boolean stillCarrying = false;
-        for (RobotInfo bot : nearbyBots) {
-            RobotInfo carryingRobot = bot.getCarryingRobot();
-            if (carryingRobot != null && carryingRobot.getID() == Robot.rc.getID()) {
-                stillCarrying = true;
-                break;
-            }
-        }
-
-        if (!stillCarrying) {
+        // Check if we're still carrying a rat (use direct API call instead of iteration)
+        if (Robot.rc.getCarrying() == null) {
             // No longer carrying a rat, return to exploring
             currentState = State.EXPLORING;
             return;
         }
 
         // Move toward rat king to deliver the carried rat
+        MapLocation myLoc = Robot.rc.getLocation();
         MapLocation closestKing = Comms.getClosestRatKing(myLoc);
         if (closestKing != null) {
             MovementManager.bugnavMoveTo(closestKing, true, true);
@@ -451,19 +436,28 @@ public class BabyRat extends Robot {
 
     /**
      * Get the location of the rat king that spawned this baby rat.
+     * Cached per turn to avoid repeated comms reads.
      *
      * @return MapLocation of the rat king, or null if not found
      */
     private MapLocation getRatKingLocation() {
+        // Return cached value if still valid this turn
+        if (cachedRatKingLocTurn == Robot.turnCount) {
+            return cachedRatKingLoc;
+        }
+        
+        cachedRatKingLocTurn = Robot.turnCount;
+        cachedRatKingLoc = null;
+        
         try {
             if (spawnerRatKingIndex != null) {
                 Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
-                return (tagged != null) ? tagged.location() : null;
+                cachedRatKingLoc = (tagged != null) ? tagged.location() : null;
             }
         } catch (GameActionException e) {
             // Failed to read, return null
         }
-        return null;
+        return cachedRatKingLoc;
     }
 
     //endregion
@@ -482,7 +476,7 @@ public class BabyRat extends Robot {
                 Direction currentDir = Robot.rc.getDirection();
                 if (!currentDir.equals(toCat)) {
                     Robot.rc.turn(toCat);
-                    MapData.updateTurn();
+                    // NOTE: Removed MapData.updateTurn() - too expensive
                 }
             }
             return;
@@ -537,7 +531,7 @@ public class BabyRat extends Robot {
                 !currentDir.rotateLeft().equals(toCat) &&
                 !currentDir.rotateRight().equals(toCat)) {
                 Robot.rc.turn(toCat);
-                MapData.updateTurn();
+                // NOTE: Removed MapData.updateTurn() - too expensive
             }
         }
     }
@@ -604,26 +598,17 @@ public class BabyRat extends Robot {
     /**
      * Check if we're between the cat and our rat king.
      * Simple rule: Don't kite if we're closer to king than cat is.
+     * Uses cached rat king location to avoid expensive comms reads.
      */
     private boolean isPositionedToKiteAway(MapLocation myLoc, MapLocation catLoc) {
-        try {
-            // Check all rat kings
-            for (int i = 0; i < 5; i++) {
-                Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
-                if (tagged != null) {
-                    MapLocation kingLoc = tagged.location();
-                    int myToKing = myLoc.distanceSquaredTo(kingLoc);
-                    int catToKing = catLoc.distanceSquaredTo(kingLoc);
+        // Use cached rat king location (much cheaper than iterating through all 5)
+        MapLocation kingLoc = getRatKingLocation();
+        if (kingLoc != null) {
+            int myToKing = myLoc.distanceSquaredTo(kingLoc);
+            int catToKing = catLoc.distanceSquaredTo(kingLoc);
 
-                    // If I'm closer to king than cat is, I'm between them - DON'T KITE
-                    if (myToKing < catToKing) {
-                        Debug.setIndicatorLine(myLoc, kingLoc, 255, 0, 0); // Red = danger
-                        return false;
-                    }
-                }
-            }
-        } catch (GameActionException e) {
-            // Can't read comms, assume safe
+            // If I'm closer to king than cat is, I'm between them - DON'T KITE
+            return myToKing >= catToKing;
         }
         return true;
     }
@@ -774,7 +759,7 @@ public class BabyRat extends Robot {
     private Direction calcPerpendicular(MapLocation myLoc, MapLocation catLoc) {
         Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
         // Randomly pick left or right perpendicular
-        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft() :
+        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft():
             awayFromCat.rotateRight().rotateRight();
     }
 
@@ -830,10 +815,10 @@ public class BabyRat extends Robot {
             return dir1.rotateLeft();
         } else if (diff == 4) {
             // Opposite directions, pick one randomly
-            return Robot.RNG.nextBoolean() ? dir1.rotateRight() : dir1.rotateLeft();
+            return Robot.RNG.nextBoolean() ? dir1.rotateRight():dir1.rotateLeft();
         } else {
             // Blend toward the closer one
-            return diff < 4 ? dir1.rotateRight() : dir1.rotateLeft();
+            return diff < 4 ? dir1.rotateRight():dir1.rotateLeft();
         }
     }
 

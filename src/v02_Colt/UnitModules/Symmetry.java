@@ -82,6 +82,16 @@ public class Symmetry {
         if (symmetry != UNKNOWN) {
             return;
         }
+        
+        // Skip early turns to save bytecode for more important things
+        if (Robot.rc.getRoundNum() <= 1) {
+            return;
+        }
+        
+        // Skip if low on bytecode
+        if (Clock.getBytecodesLeft() < 5000) {
+            return;
+        }
 
         int x = Robot.rc.getLocation().x;
         int y = Robot.rc.getLocation().y;

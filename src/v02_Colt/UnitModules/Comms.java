@@ -43,7 +43,8 @@ public class Comms {
     // bits per rat king location (location + info)
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_INFO_BITS;
     // bit offset where rat king section ends (5 rat kings * 13 bits + 2 symmetry = 67)
-    private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
+    private static final int RAT_KING_SECTION_END =
+        GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
 
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
@@ -117,7 +118,8 @@ public class Comms {
         }
 
         if (Debug.FAIL_FAST && firstEmptyIndex == -1) {
-            throw new IllegalStateException("rat kings should ALWAYS be able to find an empty rat king tagged loc in global arr");
+            throw new IllegalStateException("rat kings should ALWAYS be able to find an empty rat king tagged loc in " +
+                "global arr");
         }
 
         Debug.println(Debug.INFO, "Me, a rat king, got index: " + firstEmptyIndex);
@@ -127,19 +129,34 @@ public class Comms {
 
     //region ============== SQUEAK HANDLING ==============
 
-    public static ArrayList<Integer> readSqueaks() {
+    // Reusable buffer for squeak messages to avoid ArrayList allocation
+    private static final int[] squeakBuffer = new int[20];
+    private static int squeakBufferCount = 0;
+
+    /**
+     * Reads new squeaks. Returns count of new messages.
+     * Use getSqueakAt(i) to access individual messages.
+     */
+    public static int readSqueaksCount() {
         FastIntSet newMessages = new FastIntSet();
-        ArrayList<Integer> messages = new ArrayList<>();
+        squeakBufferCount = 0;
         int currentRound = Robot.rc.getRoundNum();
         for (Message message : Robot.rc.readSqueaks(currentRound)) {
             int content = message.getBytes();
-            if (!lastMessages.contains(content)) {
+            if (!lastMessages.contains(content) && squeakBufferCount < squeakBuffer.length) {
                 newMessages.add(content);
-                messages.add(content);
+                squeakBuffer[squeakBufferCount++] = content;
             }
         }
         lastMessages = newMessages;
-        return messages;
+        return squeakBufferCount;
+    }
+
+    /**
+     * Get squeak at index after calling readSqueaksCount().
+     */
+    public static int getSqueakAt(int index) {
+        return squeakBuffer[index];
     }
 
     //endregion
@@ -159,7 +176,7 @@ public class Comms {
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         int encodedLoc = Util.locationToInt(loc);
         // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
-        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
+        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
 
         int combined = (encodedLoc << RAT_KING_INFO_BITS) | infoValue;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, combined);
@@ -184,7 +201,7 @@ public class Comms {
         if (loc == null) return null; // Empty slot
 
         // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
-        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR : null;
+        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR:null;
         return new TaggedRatKingLocation(loc, info);
     }
 
@@ -198,7 +215,7 @@ public class Comms {
 
         // Flip the alive bit: toggle between set and cleared
         boolean currentlyAlive = (current != null && current.info() == RatKingLocInfo.ALIVE_INDICATOR);
-        RatKingLocInfo newInfo = currentlyAlive ? null : RatKingLocInfo.ALIVE_INDICATOR;
+        RatKingLocInfo newInfo = currentlyAlive ? null:RatKingLocInfo.ALIVE_INDICATOR;
 
         writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
     }
@@ -232,7 +249,7 @@ public class Comms {
         MapLocation[] locs = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
-            locs[i] = (tagged != null) ? tagged.location() : null;
+            locs[i] = (tagged != null) ? tagged.location():null;
         }
         return locs;
     }
@@ -436,7 +453,8 @@ public class Comms {
     }
 
     public static TaggedLocation intToTaggedLocation(int loc) {
-        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int) Math.pow(2, TAG_BITS) & loc]);
+        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int) Math.pow(2,
+            TAG_BITS) & loc]);
     }
 
     //endregion

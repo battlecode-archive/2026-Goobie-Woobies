@@ -55,9 +55,13 @@ public class CheeseManager {
         boolean reportedMine = false;
 
         for (MapInfo info : MapData.getMapInfos()) {
-            if (!reportedMine && info.hasCheeseMine() && Comms.trySqueakMineLoc(info.getMapLocation())) {
-                reportedMine = true;
-                Debug.addIndicatorString("REPORTED MINE LOCATION!!!");
+            if (info.hasCheeseMine()) {
+                MapLocation mineLoc = info.getMapLocation();
+                registerCheeseMine(mineLoc); // Track discovered mines for cache
+                if (!reportedMine && Comms.trySqueakMineLoc(mineLoc)) {
+                    reportedMine = true;
+                    Debug.addIndicatorString("REPORTED MINE LOCATION!!!");
+                }
             }
             if (info.getCheeseAmount() > 0) {
                 MapLocation loc = info.getMapLocation();
@@ -71,35 +75,31 @@ public class CheeseManager {
         return nearest;
     }
 
+    // Cache for known cheese mines - avoids O(W*H) search
+    private static final MapLocation[] knownMines = new MapLocation[20]; // max expected mines
+    private static int knownMineCount = 0;
+
     /**
-     * Finds all cheese mine locations.
-     * @return Array of MapLocations with cheese mines
+     * Registers a cheese mine location. Call this when a mine is discovered.
+     */
+    public static void registerCheeseMine(MapLocation loc) {
+        // Check if already registered
+        for (int i = 0; i < knownMineCount; i++) {
+            if (knownMines[i].equals(loc)) return;
+        }
+        if (knownMineCount < knownMines.length) {
+            knownMines[knownMineCount++] = loc;
+        }
+    }
+
+    /**
+     * Finds all known cheese mine locations.
+     * @return Array of MapLocations with cheese mines (only includes discovered mines)
      */
     public static MapLocation[] getAllCheeseMines() {
-        int count = 0;
-        for (int x = 0; x < Robot.W; x++) {
-            for (int y = 0; y < Robot.H; y++) {
-                if (MapData.hasCheeseMine(new MapLocation(x, y))) {
-                    count++;
-                }
-            }
-        }
-        
-        if (count == 0) {
-            return new MapLocation[0];
-        }
-        
-        MapLocation[] mines = new MapLocation[count];
-        int idx = 0;
-        for (int x = 0; x < Robot.W; x++) {
-            for (int y = 0; y < Robot.H; y++) {
-                MapLocation loc = new MapLocation(x, y);
-                if (MapData.hasCheeseMine(loc)) {
-                    mines[idx++] = loc;
-                }
-            }
-        }
-        return mines;
+        MapLocation[] result = new MapLocation[knownMineCount];
+        System.arraycopy(knownMines, 0, result, 0, knownMineCount);
+        return result;
     }
 }
 

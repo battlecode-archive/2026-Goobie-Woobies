@@ -124,17 +124,19 @@ public class Util {
      * @return The minimum chebyshev distance between loc1 and any of the 4 tiles of loc2's 2x2 area
      */
     public static int chebyshevDistanceTo2x2(MapLocation loc1, MapLocation loc2BottomLeft) {
-        int minDistance = Integer.MAX_VALUE;
-        for (int dx = 0; dx <= 1; dx++) {
-            for (int dy = 0; dy <= 1; dy++) {
-                MapLocation tile = new MapLocation(loc2BottomLeft.x + dx, loc2BottomLeft.y + dy);
-                int distance = chebyshevDistanceTo(loc1, tile);
-                if (distance < minDistance) {
-                    minDistance = distance;
-                }
-            }
-        }
-        return minDistance;
+        // Inline calculation to avoid creating MapLocation objects
+        int x1 = loc1.x;
+        int y1 = loc1.y;
+        int x2 = loc2BottomLeft.x;
+        int y2 = loc2BottomLeft.y;
+        
+        // Check all 4 corners of 2x2: (x2,y2), (x2+1,y2), (x2,y2+1), (x2+1,y2+1)
+        int d00 = Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2));
+        int d10 = Math.max(Math.abs(x1 - x2 - 1), Math.abs(y1 - y2));
+        int d01 = Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2 - 1));
+        int d11 = Math.max(Math.abs(x1 - x2 - 1), Math.abs(y1 - y2 - 1));
+        
+        return Math.min(Math.min(d00, d10), Math.min(d01, d11));
     }
 
     /**

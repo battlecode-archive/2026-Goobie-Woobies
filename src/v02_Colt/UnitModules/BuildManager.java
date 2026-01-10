@@ -5,14 +5,12 @@ import v02_Colt.Debug;
 import v02_Colt.Movement.MovementManager;
 import v02_Colt.Robot;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-
 /**
  * Manages all building-related operations including traps and units.
  */
 public class BuildManager {
-    static ArrayList<Direction> unusedRatBuildDirs = new ArrayList<>(Arrays.asList(Robot.DIRECTIONS));
+    // Use primitive arrays instead of ArrayList for better bytecode efficiency
+    private static final boolean[] usedDirThisCycle = new boolean[8];
     static int ratsBuiltThisCycle = 0;
     static Direction lastBuiltRatDir = null;
 
@@ -135,7 +133,7 @@ public class BuildManager {
     }
 
     /**
-     * Try to spawn rats uniformly around myself (rat king) from unusedRatBuildDirs. Spawns in every dir before
+     * Try to spawn rats uniformly around myself (rat king) from unused directions. Spawns in every dir before
      * repeating.
      */
     public static void tryBuildRatAround() throws GameActionException {
@@ -143,9 +141,20 @@ public class BuildManager {
 
         MapLocation myLoc = Robot.rc.getLocation();
 
-        if (unusedRatBuildDirs.isEmpty()) {
-            // refresh unused spawn dirs
-            unusedRatBuildDirs = new ArrayList<>(Arrays.asList(Robot.DIRECTIONS));
+        // Check if we've used all directions this cycle
+        boolean allUsed = true;
+        for (int i = 0; i < 8; i++) {
+            if (!usedDirThisCycle[i]) {
+                allUsed = false;
+                break;
+            }
+        }
+        
+        if (allUsed) {
+            // Reset for new cycle
+            for (int i = 0; i < 8; i++) {
+                usedDirThisCycle[i] = false;
+            }
             ratsBuiltThisCycle = 0;
             lastBuiltRatDir = null;
         }
@@ -154,15 +163,12 @@ public class BuildManager {
         if (ratsBuiltThisCycle == 0) {
             Direction dirToCenter = myLoc.directionTo(Robot.centerLoc);
             if (buildRatWithSpawnDir(dirToCenter, myLoc)) return;
-
-            // couldn't build anywhere towards center, just try any build dir then
-            for (Direction dir : new ArrayList<>(unusedRatBuildDirs)) {
-                if (buildRatWithSpawnDir(dir, myLoc)) return;
-            }
-        } else {
-            // after building first rat (and hopefully consuming center dir), build in any random unused spawn dir
-            for (Direction dir : new ArrayList<>(unusedRatBuildDirs)) {
-                if (buildRatWithSpawnDir(dir, myLoc)) return;
+        }
+        
+        // Try any unused direction
+        for (int i = 0; i < 8; i++) {
+            if (!usedDirThisCycle[i]) {
+                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) return;
             }
         }
     }
@@ -170,7 +176,7 @@ public class BuildManager {
     private static boolean buildRatWithSpawnDir(Direction dir, MapLocation myLoc) throws GameActionException {
         if (fuzzyBuild(myLoc.add(dir), dir, Robot.Buildable.BABY_RAT) != null) {
             lastBuiltRatDir = dir;
-            unusedRatBuildDirs.remove(dir);
+            usedDirThisCycle[dir.ordinal()] = true;
             ratsBuiltThisCycle++;
             Debug.addIndicatorString("built rat " + dir + " (built=" + ratsBuiltThisCycle + ")");
             return true;

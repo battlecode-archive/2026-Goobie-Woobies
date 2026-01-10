@@ -177,12 +177,14 @@ public class RatKing extends Robot {
     //endregion
 
     public void handleSqueaks() {
-        for (Integer squeak : Comms.readSqueaks()) {
-            Comms.TaggedLocation loc = Comms.intToTaggedLocation(squeak);
+        int count = Comms.readSqueaksCount();
+        MapLocation myLoc = rc.getLocation();
+        for (int i = 0; i < count; i++) {
+            Comms.TaggedLocation loc = Comms.intToTaggedLocation(Comms.getSqueakAt(i));
             if (loc.type() == Comms.LocationType.CHEESE_MINE) {
                 MapLocation mapLoc = loc.location();
                 MapData.addCheeseMine(mapLoc);
-                if (mineLocation == null || Util.chebyshevDistanceTo(rc.getLocation(), mineLocation) > Util.chebyshevDistanceTo(rc.getLocation(), mapLoc)) {
+                if (mineLocation == null || Util.chebyshevDistanceTo(myLoc, mineLocation) > Util.chebyshevDistanceTo(myLoc, mapLoc)) {
                     mineLocation = mapLoc;
                 }
             }
