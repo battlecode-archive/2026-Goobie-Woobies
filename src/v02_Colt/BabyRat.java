@@ -492,6 +492,9 @@ public class BabyRat extends Robot {
         // STEP 3: Execute movement
         Direction moved = MovementManager.fuzzyMove(moveDir);
 
+        // STEP 3.5: Try to squeak to attract the cat (if at safe distance)
+        tryAttractCatWithSqueak(myLoc, catLoc, distToCat);
+
         // STEP 4: Turn to keep cat in vision after moving
         if (Robot.rc.canTurn()) {
             MapLocation newLoc = Robot.rc.getLocation();
@@ -506,6 +509,21 @@ public class BabyRat extends Robot {
                 MapData.updateTurn();
             }
         }
+    }
+
+    /**
+     * Try to squeak to attract the cat while kiting.  */
+    private void tryAttractCatWithSqueak(MapLocation myLoc, MapLocation catLoc, int distToCat) throws GameActionException {
+        if (!Robot.rc.isActionReady()) {
+            return;
+        }
+
+        if (distToCat < Constants.KITE_SQUEAK_MIN_DISTANCE || distToCat > Constants.KITE_SQUEAK_MAX_DISTANCE) {
+            return;
+        }
+
+        Robot.rc.squeak(1);
+        Debug.addIndicatorString(" SQUEAK!");
     }
 
     /**
