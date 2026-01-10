@@ -7,15 +7,19 @@ import v02_Colt.Robot;
  * Utility class containing helper methods for various game operations.
  */
 public class Util {
-    /** Null coordinate marker - uses 63 to represent "coord 64" (out of bounds) */
+    /**
+     * Null coordinate marker - uses 63 to represent "coord 64" (out of bounds)
+     */
     private static final int NULL_COORD = 63;
-    
-    /** Encoded value representing a null location: (63 << 6) | 63 = 4095 */
+
+    /**
+     * Encoded value representing a null location: (63 << 6) | 63 = 4095
+     */
     public static final int NULL_LOCATION_INT = (NULL_COORD << 6) | NULL_COORD;
-    
+
     /**
      * Encodes a MapLocation into 12 bits (6 bits x, 6 bits y).
-     * 
+     * <p>
      * Encoding: coords stored directly (0=0, 59=59).
      * Null location uses 63 for both coords (representing "coord 64" which is out of bounds).
      *
@@ -31,7 +35,7 @@ public class Util {
 
     /**
      * Decodes a 12-bit integer back into a MapLocation.
-     * 
+     * <p>
      * Any coord >= 60 is considered invalid/null (out of bounds for 60x60 max map).
      *
      * @param encoded The 12-bit encoded location
@@ -47,12 +51,16 @@ public class Util {
         return new MapLocation(x, y);
     }
 
-    /** Null 2x2 coordinate marker - uses 31 (max 5-bit value) */
+    /**
+     * Null 2x2 coordinate marker - uses 31 (max 5-bit value)
+     */
     private static final int NULL_COORD_2BY2 = 31;
-    
-    /** Encoded value for null 2x2 location: (31 << 5) | 31 = 1023 */
+
+    /**
+     * Encoded value for null 2x2 location: (31 << 5) | 31 = 1023
+     */
     public static final int NULL_LOCATION_2BY2_INT = (NULL_COORD_2BY2 << 5) | NULL_COORD_2BY2;
-    
+
     /**
      * Converts a location into an int using 5 bits for each coordinate.
      * This represents a 2x2 location on the map, not an exact location.
@@ -225,7 +233,7 @@ public class Util {
      */
     public static int numOfAlliesAdjacentToThisLoc(MapLocation loc, int myID) {
         int count = 0;
-        for (RobotInfo robot : MapData.getAllyBots()) {
+        for (RobotInfo robot : MapData.getCachedAllyBots()) {
             int distSq = loc.distanceSquaredTo(robot.getLocation());
             if (distSq <= 2 && distSq > 0 && robot.getID() != myID) {
                 count++;
@@ -339,7 +347,7 @@ public class Util {
 
     /**
      * Calculates minimum bits needed to represent n distinct values.
-     * 
+     *
      * @param n Number of distinct values
      * @return Number of bits needed (ceiling of log2)
      */
@@ -348,7 +356,7 @@ public class Util {
         // Calculate ceiling of log2(n)
         return 32 - Integer.numberOfLeadingZeros(n - 1);
     }
-    
+
     /**
      * A generic pair record for storing two related values.
      *

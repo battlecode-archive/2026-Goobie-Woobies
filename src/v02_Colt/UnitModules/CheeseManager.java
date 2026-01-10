@@ -79,7 +79,7 @@ public class CheeseManager {
         int count = 0;
         for (int x = 0; x < Robot.W; x++) {
             for (int y = 0; y < Robot.H; y++) {
-                if (MapData.hasCheeseMine(x, y)) {
+                if (MapData.hasCheeseMine(new MapLocation(x, y))) {
                     count++;
                 }
             }
@@ -93,8 +93,9 @@ public class CheeseManager {
         int idx = 0;
         for (int x = 0; x < Robot.W; x++) {
             for (int y = 0; y < Robot.H; y++) {
-                if (MapData.hasCheeseMine(x, y)) {
-                    mines[idx++] = new MapLocation(x, y);
+                MapLocation loc = new MapLocation(x, y);
+                if (MapData.hasCheeseMine(loc)) {
+                    mines[idx++] = loc;
                 }
             }
         }

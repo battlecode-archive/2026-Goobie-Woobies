@@ -5,6 +5,7 @@ import battlecode.common.*;
 
 public class Debug {
     static final boolean VERBOSE = true;
+    public static final boolean FAIL_FAST = true; // turn this off for uploads prob
     public static final boolean INFO = true;
     public static final boolean INDICATORS = true;
     public static final boolean PATHING = true;

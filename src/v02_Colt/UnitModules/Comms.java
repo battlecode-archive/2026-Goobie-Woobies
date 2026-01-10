@@ -5,6 +5,7 @@ import battlecode.common.GameConstants;
 import battlecode.common.MapLocation;
 import battlecode.common.Message;
 import scala.Int;
+import v02_Colt.Debug;
 import v02_Colt.Fast.FastIntSet;
 import v02_Colt.Fast.FastIterableLocSet;
 import v02_Colt.Robot;
@@ -72,6 +73,7 @@ public class Comms {
     /* Baby rat specifics */
 
     // empty
+
     /**
      * Initializes Comms module.
      * Should be called once during robot initialization.
@@ -83,43 +85,44 @@ public class Comms {
     }
 
 
-
     /**
      * Finds and assigns the first available index for this rat king.
      */
     private static void assignRatKingIndex() throws GameActionException {
         assert Robot.rc.getType().isRatKingType();
 
-        boolean allEmpty = true;
+        int currentRound = Robot.rc.getRoundNum();
+
+        // on round 1, all slots are uninitialized, so choose first index and set others to null
+        if (currentRound == 1) {
+            ratKingIndex = 0;
+            writeTaggedRatKingLoc(ratKingIndex, Robot.rc.getLocation(), RatKingLocInfo.ALIVE_INDICATOR);
+            for (int j = 1; j < GameConstants.MAX_NUMBER_OF_RAT_KINGS; j++) {
+                writeTaggedRatKingLoc(j, null, null);
+            }
+            return;
+        }
+
+        // Find first empty slot and claim it
         int firstEmptyIndex = -1;
-        
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
-            if (tagged != null) {
-                allEmpty = false;
-            } else {
-                if (firstEmptyIndex == -1) {
-                    firstEmptyIndex = i;
-                }
+            int bitOffset = i * RAT_KING_LOCATION_BITS;
+            int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
+
+            boolean isLocEmpty = (combined >> RAT_KING_INFO_BITS) == Util.NULL_LOCATION_INT;
+            if (isLocEmpty) {
+                firstEmptyIndex = i;
+                break;
             }
         }
-        
-        if (firstEmptyIndex == -1) {
-            throw new IllegalStateException("This should never happen");
-            return; // No empty slots
+
+        if (Debug.FAIL_FAST && firstEmptyIndex == -1) {
+            throw new IllegalStateException("rat kings should ALWAYS be able to find an empty rat king tagged loc in global arr");
         }
-        
+
+        Debug.println(Debug.INFO, "Me, a rat king, got index: " + firstEmptyIndex);
         ratKingIndex = firstEmptyIndex;
         writeTaggedRatKingLoc(ratKingIndex, Robot.rc.getLocation(), RatKingLocInfo.ALIVE_INDICATOR);
-        
-        // First rat king: set other slots to null
-        if (allEmpty) {
-            for (int j = 0; j < GameConstants.MAX_NUMBER_OF_RAT_KINGS; j++) {
-                if (j != ratKingIndex) {
-                    writeTaggedRatKingLoc(j, null, null);
-                }
-            }
-        }
     }
 
     //region ============== SQUEAK HANDLING ==============
@@ -192,11 +195,11 @@ public class Comms {
     public static void writeRatKingLocAndFlipAlive() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         TaggedRatKingLocation current = readTaggedRatKingLoc(ratKingIndex);
-        
+
         // Flip the alive bit: toggle between set and cleared
         boolean currentlyAlive = (current != null && current.info() == RatKingLocInfo.ALIVE_INDICATOR);
         RatKingLocInfo newInfo = currentlyAlive ? null : RatKingLocInfo.ALIVE_INDICATOR;
-        
+
         writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
     }
 
@@ -247,7 +250,7 @@ public class Comms {
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
             if (tagged == null) continue;
-            
+
             MapLocation loc = tagged.location();
             int dist = from.distanceSquaredTo(loc);
             if (dist < closestDist) {
@@ -265,6 +268,7 @@ public class Comms {
 
     /**
      * Attempts to squeak, reporting a cheese mine location. Only run if cheese had not yet been reported.
+     *
      * @return true if not yet reported
      */
     public static boolean trySqueakMineLoc(MapLocation mineLoc) {
@@ -432,7 +436,7 @@ public class Comms {
     }
 
     public static TaggedLocation intToTaggedLocation(int loc) {
-        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int)Math.pow(2, TAG_BITS) & loc]);
+        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int) Math.pow(2, TAG_BITS) & loc]);
     }
 
     //endregion

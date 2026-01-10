@@ -78,7 +78,7 @@ public class RatKing extends Robot {
                 continue;
             }
 
-            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
             int previousAlive = otherRatKingPreviousAlive[i];
 
             // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
@@ -181,7 +181,7 @@ public class RatKing extends Robot {
             Comms.TaggedLocation loc = Comms.intToTaggedLocation(squeak);
             if (loc.type() == Comms.LocationType.CHEESE_MINE) {
                 MapLocation mapLoc = loc.location();
-                MapData.addCheeseMine(mapLoc.x, mapLoc.y);
+                MapData.addCheeseMine(mapLoc);
                 if (mineLocation == null || Util.chebyshevDistanceTo(rc.getLocation(), mineLocation) > Util.chebyshevDistanceTo(rc.getLocation(), mapLoc)) {
                     mineLocation = mapLoc;
                 }

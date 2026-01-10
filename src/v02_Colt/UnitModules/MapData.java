@@ -3,7 +3,6 @@ package v02_Colt.UnitModules;
 import battlecode.common.*;
 import v02_Colt.Constants;
 import v02_Colt.Debug;
-import v02_Colt.Fast.FastIntSet;
 import v02_Colt.Robot;
 
 /**
@@ -16,20 +15,15 @@ import v02_Colt.Robot;
  * <p>
  * Semi-persistent data stores the round number when last confirmed, and staleness
  * is calculated on query as (currentRound - storedRound). Data exceeding max
- * staleness is considered invalid.
+ * staleness is automatically cleared from the map when queried.
  * <p>
  * STALENESS GUARANTEE: All public query methods for semi-persistent data perform
- * staleness validation. Expired data returns -1 or false. Callers don't need to
- * manually check staleness - it's built into every query method.
- * <p>
- * UPDATE POLICY: Semi-persistent data is only modified when:
- * 1. We sense a robot - stored immediately with current round
- * 2. We sense a tile with dirt - stored immediately with current round
- * 3. We sense an empty tile (no robot, no dirt) - slot is cleared
- * Tiles OUTSIDE our current vision are NEVER touched - stale data persists until
- * we can see that tile again and confirm/update.
+ * staleness validation and auto-clear stale data. Expired data returns -1 or false
+ * and is removed from the map. Callers don't need to manually check staleness.
  */
 public class MapData {
+    //region ============= CONSTANTS AND STATIC FIELDS =============
+
     final static int SEEN_BIT = 1;
     final static int CHEESE_MINE_BIT = 2;
     final static int WALL_BIT = 4;
@@ -80,7 +74,7 @@ public class MapData {
     public static final int TEAM_B = 1;
     public static final int TEAM_NEUTRAL = 2;
 
-    // Blank RobotInfo for carrying rat (when we only know it's carrying, not the carried rat's details)
+    // Blank RobotInfo for carrying rat (not doing anything with carrying rat robotinfo yet, can add tho)
     private static final RobotInfo BLANK_CARRYING_RAT = new RobotInfo(-1, Team.NEUTRAL, UnitType.BABY_RAT, 5,
         new MapLocation(0, 0), Direction.NORTH, 1, 0, null);
 
@@ -92,10 +86,18 @@ public class MapData {
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
 
+    //endregion
+
+    //region ============= INITIALIZATION =============
+
     public static void init() {
         persistentMap = new int[Robot.W][Robot.H];
         semiPersistentMap = new long[Robot.W][Robot.H];
     }
+
+    //endregion
+
+    //region ============= UPDATE METHODS =============
 
     /**
      * Updates all turn-specific data by sensing once.
@@ -113,7 +115,7 @@ public class MapData {
         int enemyKingCount = 0;
         int catCount = 0;
 
-        int botCount = cachedAllBots != null ? cachedAllBots.length:0;
+        int botCount = cachedAllBots != null ? cachedAllBots.length : 0;
         for (int i = 0; i < botCount; i++) {
             RobotInfo bot = cachedAllBots[i];
             if (bot.getTeam() == Robot.team) {
@@ -165,7 +167,7 @@ public class MapData {
             }
         }
 
-        int mapInfoCount = cachedMapInfos != null ? cachedMapInfos.length:0;
+        int mapInfoCount = cachedMapInfos != null ? cachedMapInfos.length : 0;
 
         for (int i = 0; i < mapInfoCount; i++) {
             MapInfo mi = cachedMapInfos[i];
@@ -199,18 +201,24 @@ public class MapData {
         }
     }
 
+    /**
+     * Stores the robot's data in the semi-persistent map. Used by updateTurn() to store the robot's data.
+     *
+     * @param x     The x coordinate of the robot.
+     * @param y     The y coordinate of the robot.
+     * @param bot   The robot's info.
+     * @param round The round number.
+     */
     private static void storeSemiRobot(int x, int y, RobotInfo bot, int round) {
         int type = encodeRobotType(bot.type);
         int team = encodeTeam(bot.team);
         int direction = bot.direction.ordinal();
         boolean carrying = (bot.carryingRobot != null);
 
-        int health;
-        if (type == TYPE_CAT) {
-            health = Math.min(bot.health / CAT_HEALTH_DIVISOR, 511);
-        } else {
-            health = Math.min(bot.health, 511);
-        }
+        int health = switch (type) {
+            case TYPE_CAT -> Math.min(bot.health / CAT_HEALTH_DIVISOR, 511);
+            default -> Math.min(bot.health, 511);
+        };
 
         int cheese = Math.min(bot.cheeseAmount, 1023);
 
@@ -220,7 +228,7 @@ public class MapData {
             | ((long) (health & 0x1FF) << HEALTH_SHIFT)
             | ((long) (direction & 0x7) << DIR_SHIFT)
             | ((long) (cheese & 0x3FF) << CHEESE_SHIFT)
-            | ((long) (carrying ? 1:0) << CARRYING_SHIFT);
+            | ((long) (carrying ? 1 : 0) << CARRYING_SHIFT);
     }
 
     private static void storeSemiDirt(int x, int y, int round) {
@@ -241,68 +249,57 @@ public class MapData {
         return TEAM_NEUTRAL;
     }
 
-    public static int getMaxStaleness(int type, int cheeseAmount) {
+    //endregion
+
+    //region ============= STALENESS HELPERS =============
+
+    private static int getMaxStaleness(int type, int cheeseAmount) {
         if (type == TYPE_BABY_RAT) {
             return Constants.STALE_BABY_RAT_BASE + (cheeseAmount / Constants.STALE_BABY_RAT_CHEESE_PER_TURN);
         }
         return getMaxStaleness(type);
     }
 
-    public static int getMaxStaleness(int type) {
-        switch (type) {
-            case TYPE_RAT_KING:
-                return Constants.STALE_RAT_KING_MAX;
-            case TYPE_CAT:
-                return Constants.STALE_CAT_MAX;
-            case TYPE_DIRT:
-                return Constants.STALE_DIRT_MAX;
-            default:
-                return Constants.STALE_BABY_RAT_BASE;
-        }
+    private static int getMaxStaleness(int type) {
+        return switch (type) {
+            case TYPE_RAT_KING -> Constants.STALE_RAT_KING_MAX;
+            case TYPE_CAT -> Constants.STALE_CAT_MAX;
+            case TYPE_DIRT -> Constants.STALE_DIRT_MAX;
+            default -> Constants.STALE_BABY_RAT_BASE;
+        };
     }
 
-    public static boolean hasSeen(int x, int y) {
-        return (persistentMap[x][y] & SEEN_BIT) != 0;
-    }
+    //endregion
+
+    //region ============= PERSISTENT MAP QUERIES (PUBLIC) =============
 
     public static boolean hasSeen(MapLocation loc) {
-        return hasSeen(loc.x, loc.y);
-    }
-
-    public static boolean hasCheeseMine(int x, int y) {
-        return (persistentMap[x][y] & CHEESE_MINE_BIT) != 0;
+        return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
     }
 
     public static boolean hasCheeseMine(MapLocation loc) {
-        return hasCheeseMine(loc.x, loc.y);
+        return (persistentMap[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
     }
 
-    /**
-     * Manually marks a location as having a cheese mine (e.g., from comms).
-     * Also marks the location as seen.
-     *
-     * @param x X coordinate
-     * @param y Y coordinate
-     */
-    public static void addCheeseMine(int x, int y) {
-        persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
-    }
-
-    public static boolean isWall(int x, int y) {
-        return (persistentMap[x][y] & WALL_BIT) != 0;
+    public static void addCheeseMine(MapLocation loc) {
+        persistentMap[loc.x][loc.y] |= CHEESE_MINE_BIT | SEEN_BIT;
     }
 
     public static boolean isWall(MapLocation loc) {
-        return isWall(loc.x, loc.y);
+        return (persistentMap[loc.x][loc.y] & WALL_BIT) != 0;
     }
 
-    public static boolean isPassable(int x, int y) {
-        return !isWall(x, y);
+    public static void addWall(MapLocation loc) {
+        persistentMap[loc.x][loc.y] |= WALL_BIT | SEEN_BIT;
     }
 
     public static boolean isPassable(MapLocation loc) {
-        return isPassable(loc.x, loc.y);
+        return !isWall(loc);
     }
+
+    //endregion
+
+    //region ============= SEMI-PERSISTENT DATA EXTRACTION HELPERS =============
 
     private static int extractRound(long data) {
         return (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
@@ -316,35 +313,39 @@ public class MapData {
         return (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
     }
 
-    public static boolean hasDirt(int x, int y) {
+    //endregion
+
+    //region ============= DIRT QUERIES (PUBLIC) =============
+
+    public static boolean hasDirt(MapLocation loc) {
+        int x = loc.x;
+        int y = loc.y;
         long data = semiPersistentMap[x][y];
         int round = extractRound(data);
         if (round == 0) return false;
         if (extractType(data) != TYPE_DIRT) return false;
-        return (Robot.rc.getRoundNum() - round) <= Constants.STALE_DIRT_MAX;
-    }
 
-    public static boolean hasDirt(MapLocation loc) {
-        return hasDirt(loc.x, loc.y);
-    }
-
-    public static int getDirtStaleness(int x, int y) {
-        if (!hasDirt(x, y)) return -1;
-        return Robot.rc.getRoundNum() - extractRound(semiPersistentMap[x][y]);
-    }
-
-    public static void clearDirt(int x, int y) {
-        long data = semiPersistentMap[x][y];
-        if (extractRound(data) != 0 && extractType(data) == TYPE_DIRT) {
+        int currentRound = Robot.rc.getRoundNum();
+        int staleness = currentRound - round;
+        if (staleness > Constants.STALE_DIRT_MAX) {
             semiPersistentMap[x][y] = 0;
+            return false;
         }
+        return true;
     }
 
-    public static void clearDirt(MapLocation loc) {
-        clearDirt(loc.x, loc.y);
+    public static int getDirtStaleness(MapLocation loc) {
+        if (!hasDirt(loc)) return -1;
+        return Robot.rc.getRoundNum() - extractRound(semiPersistentMap[loc.x][loc.y]);
     }
 
-    public static boolean hasSemiRobot(int x, int y) {
+    //endregion
+
+    //region ============= SEMI-ROBOT QUERIES (PRIVATE) =============
+
+    private static boolean hasSemiRobot(MapLocation loc) {
+        int x = loc.x;
+        int y = loc.y;
         long data = semiPersistentMap[x][y];
         int round = extractRound(data);
         if (round == 0) return false;
@@ -352,135 +353,57 @@ public class MapData {
         int type = extractType(data);
         if (type == TYPE_DIRT) return false;
 
-        int staleness = Robot.rc.getRoundNum() - round;
-        if (type == TYPE_BABY_RAT) {
-            return staleness <= getMaxStaleness(TYPE_BABY_RAT, extractCheese(data));
-        }
-        return staleness <= getMaxStaleness(type);
-    }
+        int currentRound = Robot.rc.getRoundNum();
+        int staleness = currentRound - round;
+        int maxStale = switch (type) {
+            case TYPE_BABY_RAT -> getMaxStaleness(TYPE_BABY_RAT, extractCheese(data));
+            default -> getMaxStaleness(type);
+        };
 
-    public static boolean hasSemiRobot(MapLocation loc) {
-        return hasSemiRobot(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotType(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        return extractType(semiPersistentMap[x][y]);
-    }
-
-    public static int getSemiRobotType(MapLocation loc) {
-        return getSemiRobotType(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotTeam(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        return (int) ((semiPersistentMap[x][y] >> TEAM_SHIFT) & TEAM_MASK);
-    }
-
-    public static int getSemiRobotTeam(MapLocation loc) {
-        return getSemiRobotTeam(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotHealth(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        long data = semiPersistentMap[x][y];
-        int health = (int) ((data >> HEALTH_SHIFT) & HEALTH_MASK);
-        int type = extractType(data);
-        if (type == TYPE_CAT) {
-            return health * CAT_HEALTH_DIVISOR;
-        }
-        return health;
-    }
-
-    public static int getSemiRobotHealth(MapLocation loc) {
-        return getSemiRobotHealth(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotDirection(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        return (int) ((semiPersistentMap[x][y] >> DIR_SHIFT) & DIR_MASK);
-    }
-
-    public static int getSemiRobotDirection(MapLocation loc) {
-        return getSemiRobotDirection(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotCheeseAmount(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        return extractCheese(semiPersistentMap[x][y]);
-    }
-
-    public static int getSemiRobotCheeseAmount(MapLocation loc) {
-        return getSemiRobotCheeseAmount(loc.x, loc.y);
-    }
-
-    public static boolean isSemiRobotCarrying(int x, int y) {
-        if (!hasSemiRobot(x, y)) return false;
-        return ((semiPersistentMap[x][y] >> CARRYING_SHIFT) & CARRYING_MASK) == 1;
-    }
-
-    public static boolean isSemiRobotCarrying(MapLocation loc) {
-        return isSemiRobotCarrying(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotRound(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        return extractRound(semiPersistentMap[x][y]);
-    }
-
-    public static int getSemiRobotRound(MapLocation loc) {
-        return getSemiRobotRound(loc.x, loc.y);
-    }
-
-    public static int getSemiRobotStaleness(int x, int y) {
-        if (!hasSemiRobot(x, y)) return -1;
-        return Robot.rc.getRoundNum() - extractRound(semiPersistentMap[x][y]);
-    }
-
-    public static int getSemiRobotStaleness(MapLocation loc) {
-        return getSemiRobotStaleness(loc.x, loc.y);
-    }
-
-    public static void clearSemiRobot(int x, int y) {
-        long data = semiPersistentMap[x][y];
-        if (extractRound(data) != 0 && extractType(data) != TYPE_DIRT) {
+        if (staleness > maxStale) {
             semiPersistentMap[x][y] = 0;
+            return false;
+        }
+        return true;
+    }
+
+    //endregion
+
+    //region ============= SEMI-ROBOT QUERIES (PUBLIC) =============
+
+    private static final MapLocation[] queryBuffer = new MapLocation[50];
+    private static final RobotInfo[] robotInfoBuffer = new RobotInfo[50];
+
+    private static void calculateQueryBounds(MapLocation center, int radiusSq, int[] bounds) {
+        int cx = center.x;
+        int cy = center.y;
+        if (radiusSq == 17) {
+            bounds[0] = cx >= 5 ? cx - 5 : 0;
+            bounds[1] = cx + 5 < Robot.W ? cx + 5 : Robot.W - 1;
+            bounds[2] = cy >= 5 ? cy - 5 : 0;
+            bounds[3] = cy + 5 < Robot.H ? cy + 5 : Robot.H - 1;
+        } else {
+            int linearRadius = radiusSq <= 100 ? (radiusSq / 4 + 1) : (radiusSq <= 400 ? 10 : 20);
+            bounds[0] = cx >= linearRadius ? cx - linearRadius : 0;
+            bounds[1] = cx + linearRadius < Robot.W ? cx + linearRadius : Robot.W - 1;
+            bounds[2] = cy >= linearRadius ? cy - linearRadius : 0;
+            bounds[3] = cy + linearRadius < Robot.H ? cy + linearRadius : Robot.H - 1;
         }
     }
 
-    public static void clearSemiRobot(MapLocation loc) {
-        clearSemiRobot(loc.x, loc.y);
+    private static Team decodeTeam(int teamEncoded) {
+        return switch (teamEncoded) {
+            case TEAM_A -> Team.A;
+            case TEAM_B -> Team.B;
+            default -> Team.NEUTRAL;
+        };
     }
 
-    public static boolean isSemiRobotEnemy(int x, int y) {
-        int team = getSemiRobotTeam(x, y);
-        if (team == -1) return false;
-        return (Robot.team == Team.A) ? (team == TEAM_B):(team == TEAM_A);
-    }
+    public static RobotInfo getSemiRobotInfo(MapLocation loc) {
+        if (!hasSemiRobot(loc)) return null;
 
-    public static boolean isSemiRobotEnemy(MapLocation loc) {
-        return isSemiRobotEnemy(loc.x, loc.y);
-    }
-
-    public static boolean isSemiRobotFriendly(int x, int y) {
-        int team = getSemiRobotTeam(x, y);
-        if (team == -1) return false;
-        return (Robot.team == Team.A) ? (team == TEAM_A):(team == TEAM_B);
-    }
-
-    public static boolean isSemiRobotFriendly(MapLocation loc) {
-        return isSemiRobotFriendly(loc.x, loc.y);
-    }
-
-    /**
-     * Gets a RobotInfo object for the robot stored at the given location in semi-persistent data.
-     * Returns null if no valid robot data exists at that location.
-     * 
-     * @return RobotInfo object, or null if no valid robot data
-     */
-    public static RobotInfo getSemiRobotInfo(int x, int y) {
-        if (!hasSemiRobot(x, y)) return null;
-        
+        int x = loc.x;
+        int y = loc.y;
         long data = semiPersistentMap[x][y];
         int type = extractType(data);
         int teamEncoded = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
@@ -488,69 +411,39 @@ public class MapData {
         int directionOrd = (int) ((data >> DIR_SHIFT) & DIR_MASK);
         int cheese = extractCheese(data);
         boolean carrying = ((data >> CARRYING_SHIFT) & CARRYING_MASK) == 1;
-        
-        UnitType unitType;
-        if (type == TYPE_BABY_RAT) {
-            unitType = UnitType.BABY_RAT;
-        } else if (type == TYPE_RAT_KING) {
-            unitType = UnitType.RAT_KING;
-        } else if (type == TYPE_CAT) {
-            unitType = UnitType.CAT;
-        } else {
-            return null; // Invalid type
-        }
-        
-        Team team;
-        if (teamEncoded == TEAM_A) {
-            team = Team.A;
-        } else if (teamEncoded == TEAM_B) {
-            team = Team.B;
-        } else {
-            team = Team.NEUTRAL;
-        }
-        
-        // Adjust health for cats
+
+        UnitType unitType = switch (type) {
+            case TYPE_BABY_RAT -> UnitType.BABY_RAT;
+            case TYPE_RAT_KING -> UnitType.RAT_KING;
+            case TYPE_CAT -> UnitType.CAT;
+            default -> null;
+        };
+        if (unitType == null) return null;
+
+        Team team = switch (teamEncoded) {
+            case TEAM_A -> Team.A;
+            case TEAM_B -> Team.B;
+            default -> Team.NEUTRAL;
+        };
+
         if (type == TYPE_CAT) {
             health = health * CAT_HEALTH_DIVISOR;
         }
-        
+
         Direction direction = Direction.values()[directionOrd];
         RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
-        
-        MapLocation loc = new MapLocation(x, y);
+
         return new RobotInfo(-1, team, unitType, health, loc, direction, 1, cheese, carryingRobot);
     }
 
-    /**
-     * Gets a RobotInfo object for the robot stored at the given location in semi-persistent data.
-     * 
-     * @return RobotInfo object, or null if no valid robot data
-     */
-    public static RobotInfo getSemiRobotInfo(MapLocation loc) {
-        return getSemiRobotInfo(loc.x, loc.y);
-    }
-
-    private static final MapLocation[] queryBuffer = new MapLocation[50];
-
     public static MapLocation[] getSemiEnemyBabyRats(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
-        int enemyTeam = (Robot.team == Team.A) ? TEAM_B:TEAM_A;
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
+        int[] bounds = new int[4];
+        calculateQueryBounds(center, radiusSq, bounds);
+        int minX = bounds[0], maxX = bounds[1], minY = bounds[2], maxY = bounds[3];
         int cx = center.x;
         int cy = center.y;
-
-        int minX, maxX, minY, maxY;
-        if (radiusSq == 17) {
-            minX = cx >= 5 ? cx - 5:0;
-            maxX = cx + 5 < Robot.W ? cx + 5:Robot.W - 1;
-            minY = cy >= 5 ? cy - 5:0;
-            maxY = cy + 5 < Robot.H ? cy + 5:Robot.H - 1;
-        } else {
-            int linearRadius = radiusSq <= 100 ? (radiusSq / 4 + 1):(radiusSq <= 400 ? 10:20);
-            minX = cx >= linearRadius ? cx - linearRadius:0;
-            maxX = cx + linearRadius < Robot.W ? cx + linearRadius:Robot.W - 1;
-            minY = cy >= linearRadius ? cy - linearRadius:0;
-            maxY = cy + linearRadius < Robot.H ? cy + linearRadius:Robot.H - 1;
-        }
 
         int count = 0;
 
@@ -574,39 +467,87 @@ public class MapData {
                 int staleness = currentRound - round;
                 int cheese = (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
                 int maxStale = Constants.STALE_BABY_RAT_BASE + (cheese / Constants.STALE_BABY_RAT_CHEESE_PER_TURN);
-                if (staleness <= maxStale) {
-                    queryBuffer[count++] = new MapLocation(x, y);
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
                 }
+
+                queryBuffer[count++] = new MapLocation(x, y);
             }
         }
 
         MapLocation[] result = new MapLocation[count];
         System.arraycopy(queryBuffer, 0, result, 0, count);
+        return result;
+    }
+
+    public static RobotInfo[] getSemiEnemyBabyRatsInfo(MapLocation center, int radiusSq) {
+        int currentRound = Robot.rc.getRoundNum();
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
+        int[] bounds = new int[4];
+        calculateQueryBounds(center, radiusSq, bounds);
+        int minX = bounds[0], maxX = bounds[1], minY = bounds[2], maxY = bounds[3];
+        int cx = center.x;
+        int cy = center.y;
+
+        int count = 0;
+
+        for (int x = minX; x <= maxX && count < 50; x++) {
+            for (int y = minY; y <= maxY && count < 50; y++) {
+                int dx = x - cx;
+                int dy = y - cy;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > radiusSq) continue;
+
+                long data = semiPersistentMap[x][y];
+                int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
+                if (round == 0) continue;
+
+                int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
+                if (type != TYPE_BABY_RAT) continue;
+
+                int team = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
+                if (team != enemyTeam) continue;
+
+                int staleness = currentRound - round;
+                int cheese = (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
+                int maxStale = Constants.STALE_BABY_RAT_BASE + (cheese / Constants.STALE_BABY_RAT_CHEESE_PER_TURN);
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
+                }
+
+                // Build RobotInfo directly
+                int health = (int) ((data >> HEALTH_SHIFT) & HEALTH_MASK);
+                int directionOrd = (int) ((data >> DIR_SHIFT) & DIR_MASK);
+                boolean carrying = ((data >> CARRYING_SHIFT) & CARRYING_MASK) == 1;
+
+                Team teamObj = decodeTeam(team);
+
+                Direction direction = Direction.values()[directionOrd];
+                RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
+                MapLocation loc = new MapLocation(x, y);
+
+                robotInfoBuffer[count++] = new RobotInfo(-1, teamObj, UnitType.BABY_RAT, health, loc, direction, 1, cheese, carryingRobot);
+            }
+        }
+
+        RobotInfo[] result = new RobotInfo[count];
+        System.arraycopy(robotInfoBuffer, 0, result, 0, count);
         return result;
     }
 
     public static MapLocation[] getSemiEnemyRatKings(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
-        int enemyTeam = (Robot.team == Team.A) ? TEAM_B:TEAM_A;
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
+        int maxStale = Constants.STALE_RAT_KING_MAX;
+        int[] bounds = new int[4];
+        calculateQueryBounds(center, radiusSq, bounds);
+        int minX = bounds[0], maxX = bounds[1], minY = bounds[2], maxY = bounds[3];
         int cx = center.x;
         int cy = center.y;
 
-        int minX, maxX, minY, maxY;
-        if (radiusSq == 17) {
-            minX = cx >= 5 ? cx - 5:0;
-            maxX = cx + 5 < Robot.W ? cx + 5:Robot.W - 1;
-            minY = cy >= 5 ? cy - 5:0;
-            maxY = cy + 5 < Robot.H ? cy + 5:Robot.H - 1;
-        } else {
-            int linearRadius = radiusSq <= 100 ? (radiusSq / 4 + 1):(radiusSq <= 400 ? 10:20);
-            minX = cx >= linearRadius ? cx - linearRadius:0;
-            maxX = cx + linearRadius < Robot.W ? cx + linearRadius:Robot.W - 1;
-            minY = cy >= linearRadius ? cy - linearRadius:0;
-            maxY = cy + linearRadius < Robot.H ? cy + linearRadius:Robot.H - 1;
-        }
-
         int count = 0;
-        int maxStale = Constants.STALE_RAT_KING_MAX;
 
         for (int x = minX; x <= maxX && count < 50; x++) {
             for (int y = minY; y <= maxY && count < 50; y++) {
@@ -619,16 +560,19 @@ public class MapData {
                 int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
                 if (round == 0) continue;
 
+                int staleness = currentRound - round;
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
+                }
+
                 int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
                 if (type != TYPE_RAT_KING) continue;
 
                 int team = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
                 if (team != enemyTeam) continue;
 
-                int staleness = currentRound - round;
-                if (staleness <= maxStale) {
-                    queryBuffer[count++] = new MapLocation(x, y);
-                }
+                queryBuffer[count++] = new MapLocation(x, y);
             }
         }
 
@@ -637,83 +581,34 @@ public class MapData {
         return result;
     }
 
-    public static MapLocation[] getSemiEnemyBabyRatsInRing(MapLocation center, int minRadiusSq, int maxRadiusSq) {
+    public static RobotInfo[] getSemiEnemyRatKingsInfo(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
-        int enemyTeam = (Robot.team == Team.A) ? TEAM_B:TEAM_A;
-        int cx = center.x;
-        int cy = center.y;
-
-        int radius;
-        if (maxRadiusSq <= 100) radius = 10;
-        else if (maxRadiusSq <= 400) radius = 20;
-        else if (maxRadiusSq <= 900) radius = 30;
-        else radius = 50;
-        int minX = cx >= radius ? cx - radius:0;
-        int maxX = cx + radius < Robot.W ? cx + radius:Robot.W - 1;
-        int minY = cy >= radius ? cy - radius:0;
-        int maxY = cy + radius < Robot.H ? cy + radius:Robot.H - 1;
-
-        int count = 0;
-        for (int x = minX; x <= maxX && count < 50; x++) {
-            for (int y = minY; y <= maxY && count < 50; y++) {
-                int dx = x - cx;
-                int dy = y - cy;
-                int distSq = dx * dx + dy * dy;
-                if (distSq < minRadiusSq || distSq > maxRadiusSq) continue;
-
-                long data = semiPersistentMap[x][y];
-                int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
-                if (round == 0) continue;
-
-                int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
-                if (type != TYPE_BABY_RAT) continue;
-
-                int team = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
-                if (team != enemyTeam) continue;
-
-                int staleness = currentRound - round;
-                int cheese = (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
-                int maxStale = Constants.STALE_BABY_RAT_BASE + (cheese / Constants.STALE_BABY_RAT_CHEESE_PER_TURN);
-                if (staleness <= maxStale) {
-                    queryBuffer[count++] = new MapLocation(x, y);
-                }
-            }
-        }
-
-        MapLocation[] result = new MapLocation[count];
-        System.arraycopy(queryBuffer, 0, result, 0, count);
-        return result;
-    }
-
-    public static MapLocation[] getSemiEnemyRatKingsInRing(MapLocation center, int minRadiusSq, int maxRadiusSq) {
-        int currentRound = Robot.rc.getRoundNum();
-        int enemyTeam = (Robot.team == Team.A) ? TEAM_B:TEAM_A;
-        int cx = center.x;
-        int cy = center.y;
-
-        int radius;
-        if (maxRadiusSq <= 100) radius = 10;
-        else if (maxRadiusSq <= 400) radius = 20;
-        else if (maxRadiusSq <= 900) radius = 30;
-        else radius = 50;
-        int minX = cx >= radius ? cx - radius:0;
-        int maxX = cx + radius < Robot.W ? cx + radius:Robot.W - 1;
-        int minY = cy >= radius ? cy - radius:0;
-        int maxY = cy + radius < Robot.H ? cy + radius:Robot.H - 1;
-
-        int count = 0;
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
         int maxStale = Constants.STALE_RAT_KING_MAX;
+        int[] bounds = new int[4];
+        calculateQueryBounds(center, radiusSq, bounds);
+        int minX = bounds[0], maxX = bounds[1], minY = bounds[2], maxY = bounds[3];
+        int cx = center.x;
+        int cy = center.y;
+
+        int count = 0;
 
         for (int x = minX; x <= maxX && count < 50; x++) {
             for (int y = minY; y <= maxY && count < 50; y++) {
                 int dx = x - cx;
                 int dy = y - cy;
                 int distSq = dx * dx + dy * dy;
-                if (distSq < minRadiusSq || distSq > maxRadiusSq) continue;
+                if (distSq > radiusSq) continue;
 
                 long data = semiPersistentMap[x][y];
                 int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
                 if (round == 0) continue;
+
+                int staleness = currentRound - round;
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
+                }
 
                 int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
                 if (type != TYPE_RAT_KING) continue;
@@ -721,31 +616,31 @@ public class MapData {
                 int team = (int) ((data >> TEAM_SHIFT) & TEAM_MASK);
                 if (team != enemyTeam) continue;
 
-                int staleness = currentRound - round;
-                if (staleness <= maxStale) {
-                    queryBuffer[count++] = new MapLocation(x, y);
-                }
+                // Build RobotInfo directly
+                int health = (int) ((data >> HEALTH_SHIFT) & HEALTH_MASK);
+                int directionOrd = (int) ((data >> DIR_SHIFT) & DIR_MASK);
+                int cheese = extractCheese(data);
+                boolean carrying = ((data >> CARRYING_SHIFT) & CARRYING_MASK) == 1;
+
+                Team teamObj = decodeTeam(team);
+
+                Direction direction = Direction.values()[directionOrd];
+                RobotInfo carryingRobot = carrying ? BLANK_CARRYING_RAT : null;
+                MapLocation loc = new MapLocation(x, y);
+
+                robotInfoBuffer[count++] = new RobotInfo(-1, teamObj, UnitType.RAT_KING, health, loc, direction, 1, cheese, carryingRobot);
             }
         }
 
-        MapLocation[] result = new MapLocation[count];
-        System.arraycopy(queryBuffer, 0, result, 0, count);
+        RobotInfo[] result = new RobotInfo[count];
+        System.arraycopy(robotInfoBuffer, 0, result, 0, count);
         return result;
     }
 
     public static MapInfo[] getMapInfos() {
-        return cachedMapInfos != null ? cachedMapInfos:new MapInfo[0];
+        return cachedMapInfos != null ? cachedMapInfos : new MapInfo[0];
     }
 
-
-    /**
-     * Get all semi-persistent cat locations within a radius.
-     * Staleness is automatically validated - only returns fresh cat data.
-     *
-     * @param center The center location
-     * @param radiusSq The radius squared to search within
-     * @return Array of MapLocations where cats were seen (within staleness threshold)
-     */
     public static MapLocation[] getSemiCats(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
         int maxStale = Constants.STALE_CAT_MAX;
@@ -776,9 +671,12 @@ public class MapData {
                 if (type != TYPE_CAT) continue;
 
                 int staleness = currentRound - round;
-                if (staleness <= maxStale) {
-                    queryBuffer[count++] = new MapLocation(x, y);
+                if (staleness > maxStale) {
+                    semiPersistentMap[x][y] = 0;
+                    continue;
                 }
+
+                queryBuffer[count++] = new MapLocation(x, y);
             }
         }
 
@@ -787,19 +685,12 @@ public class MapData {
         return result;
     }
 
-    /**
-     * Get the closest semi-persistent cat location to a center point.
-     * OPTIMIZED: Only searches vision range (20 units) for semi-persistent data.
-     *
-     * @param center The center location to search from
-     * @return The closest cat location, or null if none found
-     */
     public static MapLocation getSemiClosestCat(MapLocation center) {
         MapLocation closest = null;
         int minDistSq = Integer.MAX_VALUE;
 
         // First check cached cats (current vision) - these are always fresh
-        RobotInfo[] currentCats = getCats();
+        RobotInfo[] currentCats = getCachedCats();
         for (RobotInfo cat : currentCats) {
             int distSq = center.distanceSquaredTo(cat.getLocation());
             if (distSq < minDistSq) {
@@ -827,15 +718,8 @@ public class MapData {
         return closest;
     }
 
-    /**
-     * Lightweight version: Only checks current vision cats.
-     * Use this when you don't need persistent data (saves ~100+ bytecode).
-     *
-     * @param center The center location to search from
-     * @return The closest visible cat location, or null if none found
-     */
     public static MapLocation getClosestVisibleCat(MapLocation center) {
-        RobotInfo[] currentCats = getCats();
+        RobotInfo[] currentCats = getCachedCats();
         if (currentCats.length == 0) return null;
 
         MapLocation closest = currentCats[0].getLocation();
@@ -852,15 +736,9 @@ public class MapData {
         return closest;
     }
 
-    /**
-     * Get the last known round when a cat was seen at a location.
-     * Returns -1 if no cat data or data is stale.
-     */
     public static int getSemiCatRound(MapLocation loc) {
-        return getSemiCatRound(loc.x, loc.y);
-    }
-
-    public static int getSemiCatRound(int x, int y) {
+        int x = loc.x;
+        int y = loc.y;
         if (x < 0 || x >= Robot.W || y < 0 || y >= Robot.H) return -1;
 
         long data = semiPersistentMap[x][y];
@@ -872,48 +750,58 @@ public class MapData {
 
         int currentRound = Robot.rc.getRoundNum();
         int staleness = currentRound - round;
-        if (staleness > Constants.STALE_CAT_MAX) return -1;
+        if (staleness > Constants.STALE_CAT_MAX) {
+            semiPersistentMap[x][y] = 0;
+            return -1;
+        }
 
         return round;
     }
 
+    //endregion
 
-    public static RobotInfo[] getAllBots() {
-        return cachedAllBots != null ? cachedAllBots:new RobotInfo[0];
+    //region ============= CACHED DATA GETTERS (PUBLIC) =============
+
+    public static RobotInfo[] getCachedEnemyBots() {
+        return cachedAllBots != null ? cachedAllBots : new RobotInfo[0];
     }
 
-    public static RobotInfo[] getAllyBots() {
-        return cachedAllyBots != null ? cachedAllyBots:new RobotInfo[0];
+    public static RobotInfo[] getCachedAllyBots() {
+        return cachedAllyBots != null ? cachedAllyBots : new RobotInfo[0];
     }
 
     public static RobotInfo[] getEnemyBots() {
-        return cachedEnemyBots != null ? cachedEnemyBots:new RobotInfo[0];
+        return cachedEnemyBots != null ? cachedEnemyBots : new RobotInfo[0];
     }
 
-    public static RobotInfo[] getEnemyBabyRats() {
-        return cachedEnemyBabyRats != null ? cachedEnemyBabyRats:new RobotInfo[0];
+    public static RobotInfo[] getCachedEnemyBabyRats() {
+        return cachedEnemyBabyRats != null ? cachedEnemyBabyRats : new RobotInfo[0];
     }
 
-    public static RobotInfo[] getEnemyRatKings() {
-        return cachedEnemyRatKings != null ? cachedEnemyRatKings:new RobotInfo[0];
+    public static RobotInfo[] getCachedEnemyRatKings() {
+        return cachedEnemyRatKings != null ? cachedEnemyRatKings : new RobotInfo[0];
     }
 
-    public static RobotInfo[] getCats() {
-        return cachedCats != null ? cachedCats:new RobotInfo[0];
+    public static RobotInfo[] getCachedCats() {
+        return cachedCats != null ? cachedCats : new RobotInfo[0];
     }
+
+    //endregion
+
+    //region ============= DEBUG METHODS =============
 
     private static void debugSemiPersistentCompact() {
         MapLocation myLoc = Robot.rc.getLocation();
         int mx = myLoc.x;
         int my = myLoc.y;
         int currentRound = Robot.rc.getRoundNum();
-        
+
         int brCount = 0, rkCount = 0, catCount = 0, dirtCount = 0;
         int radius = 5;
-        int minX = mx >= radius ? mx - radius:0;
-        int maxX = mx + radius < Robot.W ? mx + radius:Robot.W - 1;
-        int minY = my >= radius ? my - radius:0;
-        int maxY = my + radius < Robot.H ? my + radius:Robot.H - 1;
+        int minX = mx >= radius ? mx - radius : 0;
+        int maxX = mx + radius < Robot.W ? mx + radius : Robot.W - 1;
+        int minY = my >= radius ? my - radius : 0;
+        int maxY = my + radius < Robot.H ? my + radius : Robot.H - 1;
 
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
@@ -924,15 +812,20 @@ public class MapData {
                 int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
                 int staleness = currentRound - round;
 
-                if (type == TYPE_DIRT) {
-                    if (staleness <= Constants.STALE_DIRT_MAX) dirtCount++;
-                } else {
-                    int cheese = (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
-                    int maxStale = getMaxStaleness(type, cheese);
-                    if (staleness <= maxStale) {
-                        if (type == TYPE_BABY_RAT) brCount++;
-                        else if (type == TYPE_RAT_KING) rkCount++;
-                        else catCount++;
+                switch (type) {
+                    case TYPE_DIRT -> {
+                        if (staleness <= Constants.STALE_DIRT_MAX) dirtCount++;
+                    }
+                    default -> {
+                        int cheese = (int) ((data >> CHEESE_SHIFT) & CHEESE_MASK);
+                        int maxStale = getMaxStaleness(type, cheese);
+                        if (staleness <= maxStale) {
+                            switch (type) {
+                                case TYPE_BABY_RAT -> brCount++;
+                                case TYPE_RAT_KING -> rkCount++;
+                                default -> catCount++;
+                            }
+                        }
                     }
                 }
             }
@@ -948,4 +841,6 @@ public class MapData {
         Debug.println("Persistent @ (" + x + "," + y + "): seen=" + ((value & SEEN_BIT) != 0) +
             " cheese=" + ((value & CHEESE_MINE_BIT) != 0) + " wall=" + ((value & WALL_BIT) != 0));
     }
+
+    //endregion
 }
