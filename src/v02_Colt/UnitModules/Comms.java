@@ -3,7 +3,13 @@ package v02_Colt.UnitModules;
 import battlecode.common.GameActionException;
 import battlecode.common.GameConstants;
 import battlecode.common.MapLocation;
+import battlecode.common.Message;
+import scala.Int;
+import v02_Colt.Fast.FastIntSet;
+import v02_Colt.Fast.FastIterableLocSet;
 import v02_Colt.Robot;
+
+import java.util.ArrayList;
 
 /**
  * Bit-stream based communication system.
@@ -54,6 +60,10 @@ public class Comms {
     // how many tagged locs we can store!!!
     private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - RAT_KING_SECTION_END) / TAGGED_LOCATION_BITS;
 
+    public static FastIntSet reportedMineLocs = new FastIntSet();
+
+    private static FastIntSet lastMessages = new FastIntSet();
+
     /* Rat kings specifics */
 
     // rat kings index in array, 0-4 (for rat kings only)
@@ -62,7 +72,6 @@ public class Comms {
     /* Baby rat specifics */
 
     // empty
-
     /**
      * Initializes Comms module.
      * Should be called once during robot initialization.
@@ -72,6 +81,8 @@ public class Comms {
             assignRatKingIndex();
         }
     }
+
+
 
     /**
      * Finds and assigns the first available index for this rat king.
@@ -111,7 +122,26 @@ public class Comms {
         }
     }
 
-    // ============= RAT KING LOCATIONS (bits 0-64) =============
+    //region ============== SQUEAK HANDLING ==============
+
+    public static ArrayList<Integer> readSqueaks() {
+        FastIntSet newMessages = new FastIntSet();
+        ArrayList<Integer> messages = new ArrayList<>();
+        int currentRound = Robot.rc.getRoundNum();
+        for (Message message : Robot.rc.readSqueaks(currentRound)) {
+            int content = message.getBytes();
+            if (!lastMessages.contains(content)) {
+                newMessages.add(content);
+                messages.add(content);
+            }
+        }
+        lastMessages = newMessages;
+        return messages;
+    }
+
+    //endregion
+
+    //region ============= RAT KING LOCATIONS (bits 0-64) =============
 
     /**
      * Writes a tagged rat king location (location + info) to the specified index.
@@ -229,7 +259,26 @@ public class Comms {
         return closest;
     }
 
-    // ============= TAGGED LOCATIONS (bits 60-639) =============
+    //endregion
+
+    //region ========== CHEESE MINE LOCATIONS ==============
+
+    /**
+     * Attempts to squeak, reporting a cheese mine location. Only run if cheese had not yet been reported.
+     * @return true if not yet reported
+     */
+    public static boolean trySqueakMineLoc(MapLocation mineLoc) {
+        int intLoc = Comms.taggedLocationToInt(new TaggedLocation(mineLoc, LocationType.CHEESE_MINE));
+        if (!reportedMineLocs.contains(intLoc) && Robot.rc.squeak(intLoc)) {
+            reportedMineLocs.add(intLoc);
+            return true;
+        }
+        return false;
+    }
+
+    //endregion
+
+    //region ============= TAGGED LOCATIONS (bits 60-639) =============
 
     /**
      * Writes a tagged location to the specified index in the tagged section.
@@ -378,7 +427,17 @@ public class Comms {
         return trimmed;
     }
 
-    // ============= BIT MANIPULATION CORE =============
+    public static int taggedLocationToInt(TaggedLocation loc) {
+        return (Util.locationToInt(loc.location) << TAG_BITS) | loc.type.ordinal();
+    }
+
+    public static TaggedLocation intToTaggedLocation(int loc) {
+        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int)Math.pow(2, TAG_BITS) & loc]);
+    }
+
+    //endregion
+
+    //region ============= BIT MANIPULATION CORE =============
 
     /**
      * Writes a value to the bit buffer at the specified bit offset.
@@ -453,6 +512,8 @@ public class Comms {
 
         return result;
     }
+
+    //endregion
 
     // ============= HELPER CLASSES =============
 

@@ -3,6 +3,7 @@ package v02_Colt.UnitModules;
 import battlecode.common.*;
 import v02_Colt.Constants;
 import v02_Colt.Debug;
+import v02_Colt.Fast.FastIntSet;
 import v02_Colt.Robot;
 
 /**
@@ -274,6 +275,17 @@ public class MapData {
 
     public static boolean hasCheeseMine(MapLocation loc) {
         return hasCheeseMine(loc.x, loc.y);
+    }
+
+    /**
+     * Manually marks a location as having a cheese mine (e.g., from comms).
+     * Also marks the location as seen.
+     *
+     * @param x X coordinate
+     * @param y Y coordinate
+     */
+    public static void addCheeseMine(int x, int y) {
+        persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
     }
 
     public static boolean isWall(int x, int y) {

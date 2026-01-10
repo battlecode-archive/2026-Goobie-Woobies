@@ -11,12 +11,22 @@ import java.util.Random;
  */
 public class BabyRat extends Robot {
     public enum State {
-        EXPLORING,
-        CHEESING,
-        COMBAT,
-        RETURNING,
-        RUSHING,
-        KITING
+        EXPLORING("EX"),
+        CHEESING("CH"),
+        COMBAT("CB"),
+        RETURNING("RT"),
+        RUSHING("RU"),
+        KITING("KT");
+
+        private final String name;
+
+        State(String name) {
+            this.name = name;
+        }
+
+        public String toString() {
+            return this.name;
+        }
     }
 
     public enum KiteStrategy {
@@ -30,16 +40,6 @@ public class BabyRat extends Robot {
 
     State currentState;
 
-    private static String stateStr(State s) {
-        return switch (s) {
-            case EXPLORING -> "EX";
-            case CHEESING -> "CH";
-            case COMBAT -> "CB";
-            case RETURNING -> "RT";
-            case RUSHING -> "RU";
-            case KITING -> "KT";
-        };
-    }
 
     private boolean rotatingForCheese = false;
     private int rotationsForCheese = 0;
@@ -173,9 +173,9 @@ public class BabyRat extends Robot {
         State activeState = decideTurnStartingState();
 
         if (startState != activeState) {
-            Debug.addIndicatorString(stateStr(startState) + "->" + stateStr(activeState));
+            Debug.addIndicatorString(startState.name + "->" + activeState.name);
         } else {
-            Debug.addIndicatorString("s:" + stateStr(activeState));
+            Debug.addIndicatorString("s:" + activeState.name);
         }
 
         switch (activeState) {
@@ -337,6 +337,44 @@ public class BabyRat extends Robot {
                     nearestEnemy = enemyLoc;
                 }
             }
+
+            if (nearestEnemy != null) {
+                if (Robot.rc.isActionReady() && Robot.rc.canAttack(nearestEnemy)) {
+                    Robot.rc.attack(nearestEnemy);
+                    Debug.addIndicatorString("atk:" + nearestEnemy.x + "," + nearestEnemy.y);
+                }
+
+                Direction dirToEnemy = myLoc.directionTo(nearestEnemy);
+                if (Robot.rc.isMovementReady() && Robot.rc.canTurn()) {
+                    Robot.rc.turn(dirToEnemy);
+                }
+                if (Robot.rc.isMovementReady()) {
+                    MovementManager.bugnavMoveTo(nearestEnemy, true, true);
+                }
+            }
+            return;
+        }
+
+        MapLocation[] enemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
+
+        if (enemyRats.length == 0) {
+            Debug.addIndicatorString("->EX");
+            currentState = State.EXPLORING;
+            return;
+        }
+
+        RobotInfo robotInfo = new RobotInfo(-1, Team.A, UnitType.BABY_RAT, 5, new MapLocation(6, 7), Direction.NORTH,
+            1, 5, null);
+
+        // Find the nearest enemy rat
+        MapLocation nearestEnemy = null;
+        int minDistSq = Integer.MAX_VALUE;
+        for (MapLocation enemyLoc : enemyRats) {
+            int distSq = myLoc.distanceSquaredTo(enemyLoc);
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                nearestEnemy = enemyLoc;
+            }
         }
 
         if (nearestEnemy == null) {
@@ -352,9 +390,6 @@ public class BabyRat extends Robot {
 
         Direction dirToEnemy = myLoc.directionTo(nearestEnemy);
         if (Robot.rc.isMovementReady() && Robot.rc.canTurn(dirToEnemy)) {
-            Robot.rc.turn(dirToEnemy);
-        }
-        if (Robot.rc.isMovementReady()) {
             MovementManager.bugnavMoveTo(nearestEnemy, true, true);
         }
     }
