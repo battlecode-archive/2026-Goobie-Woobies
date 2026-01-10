@@ -13,7 +13,8 @@ import v02_Colt.Robot;
  * <p>
  * Memory Layout:
  * [0-59]   : 5 Rat King locations (12 bits each = 60 bits)
- * [60-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
+ * [60-61]  : Symmetry type (2 bits)
+ * [62-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
  * <p>
  */
 public class Comms {
@@ -24,7 +25,7 @@ public class Comms {
     private static final int LOCATION_BITS = 12;
 
     // bit offset where rat king locs end (60 with 5 rat kings using 1x1 maplocs)
-    private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * LOCATION_BITS;
+    private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * LOCATION_BITS + 2;
 
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
@@ -34,7 +35,8 @@ public class Comms {
 //        RUSH_TARGET     // A loc we want to rush
     }
 
-    // how many things we have for tag_bits, is how many location types there are (2 things == 1 bit needed, 3 things == 2 bits needed, etc.)
+    // how many things we have for tag_bits, is how many location types there are (2 things == 1 bit needed, 3 things
+    // == 2 bits needed, etc.)
     private static final int TAG_BITS = Util.bitsNeeded(LocationType.values().length);
     // how many bits a tagged location will take up
     private static final int TAGGED_LOCATION_BITS = LOCATION_BITS + TAG_BITS;

@@ -64,8 +64,8 @@ public class BugNav {
 
         // Pop directions off of the stack
         while (bugStackIndex != 0 && (canMoveOrDig(bugStack[bugStackIndex - 1]))
-            || (bugStackIndex > 1 && canMoveOrDig(bugStack[bugStackIndex - 2]))
-            && !rc.getLocation().add(bugStack[bugStackIndex - 2]).equals(lastLocation)) {
+                || (bugStackIndex > 1 && canMoveOrDig(bugStack[bugStackIndex - 2]))
+                && !rc.getLocation().add(bugStack[bugStackIndex - 2]).equals(lastLocation)) {
             bugStackIndex--;
         }
 
@@ -204,7 +204,7 @@ public class BugNav {
         if (allowRemoveDirt) {
             MapLocation targetLoc = rc.getLocation().add(dir);
             // Check if it's dirt we can clear
-            if (rc.onTheMap(targetLoc) && MapData.hasSeen(targetLoc) && MapData.isDirt(targetLoc)) {
+            if (rc.onTheMap(targetLoc) && MapData.hasSeen(targetLoc) && MapData.hasDirt(targetLoc)) {
                 return rc.canRemoveDirt(targetLoc);
             }
         }
@@ -224,7 +224,7 @@ public class BugNav {
         if (allowRemoveDirt) {
             // get tile we wanna move to from mapdata and check if it has dirt
             MapLocation targetLoc = rc.getLocation().add(dir);
-            if (MapData.hasSeen(targetLoc) && MapData.isDirt(targetLoc)) {
+            if (MapData.hasSeen(targetLoc) && MapData.hasDirt(targetLoc)) {
                 if (rc.canRemoveDirt(targetLoc)) {
                     rc.removeDirt(targetLoc);
                     return;
