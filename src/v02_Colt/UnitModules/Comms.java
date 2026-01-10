@@ -452,8 +452,7 @@ public class Comms {
     }
 
     public static TaggedLocation intToTaggedLocation(int loc) {
-        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int) Math.pow(2,
-            TAG_BITS) & loc]);
+        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[loc & ((1 << TAG_BITS) - 1)]);
     }
 
     //endregion

@@ -176,7 +176,9 @@ public class RatKing extends Robot {
     //endregion
 
     public void handleSqueaks() throws GameActionException {
-        for (Integer squeak : Comms.readSqueaks()) {
+        int count = Comms.readSqueaksCount();
+        for (int i = 0; i < count; i++) {
+            int squeak = Comms.getSqueakAt(i);
             Comms.TaggedLocation loc = Comms.intToTaggedLocation(squeak);
             if (loc.type() == Comms.LocationType.CHEESE_MINE) {
                 MapLocation mapLoc = loc.location();
