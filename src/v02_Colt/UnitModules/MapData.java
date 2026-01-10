@@ -659,6 +659,11 @@ public class MapData {
         return result;
     }
 
+    public static MapInfo[] getMapInfos() {
+        return cachedMapInfos != null ? cachedMapInfos:new MapInfo[0];
+    }
+
+
     /**
      * Get all semi-persistent cat locations within a radius.
      * Staleness is automatically validated - only returns fresh cat data.
@@ -798,9 +803,6 @@ public class MapData {
         return round;
     }
 
-    public static MapInfo[] getMapInfos() {
-        return cachedMapInfos != null ? cachedMapInfos:new MapInfo[0];
-    }
 
     public static RobotInfo[] getAllBots() {
         return cachedAllBots != null ? cachedAllBots:new RobotInfo[0];
