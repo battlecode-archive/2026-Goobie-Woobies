@@ -87,7 +87,6 @@ public class MapData {
     static RobotInfo[] cachedEnemyBabyRats;
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
-    static FastIntSet messages;
 
     /**
      * Initializes MapData storage arrays. Must be called once during robot initialization.

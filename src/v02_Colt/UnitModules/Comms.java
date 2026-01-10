@@ -3,9 +3,13 @@ package v02_Colt.UnitModules;
 import battlecode.common.GameActionException;
 import battlecode.common.GameConstants;
 import battlecode.common.MapLocation;
+import battlecode.common.Message;
+import scala.Int;
 import v02_Colt.Fast.FastIntSet;
 import v02_Colt.Fast.FastIterableLocSet;
 import v02_Colt.Robot;
+
+import java.util.ArrayList;
 
 /**
  * Bit-stream based communication system.
@@ -47,6 +51,8 @@ public class Comms {
 
     public static FastIntSet reportedMineLocs = new FastIntSet();
 
+    private static FastIntSet lastMessages = new FastIntSet();
+
     /* Rat kings specifics */
 
     // rat kings index in array, 0-4 (for rat kings only)
@@ -82,6 +88,25 @@ public class Comms {
             }
         }
     }
+
+    //region ============== SQUEAK HANDLING ==============
+
+    public static ArrayList<Integer> readSqueaks() {
+        FastIntSet newMessages = new FastIntSet();
+        ArrayList<Integer> messages = new ArrayList<>();
+        int currentRound = Robot.rc.getRoundNum();
+        for (Message message : Robot.rc.readSqueaks(currentRound)) {
+            int content = message.getBytes();
+            if (!lastMessages.contains(content)) {
+                newMessages.add(content);
+                messages.add(content);
+            }
+        }
+        lastMessages = newMessages;
+        return messages;
+    }
+
+    //endregion
 
     //region ============= RAT KING LOCATIONS (bits 0-59) =============
 
@@ -167,8 +192,8 @@ public class Comms {
      * @return true if not yet reported
      */
     public static boolean trySqueakMineLoc(MapLocation mineLoc) {
-        int intLoc = Util.locationToInt(mineLoc);
-        if (Robot.rc.squeak(intLoc)) {
+        int intLoc = Comms.taggedLocationToInt(new TaggedLocation(mineLoc, LocationType.CHEESE_MINE));
+        if (!reportedMineLocs.contains(intLoc) && Robot.rc.squeak(intLoc)) {
             reportedMineLocs.add(intLoc);
             return true;
         }
@@ -324,6 +349,14 @@ public class Comms {
         MapLocation[] trimmed = new MapLocation[count];
         System.arraycopy(results, 0, trimmed, 0, count);
         return trimmed;
+    }
+
+    public static int taggedLocationToInt(TaggedLocation loc) {
+        return (Util.locationToInt(loc.location) << TAG_BITS) | loc.type.ordinal();
+    }
+
+    public static TaggedLocation intToTaggedLocation(int loc) {
+        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[(int)Math.pow(2, TAG_BITS) & loc]);
     }
 
     //endregion

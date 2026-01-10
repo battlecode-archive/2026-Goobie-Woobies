@@ -2,10 +2,7 @@ package v02_Colt;
 
 import battlecode.common.*;
 import v02_Colt.Movement.MovementManager;
-import v02_Colt.UnitModules.BuildManager;
-import v02_Colt.UnitModules.CheeseManager;
-import v02_Colt.UnitModules.Comms;
-import v02_Colt.UnitModules.MapData;
+import v02_Colt.UnitModules.*;
 
 /**
  * Rat king unit implementation.
@@ -45,7 +42,7 @@ public class RatKing extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
-
+        handleSqueaks();
     }
 
     /**
@@ -81,6 +78,11 @@ public class RatKing extends Robot {
      * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
     private State decideTurnStartingState() {
+        if (mineLocation == null && currentState == State.CHEESING) {
+            currentState = State.EXPLORING;
+        } else if (mineLocation != null && currentState == State.EXPLORING) {
+            currentState = State.CHEESING;
+        }
         return currentState;
     }
 
@@ -139,4 +141,17 @@ public class RatKing extends Robot {
     }
 
     //endregion
+
+    public void handleSqueaks() {
+        for (Integer squeak : Comms.readSqueaks()) {
+            Comms.TaggedLocation loc = Comms.intToTaggedLocation(squeak);
+            if (loc.type() == Comms.LocationType.CHEESE_MINE) {
+                MapLocation mapLoc = loc.location();
+                MapData.addCheeseMine(mapLoc.x, mapLoc.y);
+                if (mineLocation == null || Util.chebyshevDistanceTo(rc.getLocation(), mineLocation) > Util.chebyshevDistanceTo(rc.getLocation(), mapLoc)) {
+                    mineLocation = mapLoc;
+                }
+            }
+        }
+    }
 }

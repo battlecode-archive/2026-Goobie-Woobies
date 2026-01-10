@@ -11,26 +11,26 @@ import java.util.Random;
  */
 public class BabyRat extends Robot {
     public enum State {
-        EXPLORING,
-        CHEESING,
-        COMBAT,
-        RETURNING,
-        RUSHING,
-        KITING
+        EXPLORING("EX"),
+        CHEESING("CH"),
+        COMBAT("CB"),
+        RETURNING("RT"),
+        RUSHING("RU"),
+        KITING("KT");
+
+        private final String name;
+
+        State(String name) {
+            this.name = name;
+        }
+
+        public String toString() {
+            return this.name;
+        }
     }
 
     State currentState;
 
-    private static String stateStr(State s) {
-        return switch (s) {
-            case EXPLORING -> "EX";
-            case CHEESING -> "CH";
-            case COMBAT -> "CB";
-            case RETURNING -> "RT";
-            case RUSHING -> "RU";
-            case KITING -> "KT";
-        };
-    }
 
     private boolean rotatingForCheese = false;
     private int rotationsForCheese = 0;
@@ -137,9 +137,9 @@ public class BabyRat extends Robot {
         State activeState = decideTurnStartingState();
 
         if (startState != activeState) {
-            Debug.addIndicatorString(stateStr(startState) + "->" + stateStr(activeState));
+            Debug.addIndicatorString(startState.name + "->" + activeState.name);
         } else {
-            Debug.addIndicatorString("s:" + stateStr(activeState));
+            Debug.addIndicatorString("s:" + activeState.name);
         }
 
         switch (activeState) {
@@ -284,7 +284,7 @@ public class BabyRat extends Robot {
                 }
 
                 Direction dirToEnemy = myLoc.directionTo(nearestEnemy);
-                if (Robot.rc.isMovementReady() && Robot.rc.canTurn(dirToEnemy)) {
+                if (Robot.rc.isMovementReady() && Robot.rc.canTurn()) {
                     Robot.rc.turn(dirToEnemy);
                 }
                 if (Robot.rc.isMovementReady()) {
@@ -334,7 +334,7 @@ public class BabyRat extends Robot {
 
         Direction dirToEnemy = myLoc.directionTo(nearestEnemy);
 
-        if (Robot.rc.isMovementReady() && Robot.rc.canTurn(dirToEnemy)) {
+        if (Robot.rc.isMovementReady() && Robot.rc.canTurn()) {
             Robot.rc.turn(dirToEnemy);
         }
 
