@@ -301,6 +301,21 @@ public class MapData {
     }
 
     /**
+     * Manually marks a location as having a cheese mine (e.g., from comms).
+     * Also marks the location as seen.
+     * 
+     * @param x X coordinate
+     * @param y Y coordinate
+     */
+    public static void addCheeseMine(int x, int y) {
+        persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
+    }
+
+    public static void addCheeseMine(MapLocation loc) {
+        addCheeseMine(loc.x, loc.y);
+    }
+
+    /**
      * Checks if this location is a wall (persistent data).
      */
     public static boolean isWall(int x, int y) {
@@ -309,6 +324,21 @@ public class MapData {
 
     public static boolean isWall(MapLocation loc) {
         return isWall(loc.x, loc.y);
+    }
+
+    /**
+     * Manually marks a location as a wall (e.g., from comms).
+     * Also marks the location as seen.
+     * 
+     * @param x X coordinate
+     * @param y Y coordinate
+     */
+    public static void addWall(int x, int y) {
+        persistentMap[x][y] |= WALL_BIT | SEEN_BIT;
+    }
+
+    public static void addWall(MapLocation loc) {
+        addWall(loc.x, loc.y);
     }
 
     /**
