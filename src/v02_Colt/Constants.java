@@ -34,4 +34,10 @@ public class Constants {
     public final static int KITE_SAFE_DISTANCE_MAX = 20; // Don't get too far or cat loses vision
     public final static int KITE_MAX_CHEESE = 100; // Don't kite if carrying more cheese than this
     public final static int KITE_THREAT_DISTANCE = 20; // Distance at which a cat is considered a threat (matches vision range)
+
+    // kiting strategy thresholds
+    public final static int KITE_KING_PROTECTION_RANGE = 50; // Start protecting king at this range
+    public final static int KITE_ALLY_CLUSTER_THRESHOLD = 3; // Number of allies to consider a cluster
+    public final static int KITE_ALLY_CLUSTER_RANGE = 20; // Range to check for ally clusters
+    public final static int KITE_AGGRESSIVE_RANGE = 100; // Range from enemy king to kite aggressively
 }

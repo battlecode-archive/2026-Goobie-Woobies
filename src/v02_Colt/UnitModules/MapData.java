@@ -659,6 +659,145 @@ public class MapData {
         return result;
     }
 
+    /**
+     * Get all semi-persistent cat locations within a radius.
+     * Staleness is automatically validated - only returns fresh cat data.
+     *
+     * @param center The center location
+     * @param radiusSq The radius squared to search within
+     * @return Array of MapLocations where cats were seen (within staleness threshold)
+     */
+    public static MapLocation[] getSemiCats(MapLocation center, int radiusSq) {
+        int currentRound = Robot.rc.getRoundNum();
+        int maxStale = Constants.STALE_CAT_MAX;
+        int cx = center.x;
+        int cy = center.y;
+
+        // Optimized: use fixed radius of 5 for vision range (radiusSq=20)
+        int linearRadius = 5;
+        int minX = cx >= linearRadius ? cx - linearRadius : 0;
+        int maxX = cx + linearRadius < Robot.W ? cx + linearRadius : Robot.W - 1;
+        int minY = cy >= linearRadius ? cy - linearRadius : 0;
+        int maxY = cy + linearRadius < Robot.H ? cy + linearRadius : Robot.H - 1;
+
+        int count = 0;
+
+        for (int x = minX; x <= maxX && count < 50; x++) {
+            for (int y = minY; y <= maxY && count < 50; y++) {
+                int dx = x - cx;
+                int dy = y - cy;
+                int distSq = dx * dx + dy * dy;
+                if (distSq > radiusSq) continue;
+
+                long data = semiPersistentMap[x][y];
+                int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
+                if (round == 0) continue;
+
+                int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
+                if (type != TYPE_CAT) continue;
+
+                int staleness = currentRound - round;
+                if (staleness <= maxStale) {
+                    queryBuffer[count++] = new MapLocation(x, y);
+                }
+            }
+        }
+
+        MapLocation[] result = new MapLocation[count];
+        System.arraycopy(queryBuffer, 0, result, 0, count);
+        return result;
+    }
+
+    /**
+     * Get the closest semi-persistent cat location to a center point.
+     * OPTIMIZED: Only searches vision range (20 units) for semi-persistent data.
+     *
+     * @param center The center location to search from
+     * @return The closest cat location, or null if none found
+     */
+    public static MapLocation getSemiClosestCat(MapLocation center) {
+        MapLocation closest = null;
+        int minDistSq = Integer.MAX_VALUE;
+
+        // First check cached cats (current vision) - these are always fresh
+        RobotInfo[] currentCats = getCats();
+        for (RobotInfo cat : currentCats) {
+            int distSq = center.distanceSquaredTo(cat.getLocation());
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                closest = cat.getLocation();
+            }
+        }
+
+        // If we found a cat in vision, return it (most accurate)
+        if (closest != null) {
+            return closest;
+        }
+
+        // Only check semi-persistent if nothing in vision
+        // Use vision range (20) instead of 400 to save bytecode
+        MapLocation[] semiCats = getSemiCats(center, 20); // Vision range only
+        for (MapLocation catLoc : semiCats) {
+            int distSq = center.distanceSquaredTo(catLoc);
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                closest = catLoc;
+            }
+        }
+
+        return closest;
+    }
+
+    /**
+     * Lightweight version: Only checks current vision cats.
+     * Use this when you don't need persistent data (saves ~100+ bytecode).
+     *
+     * @param center The center location to search from
+     * @return The closest visible cat location, or null if none found
+     */
+    public static MapLocation getClosestVisibleCat(MapLocation center) {
+        RobotInfo[] currentCats = getCats();
+        if (currentCats.length == 0) return null;
+
+        MapLocation closest = currentCats[0].getLocation();
+        int minDistSq = center.distanceSquaredTo(closest);
+
+        for (int i = 1; i < currentCats.length; i++) {
+            int distSq = center.distanceSquaredTo(currentCats[i].getLocation());
+            if (distSq < minDistSq) {
+                minDistSq = distSq;
+                closest = currentCats[i].getLocation();
+            }
+        }
+
+        return closest;
+    }
+
+    /**
+     * Get the last known round when a cat was seen at a location.
+     * Returns -1 if no cat data or data is stale.
+     */
+    public static int getSemiCatRound(MapLocation loc) {
+        return getSemiCatRound(loc.x, loc.y);
+    }
+
+    public static int getSemiCatRound(int x, int y) {
+        if (x < 0 || x >= Robot.W || y < 0 || y >= Robot.H) return -1;
+
+        long data = semiPersistentMap[x][y];
+        int round = (int) ((data >> ROUND_SHIFT) & ROUND_MASK);
+        if (round == 0) return -1;
+
+        int type = (int) ((data >> TYPE_SHIFT) & TYPE_MASK);
+        if (type != TYPE_CAT) return -1;
+
+        int currentRound = Robot.rc.getRoundNum();
+        int staleness = currentRound - round;
+        if (staleness > Constants.STALE_CAT_MAX) return -1;
+
+        return round;
+    }
+
     public static MapInfo[] getMapInfos() {
         return cachedMapInfos != null ? cachedMapInfos:new MapInfo[0];
     }
