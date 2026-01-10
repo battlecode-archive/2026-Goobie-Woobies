@@ -1,6 +1,7 @@
 package v02_Colt.UnitModules;
 
 import battlecode.common.*;
+import v02_Colt.Fast.FastIterableLocSet;
 import v02_Colt.Robot;
 
 /**
@@ -28,7 +29,7 @@ public class CheeseManager {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation nearest = null;
         int minDist = Integer.MAX_VALUE;
-        
+
         for (MapInfo info : MapData.getMapInfos()) {
             if (info.hasCheeseMine()) {
                 MapLocation loc = info.getMapLocation();

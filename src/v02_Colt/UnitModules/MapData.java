@@ -5,6 +5,7 @@ import battlecode.common.MapInfo;
 import battlecode.common.MapLocation;
 import battlecode.common.RobotInfo;
 import v02_Colt.Debug;
+import v02_Colt.Fast.FastIntSet;
 import v02_Colt.Robot;
 
 /**
@@ -25,6 +26,7 @@ public class MapData {
     static RobotInfo[] cachedEnemyBabyRats;
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
+    static FastIntSet messages;
 
     /**
      * Initializes MapData.
