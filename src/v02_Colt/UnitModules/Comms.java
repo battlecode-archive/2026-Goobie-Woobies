@@ -158,6 +158,19 @@ public class Comms {
         return squeakBuffer[index];
     }
 
+    /**
+     * Reads all squeaks into an ArrayList.
+     * @return ArrayList of squeak messages
+    */
+    public static java.util.ArrayList<Integer> readSqueaks() {
+        java.util.ArrayList<Integer> messages = new java.util.ArrayList<>();
+        int count = readSqueaksCount();
+        for (int i = 0; i < count; i++) {
+            messages.add(squeakBuffer[i]);
+        }
+        return messages;
+    }
+
     //endregion
 
     //region ============= RAT KING LOCATIONS (bits 0-64) =============

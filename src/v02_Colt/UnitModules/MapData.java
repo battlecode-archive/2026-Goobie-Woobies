@@ -102,14 +102,31 @@ public class MapData {
 
     //region ============= UPDATE METHODS =============
 
+    // Empty arrays for when caches are null
+    private static final RobotInfo[] EMPTY_ROBOT_ARRAY = new RobotInfo[0];
+    private static final MapInfo[] EMPTY_MAPINFO_ARRAY = new MapInfo[0];
+
     /**
      * Updates all turn-specific data by sensing once.
-     * Should be called at the start of each turn, and optionally again if the unit moved.
-     * This is the ONLY place where sensing methods should be called (unless u wanna call it elsewhere for bytecode
-     * considerations).
+     * Should be called at the start of each turn.
+     * This is the most expensive update - use lighter variants when possible.
+     * ~Cost: 2 sense calls + O(bots + mapInfos) iteration
      */
     public static void updateTurn() throws GameActionException {
-        cachedMapInfos = Robot.rc.senseNearbyMapInfos();
+        updateRobots();
+        updateMapInfos();
+        
+        if (Debug.MAP_DATA) {
+            debugSemiPersistentCompact();
+        }
+    }
+
+    /**
+     * Updates only robot caches (allies, enemies, cats).
+     * Use after movement or when you need fresh robot positions.
+     * ~Cost: 1 sense call + O(bots) iteration
+     */
+    public static void updateRobots() throws GameActionException {
         cachedAllBots = Robot.rc.senseNearbyRobots();
 
         int allyCount = 0;
@@ -151,10 +168,7 @@ public class MapData {
         for (int i = 0; i < botCount; i++) {
             RobotInfo bot = cachedAllBots[i];
             MapLocation loc = bot.getLocation();
-            int x = loc.x;
-            int y = loc.y;
-
-            storeSemiRobot(x, y, bot, currentRound);
+            storeSemiRobot(loc.x, loc.y, bot, currentRound);
 
             if (bot.getTeam() == Robot.team) {
                 cachedAllyBots[allyCount++] = bot;
@@ -169,7 +183,47 @@ public class MapData {
                 }
             }
         }
+    }
 
+    /**
+     * Updates only the cat cache.
+     * Ultra-lightweight for kiting - only senses neutral team (cats).
+     * ~Cost: 1 sense call (filtered) + O(cats) iteration
+     */
+    public static void updateCatsOnly() throws GameActionException {
+        // Cats are on Team.NEUTRAL
+        RobotInfo[] nearbyNeutral = Robot.rc.senseNearbyRobots(-1, Team.NEUTRAL);
+        
+        int catCount = 0;
+        int len = nearbyNeutral != null ? nearbyNeutral.length : 0;
+        for (int i = 0; i < len; i++) {
+            if (nearbyNeutral[i].getType().isCatType()) {
+                catCount++;
+            }
+        }
+        
+        cachedCats = new RobotInfo[catCount];
+        catCount = 0;
+        int currentRound = Robot.rc.getRoundNum();
+        
+        for (int i = 0; i < len; i++) {
+            RobotInfo bot = nearbyNeutral[i];
+            if (bot.getType().isCatType()) {
+                cachedCats[catCount++] = bot;
+                MapLocation loc = bot.getLocation();
+                storeSemiRobot(loc.x, loc.y, bot, currentRound);
+            }
+        }
+    }
+
+    /**
+     * Updates only map info caches (for cheese finding, wall detection, etc).
+     * Use after turning when looking for cheese.
+     * ~Cost: 1 sense call + O(mapInfos) iteration
+     */
+    public static void updateMapInfos() throws GameActionException {
+        cachedMapInfos = Robot.rc.senseNearbyMapInfos();
+        int currentRound = Robot.rc.getRoundNum();
         int mapInfoCount = cachedMapInfos != null ? cachedMapInfos.length : 0;
 
         for (int i = 0; i < mapInfoCount; i++) {
@@ -198,10 +252,16 @@ public class MapData {
                 }
             }
         }
+    }
 
-        if (Debug.MAP_DATA) {
-            debugSemiPersistentCompact();
-        }
+    /**
+     * Lightweight cheese-only map scan.
+     * Just refreshes cachedMapInfos without updating persistent/semi-persistent.
+     * Use when you only need to find cheese after turning.
+     * ~Cost: 1 sense call only (no iteration for persistent data)
+     */
+    public static void updateMapInfosLite() throws GameActionException {
+        cachedMapInfos = Robot.rc.senseNearbyMapInfos();
     }
 
     /**

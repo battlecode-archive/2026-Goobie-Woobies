@@ -241,7 +241,8 @@ public class BabyRat extends Robot {
                     fDir.rotateLeft().rotateLeft();
                 Robot.rc.turn(rotateDir);
                 rotationsForCheese++;
-                // NOTE: Removed MapData.updateTurn() - too expensive. We'll find cheese next turn.
+                // Lightweight update - only refresh map infos for cheese finding
+                MapData.updateMapInfosLite();
             }
 
             nearestCheese = CheeseManager.findNearestCheese();
@@ -328,8 +329,15 @@ public class BabyRat extends Robot {
                 !currentDir.rotateLeft().equals(toCat) &&
                 !currentDir.rotateRight().equals(toCat)) {
                 Robot.rc.turn(toCat);
-                // NOTE: Removed MapData.updateTurn() - too expensive (re-senses entire vision).
-                // Cat position is approximate anyway from semi-persistent data.
+                // Lightweight update - only refresh cat positions after turning
+                MapData.updateCatsOnly();
+                
+                // Update cat position from fresh data
+                MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
+                if (updatedCatLoc != null) {
+                    closestCatLoc = updatedCatLoc;
+                    distToCat = myLoc.distanceSquaredTo(closestCatLoc);
+                }
             }
         }
 
@@ -436,7 +444,6 @@ public class BabyRat extends Robot {
 
     /**
      * Get the location of the rat king that spawned this baby rat.
-     * Cached per turn to avoid repeated comms reads.
      *
      * @return MapLocation of the rat king, or null if not found
      */
@@ -455,6 +462,8 @@ public class BabyRat extends Robot {
                 cachedRatKingLoc = (tagged != null) ? tagged.location() : null;
             }
         } catch (GameActionException e) {
+            if (Debug.FAIL_FAST)
+                throw new IllegalStateException("we should be able to read king rats loc!!");
             // Failed to read, return null
         }
         return cachedRatKingLoc;
@@ -476,7 +485,8 @@ public class BabyRat extends Robot {
                 Direction currentDir = Robot.rc.getDirection();
                 if (!currentDir.equals(toCat)) {
                     Robot.rc.turn(toCat);
-                    // NOTE: Removed MapData.updateTurn() - too expensive
+                    // Lightweight update - only refresh cat positions
+                    MapData.updateCatsOnly();
                 }
             }
             return;
@@ -531,7 +541,8 @@ public class BabyRat extends Robot {
                 !currentDir.rotateLeft().equals(toCat) &&
                 !currentDir.rotateRight().equals(toCat)) {
                 Robot.rc.turn(toCat);
-                // NOTE: Removed MapData.updateTurn() - too expensive
+                // Lightweight update - only refresh cat positions
+                MapData.updateCatsOnly();
             }
         }
     }
