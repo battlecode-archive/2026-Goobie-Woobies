@@ -1,4 +1,4 @@
-#/usr/bin/env python3
+# /usr/bin/env python3
 # Adapted from https://github.com/Tim-gubski/BattleCode2025/blob/ba5976b09bd230d43b8c87efc4c34a1680592202/java/autoscrims/ABtest2.py
 
 import math
@@ -17,6 +17,7 @@ from rich.table import Table
 from rich.text import Text
 
 gradle_command = "gradlew.bat" if os.name == "nt" else "gradlew"
+
 
 @dataclass
 class Match:
@@ -37,6 +38,7 @@ class Match:
             "Other team has resigned. Congrats on scaring them I guess...": "Resignation",
         }.get(self.win_condition, self.win_condition)
 
+
 @dataclass
 class PlayerStatistics:
     wins: int = 0
@@ -44,6 +46,7 @@ class PlayerStatistics:
     draw_maps: int = 0
     lose_maps: int = 0
     wins_by_condition: Counter = field(default_factory=lambda: Counter())
+
 
 @dataclass
 class State:
@@ -112,7 +115,8 @@ class State:
                 losses = 0
 
                 for reverse in [False, True]:
-                    match = next((match for match in self.matches if match.map == map and match.reverse == reverse), None)
+                    match = next((match for match in self.matches if match.map == map and match.reverse == reverse),
+                                 None)
                     if match is None:
                         row.append("")
                     elif match.player1_wins != reverse:
@@ -182,7 +186,9 @@ class State:
                 player2_stats.draw_maps += 1
 
         conditions = set(player1_stats.wins_by_condition.keys()) | set(player2_stats.wins_by_condition.keys())
-        conditions = sorted(conditions, key=lambda c: player1_stats.wins_by_condition[c] + player2_stats.wins_by_condition[c], reverse=True)
+        conditions = sorted(conditions,
+                            key=lambda c: player1_stats.wins_by_condition[c] + player2_stats.wins_by_condition[c],
+                            reverse=True)
         for condition in conditions:
             table.add_column(condition, overflow="fold")
 
@@ -211,6 +217,7 @@ class State:
     def get_viewer_url(self, replay_name: str) -> str:
         return f"http://localhost:8000/client/resources/app/dist/index.html?gameSource=http://localhost:8000/{replay_name}"
 
+
 def run_match(state: State, map: str, reverse: bool) -> None:
     player1 = state.player1 if not reverse else state.player2
     player2 = state.player2 if not reverse else state.player1
@@ -229,7 +236,8 @@ def run_match(state: State, map: str, reverse: bool) -> None:
     stdout = process.stdout.decode("utf-8")
 
     if process.returncode != 0:
-        print(f"Gradle exited with status code {process.returncode} after running {player1} vs. {player2} on {map}\n{stdout}")
+        print(
+            f"Gradle exited with status code {process.returncode} after running {player1} vs. {player2} on {map}\n{stdout}")
         sys.exit(process.returncode)
 
     lines = stdout.splitlines()
@@ -242,6 +250,7 @@ def run_match(state: State, map: str, reverse: bool) -> None:
 
     state.matches.append(Match(map, reverse, player1_wins, win_condition, replay_name))
     state.print()
+
 
 def main() -> None:
     parser = ArgumentParser(description="Compare the performance of two players.")
@@ -257,9 +266,10 @@ def main() -> None:
     maps = [
         "DefaultLarge",
         "DefaultMedium",
-        "DefaultSmall"
+        "DefaultSmall",
+        "evileye",
+        "cheeseguardians"
     ]
-    
 
     console = Console(highlight=False)
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -274,6 +284,7 @@ def main() -> None:
 
     with ThreadPool(8) as pool:
         pool.starmap(run_match, matches)
+
 
 if __name__ == "__main__":
     main()

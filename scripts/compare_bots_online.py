@@ -1,0 +1,217 @@
+import os
+import json
+import random
+import requests
+import sys
+from dotenv import load_dotenv
+
+load_dotenv()
+
+# Constants for Authentication
+USERNAME = os.getenv("BATTLECODE_USERNAME")
+PASSWORD = os.getenv("BATTLECODE_PASSWORD")
+TOKEN_URL = "https://api.battlecode.org/api/token/"
+VERIFY_URL = "https://api.battlecode.org/api/token/verify/"
+DATA_URL = "https://api.battlecode.org/api/team/bc25java/t/?ordering=-rating%2Cname"
+SCRIMMAGE_URL = "https://api.battlecode.org/api/compete/bc25java/request/"
+TEAM_NAME = "2018 LeBron"  # Your team name
+
+maps = [
+    # Default
+    'DefaultSmall',
+    'DefaultMedium',
+    'DefaultLarge',
+    'DefaultHuge',
+
+    # Sprint 1
+    'Justice',
+    'memstore',
+    'Mirage',
+    'MoneyTower',
+    'Restart',
+    'Thirds',
+    'catface',
+    'Fossil',
+    'gardenworld',
+    'Gears',
+    'Money',
+    'Racetrack',
+    'SaltyPepper',
+    'SMILE',
+    'TargetPractice',
+    'UglySweater',
+    'UnderTheSea',
+
+    # Sprint 2
+    'giver',
+    'galaxy',
+    'leavemealone',
+    'sayhi',
+    'sierpinski',
+    'windmill',
+    'quack',
+    'gridworld',
+    'fix',
+    'Filter',
+    'BunnyGame',
+    'Bread',
+    'Snowglobe',
+    'Barcode',
+    'Flower',
+    'Piglets2'
+]
+
+
+def get_tokens():
+    """Authenticate with the API and retrieve access and refresh tokens."""
+    payload = {
+        "username": USERNAME,
+        "password": PASSWORD
+    }
+    try:
+        response = requests.post(TOKEN_URL, json=payload)
+        response.raise_for_status()
+        tokens = response.json()
+        print("Tokens retrieved successfully!")
+        return tokens.get("access"), tokens.get("refresh")
+    except requests.exceptions.RequestException as e:
+        print(f"Failed to retrieve tokens. Error: {e}")
+        return None, None
+
+
+def verify_token(refresh_token):
+    """Verify the validity of the refresh token."""
+    payload = {"token": refresh_token}
+    try:
+        response = requests.post(VERIFY_URL, json=payload)
+        response.raise_for_status()
+        print("Token is valid!")
+        return True
+    except requests.exceptions.RequestException as e:
+        print(f"Token verification failed. Error: {e}")
+        return False
+
+
+def update_unranked_accepting_teams_json():
+    """Fetch team data and create a JSON file of teams that auto-accept unranked matches."""
+    currURL = DATA_URL
+    teams_data = {}
+
+    while currURL:
+        response = requests.get(currURL)
+        if response.status_code != 200:
+            print(f"Failed to fetch data from {currURL}. HTTP Status Code: {response.status_code}")
+            break
+
+        json_data = response.json()
+        for teamInfo in json_data.get('results', []):
+            if teamInfo['profile']['auto_accept_reject_unranked'] == "A":
+                teams_data[teamInfo['name']] = {
+                    "id": teamInfo['id'],
+                    "rating": teamInfo['profile']['rating']
+                }
+
+        currURL = json_data.get('next')
+
+    sorted_teams_data = dict(
+        sorted(teams_data.items(), key=lambda item: (-item[1]["rating"], item[0]))
+    )
+
+    with open("unranked_accepted_teams_rating.json", "w") as json_file:
+        json.dump(sorted_teams_data, json_file, indent=2)
+
+    print("Data successfully saved to 'unranked_accepted_teams_rating.json'!")
+
+
+def get_teams_to_test(mode):
+    """Load team data and select 5 or 10 teams above your team."""
+    try:
+        with open("unranked_accepted_teams_rating.json", "r") as json_file:
+            team_data = json.load(json_file)
+
+        sorted_teams = sorted(
+            team_data.items(),
+            key=lambda item: (-item[1]["rating"], item[0])
+        )
+
+        team_index = next(
+            (i for i, team in enumerate(sorted_teams) if team[0] == TEAM_NAME),
+            None
+        )
+
+        if team_index is None:
+            print(f"Team '{TEAM_NAME}' not found in the data.")
+            return []
+
+        count = 5 if mode == "half" else 10
+        start_index = max(0, team_index - count)
+        higher_teams = sorted_teams[start_index:team_index]
+
+        return [{"name": team[0], **team[1]} for team in higher_teams]
+
+    except FileNotFoundError:
+        print("The file 'unranked_accepted_teams_rating.json' was not found. Run the script to update it first.")
+        return []
+
+    except json.JSONDecodeError:
+        print("Failed to decode JSON. Ensure the file is formatted correctly.")
+        return []
+
+
+def send_scrimmage_requests(access_token, teams_to_test):
+    """Send two scrimmage requests (with player_order '+' and '-') for each team."""
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json",
+        "Accept": "*/*",
+        "User-Agent": "Mozilla/5.0",
+    }
+
+    selected_maps = random.sample(maps, 10)
+    print(f"Selected maps for scrimmages: {selected_maps}")
+
+    for team in teams_to_test:
+        for player_order in ["+", "-"]:
+            payload = {
+                "is_ranked": False,
+                "requested_to": team["id"],
+                "player_order": player_order,
+                "map_names": selected_maps
+            }
+            try:
+                response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
+                if response.status_code == 201:
+                    print(
+                        f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}).")
+                else:
+                    print(
+                        f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}). Status Code: {response.status_code}")
+            except requests.exceptions.RequestException as e:
+                print(
+                    f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {player_order}): {e}")
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ["half", "full"]:
+        print("Usage: python script.py [half|full]")
+        return
+
+    mode = sys.argv[1]
+    access_token, refresh_token = get_tokens()
+    if not refresh_token or not verify_token(refresh_token):
+        print("Authentication or token verification failed. Exiting.")
+        return
+
+    update_unranked_accepting_teams_json()
+
+    teams_to_test = get_teams_to_test(mode)
+    if teams_to_test:
+        print(f"Scrimming {len(teams_to_test)} teams:")
+        for team in teams_to_test:
+            print(f"Name: {team['name']}, ID: {team['id']}, Rating: {team['rating']}")
+
+        send_scrimmage_requests(access_token, teams_to_test)
+
+
+if __name__ == "__main__":
+    main()
