@@ -388,4 +388,193 @@ public class Util {
      */
     public record Pair<T1, T2>(T1 first, T2 second) {
     }
+
+    /**
+     * Returns a direction to move in order to grab victim.
+     * @param victim
+     * @return null if no direction to move to grabbing angle, Direction.CENTER if already in position, move direction otherwise.
+     * @throws GameActionException
+     */
+    public static Direction determineVunerableRatAngle(RobotInfo victim) throws GameActionException {
+        if (victim.health < Robot.rc.getHealth()) {
+            return Direction.CENTER;
+        }
+        MapLocation myLoc = Robot.rc.getLocation();
+        if (myLoc.distanceSquaredTo(victim.location) > 2) {
+            System.err.printf("Distance to victim at position %d, %d too far.\n", victim.location.x, victim.location.y);
+            return Direction.CENTER;
+        }
+
+        int dx = myLoc.x - victim.location.x;
+        int dy = myLoc.y - victim.location.y;
+
+        switch (victim.direction) {
+            case NORTH -> {
+                if (dy < 1) {
+                    return Direction.CENTER;
+                }
+
+                if (dx == 0 && Robot.rc.canMove(Direction.SOUTHWEST)) {
+                    return Direction.SOUTHWEST;
+                }
+
+                if (dx == 0 && Robot.rc.canMove(Direction.SOUTHEAST)) {
+                    return Direction.SOUTHWEST;
+                }
+
+                if (Robot.rc.canMove(Direction.SOUTH)) {
+                    return Direction.SOUTH;
+                }
+            }
+            case SOUTH -> {
+                if (dy > -1) {
+                    return Direction.CENTER;
+                }
+
+                if (dx == 0 && Robot.rc.canMove(Direction.NORTHWEST)) {
+                    return Direction.NORTHWEST;
+                }
+
+                if (dx == 0 && Robot.rc.canMove(Direction.NORTHEAST)) {
+                    return Direction.NORTHWEST;
+                }
+
+                if (Robot.rc.canMove(Direction.NORTH)) {
+                    return Direction.NORTH;
+                }
+            }
+            case EAST -> {
+                if (dx > -1) {
+                    return Direction.CENTER;
+                }
+
+                if (dy == 0 && Robot.rc.canMove(Direction.NORTHWEST)) {
+                    return Direction.NORTHWEST;
+                }
+
+                if (dy == 0 && Robot.rc.canMove(Direction.SOUTHWEST)) {
+                    return Direction.SOUTHWEST;
+                }
+
+                if (Robot.rc.canMove(Direction.WEST)) {
+                    return Direction.WEST;
+                }
+            }
+            case WEST -> {
+                if (dx < 1) {
+                    return Direction.CENTER;
+                }
+
+                if (dy == 0 && Robot.rc.canMove(Direction.NORTHEAST)) {
+                    return Direction.NORTHEAST;
+                }
+
+                if (dy == 0 && Robot.rc.canMove(Direction.SOUTHEAST)) {
+                    return Direction.SOUTHEAST;
+                }
+
+                if (Robot.rc.canMove(Direction.EAST)) {
+                    return Direction.EAST;
+                }
+            }
+            case NORTHWEST -> {
+                MapLocation viewingLocation = victim.location.add(Direction.NORTHWEST);
+                if (viewingLocation.equals(myLoc)) {
+                    return null;
+                }
+
+                if (!viewingLocation.isWithinDistanceSquared(myLoc, 2)) {
+                    return Direction.CENTER;
+                }
+
+                if (Robot.rc.canMove(Direction.SOUTHEAST)) {
+                    return Direction.SOUTHEAST;
+                }
+
+                if (dx == 0 && dy == 1 && Robot.rc.canMove(Direction.EAST)) {
+                    return Direction.EAST;
+                }
+
+                if (dx == -1 && dy == 0 && Robot.rc.canMove(Direction.SOUTH)) {
+                    return Direction.SOUTH;
+                }
+
+                return null;
+            }
+            case NORTHEAST -> {
+                MapLocation viewingLocation = victim.location.add(Direction.NORTHEAST);
+                if (viewingLocation.equals(myLoc)) {
+                    return null;
+                }
+
+                if (!viewingLocation.isWithinDistanceSquared(myLoc, 2)) {
+                    return Direction.CENTER;
+                }
+
+                if (Robot.rc.canMove(Direction.SOUTHWEST)) {
+                    return Direction.SOUTHWEST;
+                }
+
+                if (dx == 0 && dy == 1 && Robot.rc.canMove(Direction.WEST)) {
+                    return Direction.WEST;
+                }
+
+                if (dx == 1 && dy == 0 && Robot.rc.canMove(Direction.SOUTH)) {
+                    return Direction.SOUTH;
+                }
+
+                return null;
+            }
+            case SOUTHWEST -> {
+                MapLocation viewingLocation = victim.location.add(Direction.SOUTHWEST);
+                if (viewingLocation.equals(myLoc)) {
+                    return null;
+                }
+
+                if (!viewingLocation.isWithinDistanceSquared(myLoc, 2)) {
+                    return Direction.CENTER;
+                }
+
+                if (Robot.rc.canMove(Direction.NORTHEAST)) {
+                    return Direction.NORTHEAST;
+                }
+
+                if (dx == 0 && dy == -1 && Robot.rc.canMove(Direction.EAST)) {
+                    return Direction.EAST;
+                }
+
+                if (dx == -1 && dy == 0 && Robot.rc.canMove(Direction.NORTH)) {
+                    return Direction.NORTH;
+                }
+
+                return null;
+            }
+            case SOUTHEAST -> {
+                MapLocation viewingLocation = victim.location.add(Direction.SOUTHEAST);
+                if (viewingLocation.equals(myLoc)) {
+                    return null;
+                }
+
+                if (!viewingLocation.isWithinDistanceSquared(myLoc, 2)) {
+                    return Direction.CENTER;
+                }
+
+                if (Robot.rc.canMove(Direction.NORTHWEST)) {
+                    return Direction.NORTHWEST;
+                }
+
+                if (dx == 0 && dy == -1 && Robot.rc.canMove(Direction.WEST)) {
+                    return Direction.WEST;
+                }
+
+                if (dx == 1 && dy == 0 && Robot.rc.canMove(Direction.NORTH)) {
+                    return Direction.NORTH;
+                }
+
+                return null;
+            }
+            default -> { return null; }
+        }
+        return null;
+    }
 }

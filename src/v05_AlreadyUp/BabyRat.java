@@ -1,6 +1,7 @@
 package v05_AlreadyUp;
 
 import battlecode.common.*;
+import battlecode.schema.RobotType;
 import v05_AlreadyUp.Movement.MovementManager;
 import v05_AlreadyUp.UnitModules.*;
 
@@ -120,8 +121,7 @@ public class BabyRat extends Robot {
         // Attack cats and enemy rats if possible
         if (Robot.rc.isActionReady()) {
             for (RobotInfo cat : MapData.getCachedCats()) {
-                if (Robot.rc.canAttack(cat.getLocation())) {
-                    Robot.rc.attack(cat.getLocation());
+                if (tryBite(cat, true)) {
                     Debug.addIndicatorString("bitC");
                     break;
                 }
@@ -129,8 +129,7 @@ public class BabyRat extends Robot {
 
             if (Robot.rc.isActionReady()) {
                 for (RobotInfo enemyRat : MapData.getEnemyBots()) {
-                    if (Robot.rc.canAttack(enemyRat.getLocation())) {
-                        Robot.rc.attack(enemyRat.getLocation());
+                    if (tryBite(enemyRat, true)) {
                         break;
                     }
                 }
@@ -270,11 +269,10 @@ public class BabyRat extends Robot {
 
     public void runCombatRat() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
-
         // First check cached enemy baby rats
         RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
         RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation():null;
+        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
@@ -291,6 +289,7 @@ public class BabyRat extends Robot {
             if (enemyRatsPacked.length > 0) {
                 int bestIdx = -1;
                 int bestDist = Integer.MAX_VALUE;
+                int lowestHealth = Integer.MAX_VALUE;
                 int mx = myLoc.x;
                 int my = myLoc.y;
                 for (int i = 0; i < enemyRatsPacked.length; i++) {
@@ -319,15 +318,20 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // Attack if possible
-        if (Robot.rc.isActionReady() && Robot.rc.canAttack(nearestEnemy)) {
-            Robot.rc.attack(nearestEnemy);
-            Debug.addIndicatorString("atk:" + nearestEnemy.x + "," + nearestEnemy.y);
+
+        if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
+            if (rc.canCarryRat(nearestEnemy)) {
+                rc.carryRat(nearestEnemy);
+            } else {
+
+                // Move toward enemy
+                MovementManager.bugnavMoveTo(nearestEnemy, true, true);
+            }
         }
 
-        // Move toward enemy
-        if (Robot.rc.isMovementReady()) {
-            MovementManager.bugnavMoveTo(nearestEnemy, true, true);
+        // Attack if possible
+        if (tryBite(nearestEnemy, true)) {
+            Debug.addIndicatorString("atk:" + nearestEnemy.x + "," + nearestEnemy.y);
         }
     }
 

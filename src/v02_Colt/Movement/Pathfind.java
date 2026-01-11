@@ -174,25 +174,13 @@ public class Pathfind {
         int startIndex = start[0] * 8 + start[1];
         int endIndex = end[0] * 8 + end[1];
         if (((longMap << startIndex) & TOP_LEFT) == 0 || ((longMap << endIndex) & TOP_LEFT) == 0) {
-            if (printPath) Debug.println("Invalid start or end point");
             return null;
         }
 
         long paths = TOP_LEFT >>> startIndex;
 
-        if (printPath) {
-            printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
-            Thread.sleep(1000);
-            Debug.println("\n---------------------------");
-        }
-
         for (int i = 0; i < maxSteps; i++) {
             paths = bitmask(convolve(paths), longMap);
-            if (printPath) {
-                printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
-                Thread.sleep(1000);
-                Debug.println("\n---------------------------");
-            }
             if (((paths << endIndex) & TOP_LEFT) != 0) return paths;
         }
         return paths;
@@ -225,12 +213,6 @@ public class Pathfind {
         int W = longsMap[0].length;
         long[][][] paths = new long[maxSteps + 1][H][W];
         paths[0][startLongY][startLongX] = TOP_LEFT >>> startBitIndex;
-
-        if (printPath) {
-            printMap(longs2Map(paths[0]), longs2Map(longsMap), start, end);
-            Thread.sleep(1000);
-            Debug.println("\n---------------------------");
-        }
 
         java.util.ArrayList<Integer> convList = new java.util.ArrayList<>();
         convList.add(toCode(startLongY, startLongX));
@@ -290,13 +272,6 @@ public class Pathfind {
 
                 // apply passability mask for this long
                 paths[step+1][y][x] = bitmask(paths[step+1][y][x], longsMap[y][x]);
-            }
-
-            if (printPath) {
-                // clear screen
-                System.out.print("\033[2J\033[H");
-                printMap(longs2Map(paths[step+1]), longs2Map(longsMap), start, end);
-                Thread.sleep(1000);
             }
 
             if (((paths[step+1][endLongY][endLongX] << endBitIndex) & TOP_LEFT) != 0) {

@@ -301,6 +301,17 @@ public class Comms {
         return closest;
     }
 
+    public static int livingRatKingCount() throws GameActionException {
+        int kingCount = 0;
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (isRatKingAlive(i)) {
+                kingCount++;
+            }
+        }
+        System.out.println("num rat kings: " + kingCount);
+        return kingCount;
+    }
+
     //endregion
 
     //region ========== CHEESE MINE LOCATIONS ==============

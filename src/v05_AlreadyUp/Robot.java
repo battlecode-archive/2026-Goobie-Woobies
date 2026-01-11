@@ -70,6 +70,7 @@ public abstract class Robot {
 
     public void generalBeforeTurn() throws GameActionException {
         MapData.updateTurn();
+        Debug.addIndicatorString("Chirality:" + rc.senseRobotAtLocation(rc.getLocation()).chirality);
         if (turnCount > 3) {
 //            Debug.println("Bytecode before sync:" + Clock.getBytecodeNum());
             MapData.syncTaggedLocationsFromComms();
@@ -236,5 +237,46 @@ public abstract class Robot {
         int endRadiusSq = Constants.DENSE_EXPLORE_END_RADIUS_SQ;
 
         return (int) (startRadiusSq + (endRadiusSq - startRadiusSq) * progress);
+    }
+
+    public boolean tryBite(RobotInfo robot, boolean useCheeseIfAvailable) throws GameActionException {
+        if (rc.canAttack(robot.location)) {
+            if (useCheeseIfAvailable) {
+//                int availableCheese = rc.getAllCheese();
+                int availableCheese = rc.getAllCheese() - Comms.livingRatKingCount(); // TODO Fix isRatKingAlive method
+                if (robot.health == 12 && availableCheese >= 2) {
+                    rc.attack(robot.location, 2);
+                    return true;
+                }
+                if (robot.health == 11 && availableCheese >= 1) {
+                    rc.attack(robot.location, 1);
+                    return true;
+                }
+            }
+            rc.attack(robot.location);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean tryBite(MapLocation loc, boolean useCheeseIfAvailable) throws GameActionException {
+        if (rc.canAttack(loc)) {
+            if (useCheeseIfAvailable) {
+                RobotInfo robot = rc.senseRobotAtLocation(loc);
+//                int availableCheese = rc.getAllCheese();
+                int availableCheese = rc.getAllCheese() - Comms.livingRatKingCount(); // TODO Fix isRatKingAlive method
+                if (robot.health == 12 && availableCheese >= 2) {
+                    rc.attack(robot.location, 2);
+                    return true;
+                }
+                if (robot.health == 11 && availableCheese >= 1) {
+                    rc.attack(robot.location, 1);
+                    return true;
+                }
+            }
+            rc.attack(loc);
+            return true;
+        }
+        return false;
     }
 }
