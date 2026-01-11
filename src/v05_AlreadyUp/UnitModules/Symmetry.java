@@ -166,7 +166,8 @@ public class Symmetry {
 
         if (checkPairMismatch(loc1, loc2, VERTICAL)) {
             symmetryBroken[VERTICAL] = true;
-            Debug.println("VERTICAL symmetry ruled out: " + lastMismatchReason);
+            if (Robot.rc.getID() == 10661 || Robot.rc.getID() == 1)
+                Debug.println("VERTICAL symmetry ruled out: " + lastMismatchReason);
             tryDetermineSymmetry();
         }
     }
@@ -226,7 +227,8 @@ public class Symmetry {
 
         if (checkPairMismatch(loc1, loc2, HORIZONTAL)) {
             symmetryBroken[HORIZONTAL] = true;
-            Debug.println("HORIZONTAL symmetry ruled out: " + lastMismatchReason);
+            if (Robot.rc.getID() == 10661 || Robot.rc.getID() == 1)
+                Debug.println("HORIZONTAL symmetry ruled out: " + lastMismatchReason);
             tryDetermineSymmetry();
         }
     }
@@ -290,7 +292,8 @@ public class Symmetry {
 
         if (checkPairMismatch(loc1, loc2, ROTATIONAL)) {
             symmetryBroken[ROTATIONAL] = true;
-            Debug.println("ROTATIONAL symmetry ruled out: " + lastMismatchReason);
+            if (Robot.rc.getID() == 10661 || Robot.rc.getID() == 1)
+                Debug.println("ROTATIONAL symmetry ruled out: " + lastMismatchReason);
             tryDetermineSymmetry();
         }
     }
@@ -343,11 +346,13 @@ public class Symmetry {
 
         // Check for mismatches
         if (loc1Wall != loc2Wall) {
-            lastMismatchReason = "wall mismatch (" + loc1 + " wall=" + loc1Wall + ", " + loc2 + " wall=" + loc2Wall + ")";
+            lastMismatchReason =
+                "wall mismatch (" + loc1 + " wall=" + loc1Wall + ", " + loc2 + " wall=" + loc2Wall + ")";
             return true;
         }
         if (loc1Cheese != loc2Cheese) {
-            lastMismatchReason = "cheese mine mismatch (" + loc1 + " cheese=" + loc1Cheese + ", " + loc2 + " cheese=" + loc2Cheese + ")";
+            lastMismatchReason =
+                "cheese mine mismatch (" + loc1 + " cheese=" + loc1Cheese + ", " + loc2 + " cheese=" + loc2Cheese + ")";
             return true;
         }
         return false;
@@ -356,12 +361,12 @@ public class Symmetry {
     /**
      * Try to determine the symmetry after a symmetry type is broken.
      * If only one symmetry type remains unbroken, we know that's the correct one.
-     * 
+     *
      * @return true if symmetry was determined, false otherwise
      */
     public static boolean tryDetermineSymmetry() {
         if (symmetry != UNKNOWN) return true;
-        
+
         int unbrokenCount = 0;
         int lastUnbroken = UNKNOWN;
 
@@ -379,27 +384,28 @@ public class Symmetry {
         }
         return false;
     }
-    
+
     /**
      * Mark a specific symmetry type as ruled out (broken).
      * Used when receiving symmetry info from squeaks or shared array.
-     * 
+     *
      * @param symmetryType The symmetry type to rule out (ROTATIONAL, VERTICAL, or HORIZONTAL)
      * @return true if this changed anything (wasn't already broken)
      */
     public static boolean ruleOut(int symmetryType) {
         if (symmetryType < 0 || symmetryType > 2) return false;
         if (symmetryBroken[symmetryType]) return false;
-        
+
         symmetryBroken[symmetryType] = true;
-        Debug.println(getSymmetryName(symmetryType) + " symmetry ruled out (external)");
+        if (Robot.rc.getID() == 10661 || Robot.rc.getID() == 1)
+            Debug.println(getSymmetryName(symmetryType) + " symmetry ruled out (external)");
         return true;
     }
-    
+
     /**
      * Set the confirmed symmetry directly.
      * Used when reading confirmed symmetry from shared array.
-     * 
+     *
      * @param confirmedSymmetry The confirmed symmetry type
      */
     public static void setConfirmedSymmetry(int confirmedSymmetry) {
@@ -412,11 +418,11 @@ public class Symmetry {
             Debug.println("*** SYMMETRY SET FROM COMMS: " + getSymmetryName(symmetry) + " ***");
         }
     }
-    
+
     /**
      * Get the current broken state as a 3-bit integer.
      * Bit 0 = rotational broken, Bit 1 = vertical broken, Bit 2 = horizontal broken.
-     * 
+     *
      * @return 3-bit integer representing broken symmetries
      */
     public static int getBrokenBits() {
@@ -426,11 +432,11 @@ public class Symmetry {
         if (symmetryBroken[HORIZONTAL]) bits |= 4;
         return bits;
     }
-    
+
     /**
      * Apply broken bits from external source (squeak or comms).
      * Only marks symmetries as broken, never un-breaks them.
-     * 
+     *
      * @param brokenBits 3-bit integer where bit 0=rotational, bit 1=vertical, bit 2=horizontal
      * @return true if any new information was learned
      */

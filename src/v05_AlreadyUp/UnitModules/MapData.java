@@ -114,8 +114,9 @@ public class MapData {
         updateRobots();
         updateMapInfos();
 
-        if (Debug.MAP_DATA) {
-            debugSemiPersistentCompact();
+        if (Robot.rc.getID() == 10661 && Debug.MAP_DATA) {
+//            debugSemiPersistentCompact();
+//            debugPersistentCompact();
         }
     }
 
@@ -902,6 +903,23 @@ public class MapData {
         if (brCount + rkCount + catCount + dirtCount > 0) {
             Debug.println("SM:BR" + brCount + " RK" + rkCount + " C" + catCount + " D" + dirtCount);
         }
+    }
+
+    private static void debugPersistentCompact() {
+        StringBuilder sb = new StringBuilder("PM:");
+        for (int x = 0; x < Robot.W; x++) {
+            for (int y = 0; y < Robot.H; y++) {
+                int value = persistentMap[x][y];
+                if (value == 0) continue;
+
+                sb.append(x).append(",").append(y).append(":");
+                if ((value & CHEESE_MINE_BIT) != 0) sb.append("C");
+                if ((value & WALL_BIT) != 0) sb.append("W");
+                if ((value & SEEN_BIT) != 0) sb.append("S");
+                sb.append(" ");
+            }
+        }
+        Debug.println(sb.toString());
     }
 
     public static void debugBits(int x, int y) {

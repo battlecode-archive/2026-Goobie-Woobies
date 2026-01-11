@@ -47,6 +47,32 @@ public class RatKing extends Robot {
     void beforeTurn() throws GameActionException {
         Comms.writeRatKingLocAndFlipAlive();
         checkOtherRatKingsForDeath();
+        
+        // Update broken symmetries in shared array
+        // Read what's already in shared array, then write any new broken symmetries we know about
+        if (!Symmetry.isKnown()) {
+            int localBrokenBits = Symmetry.getBrokenBits();
+            if (localBrokenBits != 0) {
+                int sharedBrokenBits = Comms.readBrokenSymmetries();
+                int newBitsToWrite = localBrokenBits & ~sharedBrokenBits; // Only write bits not already in shared array
+                
+                if (newBitsToWrite != 0) {
+                    boolean wroteNewBits = Comms.writeBrokenSymmetries(newBitsToWrite);
+                    if (wroteNewBits) {
+                        Debug.println("Rat King wrote new broken symmetries to shared array");
+                        // Update lastReportedSymm to include what we just wrote, so we don't detect it as "new" again
+                        Comms.lastReportedSymm |= newBitsToWrite;
+                    }
+                }
+            }
+            
+            // Always try to determine symmetry after reading/updating broken bits
+            // (Don't just check after writing - we might have enough info from shared array or squeaks)
+            if (Symmetry.tryDetermineSymmetry()) {
+                int confirmedSymm = Symmetry.getSymmetry();
+                Debug.println("*** RAT KING CONFIRMED SYMMETRY: " + Symmetry.getSymmetryName(confirmedSymm) + " ***");
+            }
+        }
     }
 
     /**

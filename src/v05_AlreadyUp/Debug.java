@@ -9,7 +9,7 @@ public class Debug {
     public static final boolean INDICATORS = true;
     public static final boolean PATHING = true;
     public static final boolean MICRO = true;
-    public static final boolean MAP_DATA = false;
+    public static final boolean MAP_DATA = true;
     public static final boolean CHECK_BYTECODE = false;
 
     private static StringBuilder sb;

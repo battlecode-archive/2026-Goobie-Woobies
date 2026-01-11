@@ -63,6 +63,14 @@ public class BabyRat extends Robot {
     private long[] cachedSemiEnemyRats = null;
     private int cachedSemiEnemyRatsRound = -1;
 
+    // Symmetry reporting state
+    // Tracks which symmetry we're trying to report to rat king (ROTATIONAL, VERTICAL, or HORIZONTAL)
+    // null = not trying to report any symmetry
+    private Integer symmetryToReport = null;
+    // Track when we successfully squeaked symmetry info (turn number)
+    // Used to verify on next turn that it got written to shared array
+    private int turnWhenSqueakedSymmetry = -1;
+
     //endregion
 
     //region ============= CONSTRUCTOR =============
@@ -82,6 +90,15 @@ public class BabyRat extends Robot {
             identifySpawnerRatKing();
         }
         checkSpawnRatKingAlive();
+        
+        // Check if we squeaked symmetry info last turn - verify it got written to shared array
+        checkIfSqueakedSymmetryWasWritten();
+        
+        // Check if we discovered a new broken symmetry that needs to be reported
+        checkForNewBrokenSymmetry();
+        
+        // Check if the symmetry we're trying to report has already been reported
+        checkIfSymmetryAlreadyReported();
     }
 
     @Override
@@ -102,9 +119,6 @@ public class BabyRat extends Robot {
     @Override
     void afterTurn() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
-
-        // Try to squeak buffered locations + symm info to nearby rat king
-        Comms.trySqueakBufferedInfoToKing();
 
         // Build cat traps near cats
         for (RobotInfo cat : MapData.getCachedCats()) {
@@ -133,6 +147,9 @@ public class BabyRat extends Robot {
                 }
             }
         }
+
+        // Try to squeak buffered info to rat king
+        Comms.trySqueakBufferedInfoToKing();
     }
 
     //endregion
@@ -167,7 +184,19 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 4: Check for visible enemy rats first (cheap)
+                
+        // PRIORITY 4: If we have symmetry info to report, return to rat king
+        if (symmetryToReport != null) {
+            currentState = State.RETURNING;
+            int robotId = Robot.rc.getID();
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("Baby rat " + robotId + " entering RETURNING state to report: " + Symmetry.getSymmetryName(symmetryToReport));
+            }
+            Debug.addIndicatorString(Debug.INFO, "->" + currentState + " (symm:" + Symmetry.getSymmetryName(symmetryToReport) + ")");
+            return;
+        }
+
+        // PRIORITY 5: Check for visible enemy rats first (cheap)
         RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
         if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
@@ -241,7 +270,7 @@ public class BabyRat extends Robot {
 
             if (Robot.rc.canTurn()) {
                 Direction fDir = Robot.rc.getDirection();
-                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight() :
+                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight():
                     fDir.rotateLeft().rotateLeft();
                 Robot.rc.turn(rotateDir);
                 rotationsForCheese++;
@@ -267,7 +296,7 @@ public class BabyRat extends Robot {
         // First check cached enemy baby rats
         RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
         RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
+        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation():null;
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
@@ -411,14 +440,198 @@ public class BabyRat extends Robot {
     public void runReturning() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation closestKing = Comms.getClosestRatKing(myLoc);
-        assert closestKing != null;
+        
+        if (closestKing == null) {
+            // No rat king found, go back to exploring
+            if (Debug.FAIL_FAST)
+                throw new IllegalStateException("No closest rat king found!!! Shouldn't happen");
+            currentState = State.EXPLORING;
+            symmetryToReport = null;
+            return;
+        }
 
-        if (Robot.rc.canTransferCheese(closestKing, Robot.rc.getRawCheese())) {
-            Robot.rc.transferCheese(closestKing, Robot.rc.getRawCheese());
-            Debug.addIndicatorString("->EX");
+        // If we're returning for symmetry, prioritize that over cheese
+        // Otherwise, move toward rat king (for cheese transfer)
+        if (symmetryToReport == null) {
+            // Just returning for cheese - normal behavior
+            MovementManager.bugnavMoveTo(closestKing, true, true);
+        } else {
+            // Returning for symmetry - move toward king
+            MovementManager.bugnavMoveTo(closestKing, true, true);
+        }
+
+        // If we have cheese, try to transfer it first
+        int cheeseAmount = Robot.rc.getRawCheese();
+        if (cheeseAmount > 0 && Robot.rc.canTransferCheese(closestKing, cheeseAmount)) {
+            Robot.rc.transferCheese(closestKing, cheeseAmount);
+            Debug.addIndicatorString("Transferred cheese");
+            // After transferring cheese, continue with symmetry reporting if needed
+        }
+
+        // If we're returning to report symmetry info, check if we're close enough to squeak
+        if (symmetryToReport != null) {
+            int distSq = myLoc.distanceSquaredTo(closestKing);
+            if (distSq <= Comms.SQUEAK_TO_KING_RANGE_SQ) {
+                // We're in range to squeak, report the symmetry info
+                int brokenBits = Symmetry.getBrokenBits();
+                int bitToReport = 1 << symmetryToReport; // Convert symmetry type to bit mask
+                
+                // Check if this specific bit is already in shared array
+                try {
+                    int sharedBrokenBits = Comms.readBrokenSymmetries();
+                    if ((sharedBrokenBits & bitToReport) != 0) {
+                        // Already reported! Go back to exploring (unless we still have cheese)
+                        Debug.addIndicatorString("Symm already reported");
+                        symmetryToReport = null;
+                        if (Robot.rc.getRawCheese() == 0) {
+                            currentState = State.EXPLORING;
+                        }
+                        // If we still have cheese, we'll continue returning next turn
+                        return;
+                    }
+                    
+                    // Squeak the symmetry info to the rat king
+                    // Pack with null locations since we're only reporting symmetry
+                    int packed = Comms.packSqueakWithSymmInfo(Comms.NULL_TAGGED_LOCATION_INT, Comms.NULL_TAGGED_LOCATION_INT, brokenBits);
+                    if (Robot.rc.squeak(packed)) {
+                        Debug.addIndicatorString("Squeaked symm info to king");
+                        // Track that we successfully squeaked - will verify next turn that it got written
+                        turnWhenSqueakedSymmetry = Robot.turnCount;
+                    }
+                } catch (GameActionException e) {
+                    // Failed to read/write, continue moving toward king
+                }
+            }
+            return;
+        }
+
+        // Normal cheese returning behavior (no symmetry to report)
+        if (cheeseAmount == 0) {
+            // No cheese and no symmetry to report, go back to exploring
             currentState = State.EXPLORING;
         } else {
+            // Still have cheese, move toward king
             MovementManager.bugnavMoveTo(closestKing, true, true);
+        }
+    }
+
+    //endregion
+
+    //region ============= SYMMETRY REPORTING =============
+
+    /**
+     * Check if we squeaked symmetry info last turn and verify it got written to shared array.
+     * If it was written, clear our tracking and go back to exploring.
+     */
+    private void checkIfSqueakedSymmetryWasWritten() throws GameActionException {
+        // Check if we squeaked symmetry info on the previous turn
+        if (turnWhenSqueakedSymmetry >= 0 && turnWhenSqueakedSymmetry == Robot.turnCount - 1) {
+            if (symmetryToReport != null) {
+                int bitToReport = 1 << symmetryToReport;
+                int sharedBrokenBits = Comms.readBrokenSymmetries();
+                
+                // Check if the symmetry we squeaked is now in the shared array
+                if ((sharedBrokenBits & bitToReport) != 0) {
+                    // Success! The rat king processed our squeak and wrote it to shared array
+                    Debug.addIndicatorString("Symm " + Symmetry.getSymmetryName(symmetryToReport) + " confirmed in shared array");
+                    symmetryToReport = null;
+                    turnWhenSqueakedSymmetry = -1;
+                    
+                    // If we're in RETURNING state and have no cheese, go back to exploring
+                    if (currentState == State.RETURNING && Robot.rc.getRawCheese() == 0) {
+                        currentState = State.EXPLORING;
+                    }
+                } else {
+                    // Not yet in shared array - might need to squeak again or wait
+                    // Keep symmetryToReport set so we continue trying
+                    Debug.addIndicatorString("Symm " + Symmetry.getSymmetryName(symmetryToReport) + " not yet in shared array");
+                }
+            } else {
+                // symmetryToReport is null but we tracked a squeak - clear the tracking
+                turnWhenSqueakedSymmetry = -1;
+            }
+        }
+    }
+
+    /**
+     * Check if we discovered a new broken symmetry that needs to be reported to rat king.
+     * If we find one that's not in the shared array, set symmetryToReport.
+     */
+    private void checkForNewBrokenSymmetry() throws GameActionException {
+        // Only check if symmetry is not yet known
+        if (Symmetry.isKnown()) {
+            return;
+        }
+
+        // If we're already reporting a symmetry, don't check for new ones
+        // (we'll check if the current one is still needed in checkIfSymmetryAlreadyReported)
+        if (symmetryToReport != null) {
+            return;
+        }
+
+        int localBrokenBits = Symmetry.getBrokenBits();
+        if (localBrokenBits == 0) {
+            return; // No broken symmetries yet
+        }
+
+        // Check shared array to see what's already reported
+        int sharedBrokenBits = Comms.readBrokenSymmetries();
+        
+        // Find the first broken symmetry that's not in shared array
+        for (int i = Symmetry.ROTATIONAL; i <= Symmetry.HORIZONTAL; i++) {
+            int bitMask = 1 << i;
+            // If this symmetry is broken locally but not in shared array
+            if ((localBrokenBits & bitMask) != 0 && (sharedBrokenBits & bitMask) == 0) {
+                symmetryToReport = i;
+                int robotId = Robot.rc.getID();
+                if (robotId == 10661 || robotId == 1) {
+                    Debug.println("Baby rat " + robotId + " discovered new broken symmetry: " + Symmetry.getSymmetryName(i) + " (local=" + localBrokenBits + ", shared=" + sharedBrokenBits + ")");
+                }
+                Debug.addIndicatorString("Need to report: " + Symmetry.getSymmetryName(i));
+                return;
+            }
+        }
+    }
+
+    /**
+     * Check if the symmetry we're trying to report has already been reported (or symmetry is now known).
+     * If so, clear symmetryToReport and go back to exploring.
+     */
+    private void checkIfSymmetryAlreadyReported() throws GameActionException {
+        if (symmetryToReport == null) {
+            return;
+        }
+
+        // If symmetry is now known, we don't need to report anything
+        if (Symmetry.isKnown()) {
+            int robotId = Robot.rc.getID();
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("Baby rat " + robotId + " clearing symmetryToReport - symmetry now known");
+            }
+            symmetryToReport = null;
+            if (currentState == State.RETURNING && Robot.rc.getRawCheese() == 0) {
+                // Only switch to exploring if we're not carrying cheese
+                currentState = State.EXPLORING;
+            }
+            return;
+        }
+
+        // Check if this specific symmetry is now in shared array
+        int bitToReport = 1 << symmetryToReport;
+        int sharedBrokenBits = Comms.readBrokenSymmetries();
+        
+        if ((sharedBrokenBits & bitToReport) != 0) {
+            // Already reported! Clear our tracking
+            int robotId = Robot.rc.getID();
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("Baby rat " + robotId + " clearing symmetryToReport - " + Symmetry.getSymmetryName(symmetryToReport) + " already in shared array");
+            }
+            Debug.addIndicatorString("Symm " + Symmetry.getSymmetryName(symmetryToReport) + " already reported");
+            symmetryToReport = null;
+            if (currentState == State.RETURNING && Robot.rc.getRawCheese() == 0) {
+                // Only switch to exploring if we're not carrying cheese
+                currentState = State.EXPLORING;
+            }
         }
     }
 
@@ -490,7 +703,7 @@ public class BabyRat extends Robot {
         try {
             if (spawnerRatKingIndex != null) {
                 Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
-                cachedRatKingLoc = (tagged != null) ? tagged.location() : null;
+                cachedRatKingLoc = (tagged != null) ? tagged.location():null;
             }
         } catch (GameActionException e) {
             if (Debug.FAIL_FAST)
@@ -795,7 +1008,7 @@ public class BabyRat extends Robot {
     private Direction calcPerpendicular(MapLocation myLoc, MapLocation catLoc) {
         Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
         // Randomly pick left or right perpendicular
-        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft() :
+        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft():
             awayFromCat.rotateRight().rotateRight();
     }
 
@@ -851,10 +1064,10 @@ public class BabyRat extends Robot {
             return dir1.rotateLeft();
         } else if (diff == 4) {
             // Opposite directions, pick one randomly
-            return Robot.RNG.nextBoolean() ? dir1.rotateRight() : dir1.rotateLeft();
+            return Robot.RNG.nextBoolean() ? dir1.rotateRight():dir1.rotateLeft();
         } else {
             // Blend toward the closer one
-            return diff < 4 ? dir1.rotateRight() : dir1.rotateLeft();
+            return diff < 4 ? dir1.rotateRight():dir1.rotateLeft();
         }
     }
 

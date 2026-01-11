@@ -24,8 +24,8 @@ public class Comms {
 
     // bits for a maploc (6 for each coord)
     private static final int LOCATION_BITS = 12;
-    // bits for symmetry type
-    private static final int SYMMETRY_BITS = 2;
+    // bits for symmetry broken bits (3 bits: bit0=rotational, bit1=vertical, bit2=horizontal)
+    private static final int SYMMETRY_BITS = 3;
 
     // types of info stored with rat king locations. Num entries determines how many bits used
     public enum RatKingLocInfo {
@@ -36,7 +36,7 @@ public class Comms {
     private static final int RAT_KING_INFO_BITS = Util.bitsNeeded(RatKingLocInfo.values().length);
     // bits per rat king location (location + info)
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_INFO_BITS;
-    // bit offset where rat king section ends (5 rat kings * 13 bits + 2 symmetry = 67)
+    // bit offset where rat king section ends (5 rat kings * 13 bits + 3 symmetry broken bits = 68)
     private static final int RAT_KING_SECTION_END =
         GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
 
@@ -56,7 +56,7 @@ public class Comms {
     private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - RAT_KING_SECTION_END) / TAGGED_LOCATION_BITS;
 
     // Null tagged location value: (NULL_LOCATION_INT << TAG_BITS) | 0
-    private static final int NULL_TAGGED_LOCATION_INT = (Util.NULL_LOCATION_INT << TAG_BITS);
+    public static final int NULL_TAGGED_LOCATION_INT = (Util.NULL_LOCATION_INT << TAG_BITS);
 
     // Range within which baby rats can squeak buffered locations to rat kings
     public static final int SQUEAK_TO_KING_RANGE_SQ = UnitType.RAT_KING.visionConeRadiusSquared;
@@ -64,11 +64,9 @@ public class Comms {
     // Bit offset for symmetry in shared array (after rat king locations)
     private static final int SYMMETRY_BIT_OFFSET = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
 
-    // Symmetry values for shared array (0 = unknown, 1-3 = confirmed type + 1)
-    public static final int SYMM_UNKNOWN = 0;
-    public static final int SYMM_ROTATIONAL = 1;  // Symmetry.ROTATIONAL + 1
-    public static final int SYMM_VERTICAL = 2;    // Symmetry.VERTICAL + 1
-    public static final int SYMM_HORIZONTAL = 3;  // Symmetry.HORIZONTAL + 1
+    // Symmetry broken bits format: 3 bits where bit0=rotational broken, bit1=vertical broken, bit2=horizontal broken
+    // 0 = no symmetries ruled out yet, 1-7 = various combinations of broken symmetries
+    private static final int SYMMETRY_BROKEN_BITS = 3;
 
     // rat kings index in array, 0-4 (for rat kings only)
     public static int ratKingIndex = 0;
@@ -82,11 +80,17 @@ public class Comms {
     // Track what symmetry info has been successfully squeaked to rat king
     // Bits: bit0=rotational reported, bit1=vertical reported, bit2=horizontal reported
     // Starts at 0 (nothing reported yet)
-    private static int lastReportedSymm = 0;
+    // Also updated when rat king writes to shared array directly
+    public static int lastReportedSymm = 0;
 
     // Buffer for new symmetry info that hasn't been squeaked yet
     // Updated when new contradictions are found
     private static int pendingSymmBits = 0;
+
+    // Track if we need to tell rat king about known symmetry contradictions
+    // Set to true when new contradiction found, false after successfully squeaking to king
+    // Set back to true if we find another contradiction
+    private static boolean shouldTellKingAboutKnownSymmetryContradictions = false;
 
     // Track progress of initializing tagged location slots to null (first rat king only)
     // -1 means initialization complete, >= 0 means next slot to clear
@@ -207,7 +211,10 @@ public class Comms {
                 continue;
             }
             processedSqueaks.add(content);
-            Debug.println("processedSqueaks size: " + processedSqueaks.size());
+            int robotId = Robot.rc.getID();
+            if ((robotId == 10661 || robotId == 1) && processedSqueaks.size() % 10 == 0) {
+                Debug.println("processedSqueaks size: " + processedSqueaks.size() + " (robot " + robotId + ")");
+            }
             processDualLocationSqueak(content, processSymmetry, isRatKing);
         }
     }
@@ -222,7 +229,7 @@ public class Comms {
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         int encodedLoc = Util.locationToInt(loc);
         // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
-        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
+        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
 
         int combined = (encodedLoc << RAT_KING_INFO_BITS) | infoValue;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, combined);
@@ -241,7 +248,7 @@ public class Comms {
         if (loc == null) return null; // Empty slot
 
         // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
-        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR : null;
+        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR:null;
         return new TaggedRatKingLocation(loc, info);
     }
 
@@ -327,7 +334,7 @@ public class Comms {
         MapLocation[] locs = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
-            locs[i] = (tagged != null) ? tagged.location() : null;
+            locs[i] = (tagged != null) ? tagged.location():null;
         }
         return locs;
     }
@@ -367,36 +374,47 @@ public class Comms {
     //region ============= SYMMETRY =============
 
     /**
-     * Read the confirmed symmetry from the shared array.
+     * Read the broken symmetry bits from the shared array.
+     * Returns a 3-bit integer where bit0=rotational broken, bit1=vertical broken, bit2=horizontal broken.
      *
-     * @return Symmetry type (Symmetry.ROTATIONAL/VERTICAL/HORIZONTAL) or Symmetry.UNKNOWN if not confirmed
+     * @return 3-bit integer representing broken symmetries (0-7)
      */
-    public static int readSymmetry() throws GameActionException {
-        int value = readBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS);
-        if (value == SYMM_UNKNOWN) return Symmetry.UNKNOWN;
-        return value - 1; // Convert from comms format (1-3) to Symmetry format (0-2)
+    public static int readBrokenSymmetries() throws GameActionException {
+        return readBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BROKEN_BITS);
     }
 
     /**
-     * Write the confirmed symmetry to the shared array.
-     * Only call this when symmetry has been definitively determined!
+     * Write broken symmetry bits to the shared array.
+     * Only writes bits that aren't already set
      *
-     * @param symmetryType The confirmed symmetry (Symmetry.ROTATIONAL/VERTICAL/HORIZONTAL)
+     * @param brokenBits 3-bit integer where bit0=rotational broken, bit1=vertical broken, bit2=horizontal broken
+     * @return true if any new bits were written (i.e., if brokenBits had bits not already in shared array)
      */
-    public static void writeSymmetry(int symmetryType) throws GameActionException {
-        if (symmetryType < Symmetry.ROTATIONAL || symmetryType > Symmetry.HORIZONTAL) return;
-        int value = symmetryType + 1; // Convert to comms format (1-3)
-        writeBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS, value);
-        Debug.println("Wrote symmetry to shared array: " + Symmetry.getSymmetryName(symmetryType));
+    public static boolean writeBrokenSymmetries(int brokenBits) throws GameActionException {
+        if (brokenBits < 0 || brokenBits > 7) return false;
+        
+        int currentBits = readBrokenSymmetries();
+        int newBits = currentBits | brokenBits;
+        
+        if (newBits != currentBits) {
+            writeBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BROKEN_BITS, newBits);
+            Debug.println("Wrote broken symmetries to shared array: " + formatSymmBitsRuledOut(newBits) + " (bits=" + newBits + ")");
+            return true;
+        }
+        return false;
     }
 
     /**
-     * Check if symmetry has been confirmed in the shared array.
+     * Check if a specific symmetry type is already marked as broken in the shared array.
      *
-     * @return true if a confirmed symmetry value exists in the shared array
+     * @param symmetryType Symmetry.ROTATIONAL, VERTICAL, or HORIZONTAL
+     * @return true if that symmetry is marked as broken
      */
-    public static boolean isSymmetryConfirmedInComms() throws GameActionException {
-        return readBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS) != SYMM_UNKNOWN;
+    public static boolean isSymmetryBrokenInComms(int symmetryType) throws GameActionException {
+        if (symmetryType < Symmetry.ROTATIONAL || symmetryType > Symmetry.HORIZONTAL) return false;
+        int brokenBits = readBrokenSymmetries();
+        int bitMask = 1 << symmetryType; // bit0 for ROTATIONAL, bit1 for VERTICAL, bit2 for HORIZONTAL
+        return (brokenBits & bitMask) != 0;
     }
 
     //endregion
@@ -404,47 +422,87 @@ public class Comms {
     //region ========== TAGGED LOC SQUEAKING STUFF ==============
 
     /**
-     * Check for new symmetry contradictions and add them to pending buffer.
-     * Should be called whenever symmetry state might have changed.
-     * Only buffers NEW contradictions that haven't been squeaked to a rat king yet.
-     * <p>
-     * Note: This tracks what needs to be squeaked to rat kings.
-     * Baby rats broadcast ALL known symm info in immediate squeaks (to other baby rats),
-     * but only squeak NEW unsqueaked info to rat kings (to avoid overloading them).
+     * Formats symmetry broken bits into human-readable string.
+     * @param brokenBits 3-bit integer where bit0=rotational, bit1=vertical, bit2=horizontal
+     * @return Human-readable string like "ROTATIONAL,VERTICAL" or "NONE"
      */
-    public static void updatePendingSymmInfo() {
+    private static String formatSymmBits(int brokenBits) {
+        if (brokenBits == 0) return "NONE";
+        StringBuilder sb = new StringBuilder();
+        if ((brokenBits & 1) != 0) sb.append("ROTATIONAL,");
+        if ((brokenBits & 2) != 0) sb.append("VERTICAL,");
+        if ((brokenBits & 4) != 0) sb.append("HORIZONTAL,");
+        return sb.length() > 0 ? sb.substring(0, sb.length() - 1) : "NONE";
+    }
+
+    /**
+     * Formats symmetry broken bits with clear indication they are RULED OUT.
+     * @param brokenBits 3-bit integer where bit0=rotational, bit1=vertical, bit2=horizontal
+     * @return Human-readable string like "RULED OUT: ROTATIONAL,VERTICAL" or "NONE RULED OUT"
+     */
+    public static String formatSymmBitsRuledOut(int brokenBits) {
+        if (brokenBits == 0) return "NONE RULED OUT";
+        return "RULED OUT: " + formatSymmBits(brokenBits);
+    }
+
+    /**
+     * Check for new symmetry contradictions and update tracking.
+     * Should be called whenever symmetry state might have changed.
+     * Sets shouldTellKingAboutKnownSymmetryContradictions when new contradictions are found.
+     * Checks shared array to avoid detecting already-written symmetries as "new".
+     */
+    public static void updatePendingSymmInfo() throws GameActionException {
         if (Symmetry.isKnown()) {
-            // Symmetry is known, nothing to report
             pendingSymmBits = 0;
+            shouldTellKingAboutKnownSymmetryContradictions = false;
             return;
         }
 
         int currentBrokenBits = Symmetry.getBrokenBits();
-        // Only buffer bits that are NEW (not yet squeaked to rat king)
-        int newBrokenBits = currentBrokenBits & ~lastReportedSymm;
+        
+        // Check shared array to see what's already written
+        // This prevents detecting already-written symmetries as "new" (for both rat kings and baby rats)
+        int alreadyInSharedArray = readBrokenSymmetries();
+        
+        // New broken bits = what we know locally that hasn't been reported (via squeak) AND isn't in shared array
+        int newBrokenBits = currentBrokenBits & ~lastReportedSymm & ~alreadyInSharedArray;
         if (newBrokenBits != 0) {
             pendingSymmBits = newBrokenBits;
-            Debug.println("New symm contradictions found: " + newBrokenBits);
+            shouldTellKingAboutKnownSymmetryContradictions = true;
+            int robotId = Robot.rc.getID();
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("New contradictions - " + formatSymmBitsRuledOut(newBrokenBits) + " (bits=" + newBrokenBits + ", robot " + robotId + ")");
+            }
+        } else {
+            // No new contradictions - clear the flag
+            pendingSymmBits = 0;
+            shouldTellKingAboutKnownSymmetryContradictions = false;
         }
     }
 
     public static void addMineToPendingBuffer(MapLocation mineLoc) {
         int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
 
+        // Check if already in pending buffer
         for (int i = pendingMineCount; --i >= 0; ) {
             if (pendingMineLocsForKing[i] == intLoc) {
                 return;
             }
         }
 
+        // Add to pending buffer if space available
         if (pendingMineCount < pendingMineLocsForKing.length) {
             pendingMineLocsForKing[pendingMineCount++] = intLoc;
         }
 
+        // Immediate squeak for discovery (broadcast to nearby baby rats)
+        // Always include current known symm contradiction info to help other baby rats
         if (!reportedMineLocs.contains(intLoc)) {
-            // Immediate squeak for discovery (broadcast to nearby baby rats)
-            // Include current known symm info to help other baby rats
-            int symmBits = Symmetry.isKnown() ? 0 : Symmetry.getBrokenBits();
+            int symmBits = Symmetry.isKnown() ? 0:Symmetry.getBrokenBits();
+            int robotId = Robot.rc.getID();
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("Squeaking new mine " + mineLoc + " with " + formatSymmBitsRuledOut(symmBits) + " (bits=" + symmBits + ", robot " + robotId + ")");
+            }
             if (Robot.rc.squeak(packSqueakWithSymmInfo(intLoc, NULL_TAGGED_LOCATION_INT, symmBits))) {
                 reportedMineLocs.add(intLoc);
             }
@@ -459,7 +517,7 @@ public class Comms {
      * @param loc2           Second tagged location int
      * @param symmBrokenBits 3-bit value where bit0=rotational broken, bit1=vertical, bit2=horizontal
      */
-    private static int packSqueakWithSymmInfo(int loc1, int loc2, int symmBrokenBits) {
+    public static int packSqueakWithSymmInfo(int loc1, int loc2, int symmBrokenBits) {
         return (loc1 & 0x1FFF) | ((loc2 & 0x1FFF) << 13) | ((symmBrokenBits & 0x7) << 29);
     }
 
@@ -482,16 +540,17 @@ public class Comms {
 
         // Process symmetry info if not already known
         if (processSymmetry && symmBrokenBits != 0) {
-            Debug.println("Squeak symm bits: " + symmBrokenBits + " (RK:" + isRatKing + ")");
+            int robotId = Robot.rc.getID();
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("Received squeak with " + formatSymmBitsRuledOut(symmBrokenBits) + " (bits=" + symmBrokenBits + ", RK:" + isRatKing + ", robot " + robotId + ")");
+            }
             boolean changed = Symmetry.applyBrokenBits(symmBrokenBits);
-            if (changed) {
-                Debug.println("Applied symm from squeak, now: " + Symmetry.getBrokenBits());
+            if (changed && (robotId == 10661 || robotId == 1)) {
+                int currentBits = Symmetry.getBrokenBits();
+                Debug.println("Applied contradictions from squeak, now " + formatSymmBitsRuledOut(currentBits) + " (bits=" + currentBits + ", robot " + robotId + ")");
             }
-            // Squeak gave us symm!! Write to shared array if rat king
-            if (isRatKing && changed && Symmetry.tryDetermineSymmetry()) {
-                Debug.println("*** SYMM DETERMINED FROM SQUEAK! Writing to shared array ***");
-                writeSymmetry(Symmetry.getSymmetry());
-            }
+            // If symmetry was determined from squeak, it's already handled by RatKing's update logic
+            // (RatKing reads shared array and updates local state)
         }
     }
 
@@ -530,20 +589,28 @@ public class Comms {
      * Sends up to 2 locations per squeak for efficiency.
      * <p>
      * Strategy:
-     * - If we have tagged locs: include NEW unsqueaked symm info in first squeak only
-     * - If we have 0 tagged locs but NEW unsqueaked symm: squeak with null locs + symm
-     * - Only squeaks NEW symm info (not yet reported to rat king) to avoid overloading rat kings
+     * - Only squeaks if we have new tagged locs OR new symmetry contradiction info OR both
+     * - If we have tagged locs: include known symm contradiction info (if
+     * shouldTellKingAboutKnownSymmetryContradictions)
+     * - If we have 0 tagged locs but should tell king about symm: squeak with null locs + current known contradictions
      * - Note: Immediate squeaks (in addMineToPendingBuffer) broadcast ALL known symm to baby rats
      *
      * @return true if any info was squeaked
      */
     public static boolean trySqueakBufferedInfoToKing() throws GameActionException {
-        // Update pending symm info based on current state
-        updatePendingSymmInfo();
+        // Only squeak if we have new tagged locs OR new symmetry contradiction info
+        boolean hasNewTaggedLocs = pendingMineCount > 0;
+        boolean hasNewSymmInfo = shouldTellKingAboutKnownSymmetryContradictions;
 
-        // If no mine locations and no new symm info to share, nothing to squeak
-        if (pendingMineCount == 0 && pendingSymmBits == 0) {
+        if (!hasNewTaggedLocs && !hasNewSymmInfo) {
+            if (Robot.rc.getID() == 10661) {
+                Debug.println("No new tagged locs or symm info to squeak to king");
+            }
             return false;
+        }
+
+        if (Robot.rc.getID() == 10661) {
+            Debug.println("NEW tagged locs or symm info to squeak to king");
         }
 
         // Check distance to rat kings using shared array locations
@@ -572,45 +639,41 @@ public class Comms {
             return false;
         }
 
-        // Determine what to squeak
-        boolean hasTaggedLocs = pendingMineCount > 0;
-        boolean hasNewSymm = pendingSymmBits != 0;
-
-        // Strategy:
-        // - If we have tagged locs: include new symm in first squeak only
-        // - If we have 0 tagged locs but new symm: squeak with null locs + symm
-        // - Subsequent squeaks (if multiple tagged locs) won't have symm (cleared after first)
-
+        // Get current known symmetry contradictions (all of them, not just new ones)
+        int currentKnownSymmBits = Symmetry.isKnown() ? 0:Symmetry.getBrokenBits();
         int loc1 = NULL_TAGGED_LOCATION_INT;
         int loc2 = NULL_TAGGED_LOCATION_INT;
-        int symmBitsForThisSqueak = 0;
+        int symmBitsForThisSqueak = hasNewSymmInfo ? currentKnownSymmBits:0;
 
-        if (hasTaggedLocs) {
-            // Get up to 2 locations
+        if (hasNewTaggedLocs) {
             loc1 = pendingMineLocsForKing[--pendingMineCount];
             if (pendingMineCount > 0) {
                 loc2 = pendingMineLocsForKing[--pendingMineCount];
             }
-            // Include new symm info in this squeak (first one if multiple)
-            if (hasNewSymm) {
-                symmBitsForThisSqueak = pendingSymmBits;
-            }
-        } else if (hasNewSymm) {
-            // No tagged locs but we have new symm info - squeak with null locs
-            symmBitsForThisSqueak = pendingSymmBits;
         }
 
         // Pack and squeak
         int packed = packSqueakWithSymmInfo(loc1, loc2, symmBitsForThisSqueak);
-        if (symmBitsForThisSqueak != 0) {
-            Debug.println("Squeaking NEW symm bits: " + symmBitsForThisSqueak);
+        int robotId = Robot.rc.getID();
+        if (robotId == 10661 || robotId == 1) {
+            if (hasNewTaggedLocs && hasNewSymmInfo) {
+                Debug.println("Squeaking to king: " + pendingMineCount + " mines left, " + formatSymmBitsRuledOut(symmBitsForThisSqueak) + " (bits=" + symmBitsForThisSqueak + ", robot " + robotId + ")");
+            } else if (hasNewTaggedLocs) {
+                Debug.println("Squeaking to king: " + pendingMineCount + " mines left (robot " + robotId + ")");
+            } else if (hasNewSymmInfo) {
+                Debug.println("Squeaking to king: " + formatSymmBitsRuledOut(symmBitsForThisSqueak) + " (bits=" + symmBitsForThisSqueak + ", robot " + robotId + ")");
+            }
         }
         if (Robot.rc.squeak(packed)) {
-            // Successfully squeaked - update lastReportedSymm if we squeaked symm info
-            if (symmBitsForThisSqueak != 0) {
-                lastReportedSymm |= symmBitsForThisSqueak;
-                pendingSymmBits = 0; // Clear pending since we reported it
-                Debug.println("Updated lastReportedSymm to: " + lastReportedSymm);
+            // Successfully squeaked - update tracking
+            if (hasNewSymmInfo && symmBitsForThisSqueak != 0) {
+                // Mark all current known contradictions as reported
+                lastReportedSymm |= currentKnownSymmBits;
+                pendingSymmBits = 0;
+                shouldTellKingAboutKnownSymmetryContradictions = false;
+                if (robotId == 10661 || robotId == 1) {
+                    Debug.println("Updated lastReportedSymm to: " + formatSymmBitsRuledOut(lastReportedSymm) + " (bits=" + lastReportedSymm + "), shouldTellKing=false (robot " + robotId + ")");
+                }
             }
             return true;
         } else {
@@ -620,6 +683,9 @@ public class Comms {
             }
             if (loc2 != NULL_TAGGED_LOCATION_INT) {
                 pendingMineLocsForKing[pendingMineCount++] = loc2;
+            }
+            if (robotId == 10661 || robotId == 1) {
+                Debug.println("Failed to squeak to king (robot " + robotId + ")");
             }
             return false;
         }

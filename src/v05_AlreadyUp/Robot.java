@@ -76,27 +76,50 @@ public abstract class Robot {
             MapData.syncTaggedLocationsFromComms();
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
-        
-        // Check symmetry from shared array first (cheap operation)
-        // If confirmed there, update local state and stop future local checks
+
+        // Check broken symmetries from shared array first (cheap operation)
+        // Apply any broken symmetries that are in shared array but not yet in local state
         if (!Symmetry.isKnown()) {
-            int sharedSymm = Comms.readSymmetry();
-            if (sharedSymm != Symmetry.UNKNOWN) {
-                Debug.println("Read confirmed symm from shared array: " + Symmetry.getSymmetryName(sharedSymm));
-                Symmetry.setConfirmedSymmetry(sharedSymm);
-            } else if (turnCount > 0) {
-                // No confirmed symmetry in shared array, do local detection
+            int sharedBrokenBits = Comms.readBrokenSymmetries();
+            if (sharedBrokenBits != 0) {
+                // Apply broken symmetries from shared array to local state
+                boolean changed = Symmetry.applyBrokenBits(sharedBrokenBits);
+                if (changed) {
+                    Debug.println("Applied broken symmetries from shared array: " + 
+                        Comms.formatSymmBitsRuledOut(sharedBrokenBits) + " (bits=" + sharedBrokenBits + ")");
+                }
+            }
+            
+            // Always try to determine symmetry after reading from shared array
+            // (Even if we didn't apply new bits, we might have enough info now)
+            if (Symmetry.tryDetermineSymmetry()) {
+                int confirmedSymm = Symmetry.getSymmetry();
+                Debug.println("*** SYMMETRY CONFIRMED: " + Symmetry.getSymmetryName(confirmedSymm) + " ***");
+            }
+            
+            // Do local detection if symmetry still unknown
+            if (!Symmetry.isKnown() && turnCount > 0) {
                 Symmetry.update();
+                // Try to determine symmetry again after local detection
+                if (Symmetry.tryDetermineSymmetry()) {
+                    int confirmedSymm = Symmetry.getSymmetry();
+                    Debug.println("*** SYMMETRY CONFIRMED: " + Symmetry.getSymmetryName(confirmedSymm) + " ***");
+                }
                 // Update pending symm info buffer after local detection (for baby rats to squeak)
                 Comms.updatePendingSymmInfo();
             }
+        } else {
+            if (rc.getID() == 1) {
+                Debug.println("SYMMTRY KNOWNNNNNNNNN");
+                rc.resign();
+            }
         }
-        
+
         // Process incoming squeaks
         // Rat kings: process tagged locations + symm info (to read or write)
         // Baby rats: process locations + symm info (to read)
         Comms.processAllSqueaks(rc.getType().isRatKingType());
-        
+
         calculateRatCountRange();
     }
 
