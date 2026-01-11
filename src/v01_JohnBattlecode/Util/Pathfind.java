@@ -10,45 +10,45 @@ import java.util.Arrays;
 public class Pathfind {
 
     // Constants
-    static final long TOP_LEFT     = 0b1000000000000000000000000000000000000000000000000000000000000000L;
-    static final long TOP_RIGHT    = 0b0000000100000000000000000000000000000000000000000000000000000000L;
-    static final long BOTTOM_LEFT  = 0b0000000000000000000000000000000000000000000000000000000010000000L;
+    static final long TOP_LEFT = 0b1000000000000000000000000000000000000000000000000000000000000000L;
+    static final long TOP_RIGHT = 0b0000000100000000000000000000000000000000000000000000000000000000L;
+    static final long BOTTOM_LEFT = 0b0000000000000000000000000000000000000000000000000000000010000000L;
     static final long BOTTOM_RIGHT = 0b0000000000000000000000000000000000000000000000000000000000000001L;
 
-    static final long TOP_EDGE    = 0b1111111100000000000000000000000000000000000000000000000000000000L;
+    static final long TOP_EDGE = 0b1111111100000000000000000000000000000000000000000000000000000000L;
     static final long BOTTOM_EDGE = 0b0000000000000000000000000000000000000000000000000000000011111111L;
-    static final long LEFT_EDGE   = 0b1000000010000000100000001000000010000000100000001000000010000000L;
-    static final long RIGHT_EDGE  = 0b0000000100000001000000010000000100000001000000010000000100000001L;
+    static final long LEFT_EDGE = 0b1000000010000000100000001000000010000000100000001000000010000000L;
+    static final long RIGHT_EDGE = 0b0000000100000001000000010000000100000001000000010000000100000001L;
 
     private RobotController rc;
 
-    private static long[][] MAP = new long[][]
-        {{1,1,1,0,1,1,1,1},
-       {1,1,1,0,1,1,1,1},
-       {1,1,1,0,1,1,1,1},
-       {1,1,1,0,1,1,1,1},
-       {1,1,1,0,1,1,1,1},
-       {1,1,1,0,0,0,0,1},
-       {1,1,1,1,1,1,1,1},
-       {1,1,1,1,1,1,1,1}};
+    private static final long[][] MAP = new long[][]
+        {{1, 1, 1, 0, 1, 1, 1, 1},
+            {1, 1, 1, 0, 1, 1, 1, 1},
+            {1, 1, 1, 0, 1, 1, 1, 1},
+            {1, 1, 1, 0, 1, 1, 1, 1},
+            {1, 1, 1, 0, 1, 1, 1, 1},
+            {1, 1, 1, 0, 0, 0, 0, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1}};
 
-    private static long[][] MAP2 = new long[][]
-            {{1,1,1,0,1,1,1,1,1,0},
-            {1,1,1,0,1,1,1,1,1,1},
-            {1,1,1,0,1,1,1,1,1,0},
-            {1,1,1,0,1,1,1,1,1,1},
-            {1,1,1,0,1,1,1,1,1,0},
-            {1,1,1,0,0,0,0,1,1,1},
-            {1,1,1,1,1,1,1,1,1,0},
-            {1,1,1,1,1,1,1,1,1,1},
-            {1,0,0,0,0,0,0,0,0,1},
-            {1,1,1,1,1,1,1,1,1,1}};
+    private static final long[][] MAP2 = new long[][]
+        {{1, 1, 1, 0, 1, 1, 1, 1, 1, 0},
+            {1, 1, 1, 0, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 0, 1, 1, 1, 1, 1, 0},
+            {1, 1, 1, 0, 1, 1, 1, 1, 1, 1},
+            {1, 1, 1, 0, 1, 1, 1, 1, 1, 0},
+            {1, 1, 1, 0, 0, 0, 0, 1, 1, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 0},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
+            {1, 0, 0, 0, 0, 0, 0, 0, 0, 1},
+            {1, 1, 1, 1, 1, 1, 1, 1, 1, 1}};
 
-    private long[][] currentMap;
+    private final long[][] currentMap;
 
     public Pathfind(int mapWidth, int mapHeight) {
-        int columns = (int)Math.ceil(mapWidth / 8.0);
-        int rows = (int)Math.ceil(mapHeight / 8.0);
+        int columns = (int) Math.ceil(mapWidth / 8.0);
+        int rows = (int) Math.ceil(mapHeight / 8.0);
         this.currentMap = new long[columns][rows];
         for (long[] row : this.currentMap) {
             Arrays.fill(row, 0b1111111111111111111111111111111111111111111111111111111111111111L);
@@ -101,7 +101,7 @@ public class Pathfind {
                 long val = longs[i][j];
                 for (int k = 7; k >= 0; k--) {
                     for (int l = 7; l >= 0; l--) {
-                        map[i * 8 + k][j * 8 + l] = (int)(val & 1L);
+                        map[i * 8 + k][j * 8 + l] = (int) (val & 1L);
                         val >>>= 1;
                     }
                 }
@@ -157,9 +157,9 @@ public class Pathfind {
 
     // Convolve a long map with 3x3 kernel
     private long convolve(long map) {
-        long leftMask  = 0b1111111011111110111111101111111011111110111111101111111011111110L; // mask for (map<<1)
+        long leftMask = 0b1111111011111110111111101111111011111110111111101111111011111110L; // mask for (map<<1)
         long rightMask = 0b0111111101111111011111110111111101111111011111110111111101111111L; // mask for (map>>1)
-        long h_shift = (((map << 1) & leftMask ) | ((map >>> 1) & rightMask)) | map;
+        long h_shift = (((map << 1) & leftMask) | ((map >>> 1) & rightMask)) | map;
         return h_shift | (h_shift >>> 8) | (h_shift << 8);
     }
 
@@ -168,8 +168,13 @@ public class Pathfind {
     }
 
     // helpers for encoding coordinates into a single code
-    private int toCode(int y, int x) { return y * 10 + x; }
-    private int[] fromCode(int code) { return new int[]{code / 10, code % 10}; }
+    private int toCode(int y, int x) {
+        return y * 10 + x;
+    }
+
+    private int[] fromCode(int code) {
+        return new int[]{code / 10, code % 10};
+    }
 
     // Pathfinding using single 8x8 long
     public Long bfPathfind(long longMap, int[] start, int[] end, int maxSteps, boolean printPath) throws InterruptedException {
@@ -184,7 +189,7 @@ public class Pathfind {
 
         if (printPath) {
             printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
-            Thread.sleep(1000);
+            // thread.sleep(1000);
             System.out.println("\n---------------------------");
         }
 
@@ -192,7 +197,7 @@ public class Pathfind {
             paths = bitmask(convolve(paths), longMap);
             if (printPath) {
                 printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
-                Thread.sleep(1000);
+                // thread.sleep(1000);
                 System.out.println("\n---------------------------");
             }
             if (((paths << endIndex) & TOP_LEFT) != 0) return paths;
@@ -230,7 +235,7 @@ public class Pathfind {
 
         if (printPath) {
             printMap(longs2Map(paths[0]), longs2Map(longsMap), start, end);
-            Thread.sleep(1000);
+            // thread.sleep(1000);
             System.out.println("\n---------------------------");
         }
 
@@ -244,64 +249,64 @@ public class Pathfind {
                 int y = yx[0];
                 int x = yx[1];
 
-                paths[step+1][y][x] = convolve(paths[step][y][x]);
+                paths[step + 1][y][x] = convolve(paths[step][y][x]);
 
                 // up
                 if (y > 0) {
-                    int upCode = toCode(y-1, x);
+                    int upCode = toCode(y - 1, x);
                     if (convList.contains(upCode)) {
-                        paths[step+1][y][x] |= (paths[step][y-1][x] << 56) & TOP_EDGE;
+                        paths[step + 1][y][x] |= (paths[step][y - 1][x] << 56) & TOP_EDGE;
                     } else if ((paths[step][y][x] & TOP_EDGE) != 0) {
                         convList.add(upCode);
-                        paths[step+1][y-1][x] |= (paths[step][y][x] << 56) & TOP_EDGE;
+                        paths[step + 1][y - 1][x] |= (paths[step][y][x] << 56) & TOP_EDGE;
                     }
                 }
 
                 // down
                 if (y < H - 1) {
-                    int downCode = toCode(y+1, x);
+                    int downCode = toCode(y + 1, x);
                     if (convList.contains(downCode)) {
-                        paths[step+1][y][x] |= (paths[step][y+1][x] >>> 56) & BOTTOM_EDGE;
+                        paths[step + 1][y][x] |= (paths[step][y + 1][x] >>> 56) & BOTTOM_EDGE;
                     } else if ((paths[step][y][x] & BOTTOM_EDGE) != 0) {
                         convList.add(downCode);
-                        paths[step+1][y+1][x] |= (paths[step][y][x] >>> 56) & BOTTOM_EDGE;
+                        paths[step + 1][y + 1][x] |= (paths[step][y][x] >>> 56) & BOTTOM_EDGE;
                     }
                 }
 
                 // left
                 if (x > 0) {
-                    int leftCode = toCode(y, x-1);
+                    int leftCode = toCode(y, x - 1);
                     if (convList.contains(leftCode)) {
-                        paths[step+1][y][x] |= (paths[step][y][x-1] << 7) & LEFT_EDGE;
+                        paths[step + 1][y][x] |= (paths[step][y][x - 1] << 7) & LEFT_EDGE;
                     } else if ((paths[step][y][x] & LEFT_EDGE) != 0) {
                         convList.add(leftCode);
-                        paths[step+1][y][x-1] |= (paths[step][y][x] << 7) & LEFT_EDGE;
+                        paths[step + 1][y][x - 1] |= (paths[step][y][x] << 7) & LEFT_EDGE;
                     }
                 }
 
                 // right
                 if (x < W - 1) {
-                    int rightCode = toCode(y, x+1);
+                    int rightCode = toCode(y, x + 1);
                     if (convList.contains(rightCode)) {
-                        paths[step+1][y][x] |= (paths[step][y][x+1] >>> 7) & RIGHT_EDGE;
+                        paths[step + 1][y][x] |= (paths[step][y][x + 1] >>> 7) & RIGHT_EDGE;
                     } else if ((paths[step][y][x] & RIGHT_EDGE) != 0) {
                         convList.add(rightCode);
-                        paths[step+1][y][x+1] |= (paths[step][y][x] >>> 7) & RIGHT_EDGE;
+                        paths[step + 1][y][x + 1] |= (paths[step][y][x] >>> 7) & RIGHT_EDGE;
                     }
                 }
 
                 // apply passability mask for this long
-                paths[step+1][y][x] = bitmask(paths[step+1][y][x], longsMap[y][x]);
+                paths[step + 1][y][x] = bitmask(paths[step + 1][y][x], longsMap[y][x]);
             }
 
             if (printPath) {
                 // clear screen
                 System.out.print("\033[2J\033[H");
-                printMap(longs2Map(paths[step+1]), longs2Map(longsMap), start, end);
-                Thread.sleep(1000);
+                printMap(longs2Map(paths[step + 1]), longs2Map(longsMap), start, end);
+                // thread.sleep(1000);
             }
 
-            if (((paths[step+1][endLongY][endLongX] << endBitIndex) & TOP_LEFT) != 0) {
+            if (((paths[step + 1][endLongY][endLongX] << endBitIndex) & TOP_LEFT) != 0) {
                 return paths;
             }
         }

@@ -187,7 +187,7 @@ public class Pathfind {
 
         if (printPath) {
             printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
-//            Thread.sleep(1000);
+//            // thread.sleep(1000);
             Debug.println("\n---------------------------");
         }
 
@@ -195,7 +195,7 @@ public class Pathfind {
             paths = bitmask(convolve(paths), longMap);
             if (printPath) {
                 printMap(longs2Map(new long[][]{{paths}}), longs2Map(new long[][]{{longMap}}), start, end);
-//                Thread.sleep(1000);
+//                // thread.sleep(1000);
                 Debug.println("\n---------------------------");
             }
             if (((paths << endIndex) & TOP_LEFT) != 0) return paths;
@@ -233,7 +233,7 @@ public class Pathfind {
 
         if (printPath) {
             printMap(longs2Map(paths[0]), longs2Map(longsMap), start, end);
-//            Thread.sleep(1000);
+//            // thread.sleep(1000);
             Debug.println("\n---------------------------");
         }
 
@@ -301,7 +301,7 @@ public class Pathfind {
                 // clear screen
                 System.out.print("\033[2J\033[H");
                 printMap(longs2Map(paths[step + 1]), longs2Map(longsMap), start, end);
-//                Thread.sleep(1000);
+//                // thread.sleep(1000);
             }
 
             if (((paths[step + 1][endLongY][endLongX] << endBitIndex) & TOP_LEFT) != 0) {
