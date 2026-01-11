@@ -346,21 +346,11 @@ public class BabyRat extends Robot {
         }
 
         if (closestCatLoc == null) {
-            Debug.addIndicatorString("No cat found");
             exitKiting();
             return;
         }
 
         int distToCat = myLoc.distanceSquaredTo(closestCatLoc);
-
-        Debug.setIndicatorLine(myLoc, closestCatLoc, 255, 100, 0); // Orange line to cat
-        Debug.addIndicatorString("KITE d:" + distToCat);
-
-        // Show line to rat king if we know where it is
-        MapLocation kingLoc = getRatKingLocation();
-        if (kingLoc != null) {
-            Debug.setIndicatorLine(myLoc, kingLoc, 0, 255, 0); // Green line to rat king
-        }
 
         // Try to turn toward cat to keep it in vision
         if (Robot.rc.canTurn()) {
@@ -549,7 +539,6 @@ public class BabyRat extends Robot {
 
             // Heavily favor moving away from cat, but blend with strategy
             moveDir = blendDirections(awayFromCat, strategicDir);
-            Debug.addIndicatorString("CLOSE!");
         } else if (distToCat > Constants.KITE_SAFE_DISTANCE_MAX) {
             // Too far! Move closer to maintain engagement
             Direction towardCat = myLoc.directionTo(catLoc);
@@ -557,7 +546,6 @@ public class BabyRat extends Robot {
 
             // Blend approach with strategic direction
             moveDir = blendDirections(towardCat, strategicDir);
-            Debug.addIndicatorString("FAR");
         } else {
             // STEP 2: In sweet spot - use strategic direction
             moveDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
@@ -603,7 +591,6 @@ public class BabyRat extends Robot {
         }
 
         Robot.rc.squeak(1);
-        Debug.addIndicatorString(" SQUEAK!");
     }
 
     /**

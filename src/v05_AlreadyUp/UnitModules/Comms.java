@@ -211,18 +211,23 @@ public class Comms {
     }
 
     /**
-     * Writes this rat king's location and sets the alive bit.
-     * Combines location write and alive bit set for efficiency.
+     * Writes this rat king's location and flips the alive bit.
      */
     public static void writeRatKingLocAndFlipAlive() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
-        TaggedRatKingLocation current = readTaggedRatKingLoc(ratKingIndex);
+        int bitOffset = ratKingIndex * RAT_KING_LOCATION_BITS;
+        int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
 
-        // Flip the alive bit: toggle between set and cleared
-        boolean currentlyAlive = (current != null && current.info() == RatKingLocInfo.ALIVE_INDICATOR);
-        RatKingLocInfo newInfo = currentlyAlive ? null:RatKingLocInfo.ALIVE_INDICATOR;
+        int currentInfoBit = combined & ((1 << RAT_KING_INFO_BITS) - 1);
+        int flippedInfoBit = currentInfoBit ^ 1;
 
-        writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
+        if (Robot.rc.getID() == 1)
+            Debug.println("flipped bit:" + flippedInfoBit);
+
+        // Write location and flipped bit
+        int encodedLoc = Util.locationToInt(myLoc);
+        int newCombined = (encodedLoc << RAT_KING_INFO_BITS) | flippedInfoBit;
+        writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
     }
 
     public static boolean isRatKingAlive(int index) throws GameActionException {
