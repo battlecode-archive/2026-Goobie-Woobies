@@ -2,9 +2,11 @@
 package v05_AlreadyUp.UnitModules;
 
 import battlecode.common.*;
+import v05_AlreadyUp.BabyRat;
 import v05_AlreadyUp.Debug;
 import v05_AlreadyUp.Fast.FastIterableLocSet;
 import v05_AlreadyUp.Robot;
+import v05_AlreadyUp.UnitModules.Comms;
 
 public class Symmetry {
 
@@ -78,7 +80,10 @@ public class Symmetry {
      * Will check visible locations and try to eliminate impossible symmetries.
      */
     public static void update() throws GameActionException {
-        // If we already know the symmetry, nothing to do
+        // Sync with global shared array first
+        syncFromSharedArray();
+
+        // If we already know the symmetry globally, nothing to do
         if (symmetry != UNKNOWN) {
             return;
         }
@@ -301,46 +306,22 @@ public class Symmetry {
 
     /**
      * Check if two locations have mismatched terrain, disproving a symmetry.
-     * Uses MapData for locations we've seen before, or live sensing for visible locations.
      *
      * @return true if there's a mismatch (symmetry is broken)
      */
     private static boolean checkPairMismatch(MapLocation loc1, MapLocation loc2, int symmetryType) throws GameActionException {
         if (loc1.equals(loc2)) return false;
 
-        // We need to know terrain at both locations
-        // Use MapData if we've seen it, otherwise try to sense it
-
-        boolean loc1Sensed = Robot.rc.canSenseLocation(loc1);
-        boolean loc2Sensed = Robot.rc.canSenseLocation(loc2);
-        boolean loc1Seen = MapData.hasSeen(loc1);
-        boolean loc2Seen = MapData.hasSeen(loc2);
-
-        // We need info on both locations
-        if (!loc1Sensed && !loc1Seen) return false;
-        if (!loc2Sensed && !loc2Seen) return false;
-
-        // Get wall status
-        boolean loc1Wall, loc2Wall;
-        boolean loc1Cheese, loc2Cheese;
-
-        if (loc1Sensed) {
-            MapInfo info1 = Robot.rc.senseMapInfo(loc1);
-            loc1Wall = !info1.isPassable();
-            loc1Cheese = info1.hasCheeseMine();
-        } else {
-            loc1Wall = MapData.isWall(loc1);
-            loc1Cheese = MapData.hasCheeseMine(loc1);
+        // Only check if both locations have been seen (are in MapData)
+        if (!MapData.hasSeen(loc1) || !MapData.hasSeen(loc2)) {
+            return false;
         }
 
-        if (loc2Sensed) {
-            MapInfo info2 = Robot.rc.senseMapInfo(loc2);
-            loc2Wall = !info2.isPassable();
-            loc2Cheese = info2.hasCheeseMine();
-        } else {
-            loc2Wall = MapData.isWall(loc2);
-            loc2Cheese = MapData.hasCheeseMine(loc2);
-        }
+        // Get wall and cheese mine status from persistent MapData
+        boolean loc1Wall = MapData.isWall(loc1);
+        boolean loc2Wall = MapData.isWall(loc2);
+        boolean loc1Cheese = MapData.hasCheeseMine(loc1);
+        boolean loc2Cheese = MapData.hasCheeseMine(loc2);
 
         // Check for mismatches
         if (loc1Wall != loc2Wall) {
@@ -359,8 +340,9 @@ public class Symmetry {
     /**
      * Try to determine the symmetry after a symmetry type is broken.
      * If only one symmetry type remains unbroken, we know that's the correct one.
+     * Also syncs to shared array so other robots know.
      */
-    private static void tryDetermineSymmetry() {
+    private static void tryDetermineSymmetry() throws GameActionException {
         int unbrokenCount = 0;
         int lastUnbroken = UNKNOWN;
 
@@ -373,7 +355,33 @@ public class Symmetry {
 
         if (unbrokenCount == 1) {
             symmetry = lastUnbroken;
-//            Debug.println("*** SYMMETRY CONFIRMED: " + getSymmetryName(symmetry) + " ***");
+            Debug.println("*** SYMMETRY CONFIRMED: " + getSymmetryName(symmetry) + " ***");
+        }
+    }
+
+    /**
+     * Syncs symmetry elimination state from shared array.
+     * Reads what other robots have discovered and updates local state.
+     */
+    private static void syncFromSharedArray() throws GameActionException {
+        try {
+            boolean[] globalEliminated = Comms.readSymmetryElimination();
+            
+            // Update local state with global knowledge (OR operation - if anyone eliminated it, it's eliminated)
+            for (int i = 0; i < 3; i++) {
+                if (globalEliminated[i]) {
+                    symmetryBroken[i] = true;
+                }
+            }
+            
+            // Check if symmetry is known globally
+            int knownSymmetry = Comms.getKnownSymmetry();
+            if (knownSymmetry != -1 && symmetry == UNKNOWN) {
+                symmetry = knownSymmetry;
+                Debug.println("*** SYMMETRY CONFIRMED FROM SHARED ARRAY: " + getSymmetryName(symmetry) + " ***");
+            }
+        } catch (GameActionException e) {
+            // If we can't read (e.g., not initialized yet), just continue with local state
         }
     }
 

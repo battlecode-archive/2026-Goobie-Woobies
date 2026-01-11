@@ -60,7 +60,7 @@ public class CheeseManager {
                 registerCheeseMine(mineLoc); // Track discovered mines for cache
                 
                 // Add to pending buffer (also squeaks immediately for nearby rats)
-                Comms.addMineToPendingBuffer(mineLoc);
+                Comms.addTaggedLocToPendingBuffer(mineLoc, Comms.LocationType.CHEESE_MINE);
             }
             if (info.getCheeseAmount() > 0) {
                 MapLocation loc = info.getMapLocation();

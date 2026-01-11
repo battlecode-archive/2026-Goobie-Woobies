@@ -1,13 +1,10 @@
 package v05_AlreadyUp.UnitModules;
 
 import battlecode.common.*;
-import scala.Int;
 import v05_AlreadyUp.Debug;
 import v05_AlreadyUp.Fast.FastIntSet;
 import v05_AlreadyUp.Fast.FastIterableLocSet;
 import v05_AlreadyUp.Robot;
-
-import java.util.ArrayList;
 
 /**
  * Bit-stream based communication system.
@@ -17,8 +14,8 @@ import java.util.ArrayList;
  * <p>
  * Memory Layout:
  * [0-64]   : 5 Rat King locations (12 bits location + RAT_KING_INFO_BITS info each = 65 bits)
- * [65-66]  : Symmetry type (2 bits)
- * [67-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
+ * [65-67]  : Symmetry elimination bits (3 bits: one for each symmetry we know it ISN'T)
+ * [68-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
  * <p>
  */
 public class Comms {
@@ -27,8 +24,8 @@ public class Comms {
 
     // bits for a maploc (6 for each coord)
     private static final int LOCATION_BITS = 12;
-    // bits for symmetry type
-    private static final int SYMMETRY_BITS = 2;
+    // bits for symmetry elimination (3 bits: one for each symmetry we know it ISN'T)
+    private static final int SYMMETRY_BITS = 3;
 
     // types of info stored with rat king locations. Num entries determines how many bits used
     public enum RatKingLocInfo {
@@ -39,9 +36,12 @@ public class Comms {
     private static final int RAT_KING_INFO_BITS = Util.bitsNeeded(RatKingLocInfo.values().length);
     // bits per rat king location (location + info)
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_INFO_BITS;
-    // bit offset where rat king section ends (5 rat kings * 13 bits + 2 symmetry = 67)
+    // bit offset where rat king section ends (5 rat kings * 13 bits + 3 symmetry = 68)
     private static final int RAT_KING_SECTION_END =
         GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
+    
+    // Bit offset for symmetry section (starts right after rat king locations)
+    private static final int SYMMETRY_BIT_OFFSET = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
 
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
@@ -68,10 +68,10 @@ public class Comms {
     public static int ratKingIndex = 0;
     public static FastIntSet reportedMineLocs = new FastIntSet();
 
-    // Buffer of mine locations pending to be sent to rat king
-    // Baby rats add to this when they see mines, and send when near a king
-    private static final int[] pendingMineLocsForKing = new int[30];
-    private static int pendingMineCount = 0;
+    // Buffer of tagged locations pending to be sent to rat king
+    // Baby rats add to this when they see tagged locations, and send when near a king
+    private static final int[] pendingTaggedLocsForKing = new int[30];
+    private static int pendingTaggedLocCount = 0;
 
     // Track progress of initializing tagged location slots to null (first rat king only)
     // -1 means initialization complete, >= 0 means next slot to clear
@@ -318,19 +318,19 @@ public class Comms {
 
     //endregion
 
-    //region ========== CHEESE MINE LOCATIONS ==============
+    //region ========== TAGGED LOCATIONS PENDING BUFFER ==============
 
-    public static void addMineToPendingBuffer(MapLocation mineLoc) {
-        int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
+    public static void addTaggedLocToPendingBuffer(MapLocation loc, LocationType type) {
+        int intLoc = (Util.locationToInt(loc) << TAG_BITS) | type.ordinal();
 
-        for (int i = pendingMineCount; --i >= 0; ) {
-            if (pendingMineLocsForKing[i] == intLoc) {
+        for (int i = pendingTaggedLocCount; --i >= 0; ) {
+            if (pendingTaggedLocsForKing[i] == intLoc) {
                 return;
             }
         }
 
-        if (pendingMineCount < pendingMineLocsForKing.length) {
-            pendingMineLocsForKing[pendingMineCount++] = intLoc;
+        if (pendingTaggedLocCount < pendingTaggedLocsForKing.length) {
+            pendingTaggedLocsForKing[pendingTaggedLocCount++] = intLoc;
         }
 
         if (!reportedMineLocs.contains(intLoc)) {
@@ -349,13 +349,13 @@ public class Comms {
     }
 
     /**
-     * Called each turn by baby rat to try squeaking buffered mine locations to a nearby rat king.
+     * Called each turn by baby rat to try squeaking buffered tagged locations to a nearby rat king.
      * Sends up to 2 locations per squeak for efficiency.
      *
      * @return true if any locations were squeaked
      */
     public static boolean trySqueakBufferedLocsToKing() throws GameActionException {
-        if (pendingMineCount == 0) {
+        if (pendingTaggedLocCount == 0) {
             return false;
         }
 
@@ -384,10 +384,10 @@ public class Comms {
         }
 
         // Get up to 2 locations from buffer
-        int loc1 = pendingMineLocsForKing[--pendingMineCount];
+        int loc1 = pendingTaggedLocsForKing[--pendingTaggedLocCount];
         int loc2 = NULL_TAGGED_LOCATION_INT;
-        if (pendingMineCount > 0) {
-            loc2 = pendingMineLocsForKing[--pendingMineCount];
+        if (pendingTaggedLocCount > 0) {
+            loc2 = pendingTaggedLocsForKing[--pendingTaggedLocCount];
         }
 
         // Pack and squeak
@@ -395,9 +395,9 @@ public class Comms {
         if (Robot.rc.squeak(packed)) {
             return true;
         } else {
-            pendingMineLocsForKing[pendingMineCount++] = loc1;
+            pendingTaggedLocsForKing[pendingTaggedLocCount++] = loc1;
             if (loc2 != NULL_TAGGED_LOCATION_INT) {
-                pendingMineLocsForKing[pendingMineCount++] = loc2;
+                pendingTaggedLocsForKing[pendingTaggedLocCount++] = loc2;
             }
             return false;
         }
@@ -432,20 +432,122 @@ public class Comms {
         if (x >= 60 || y >= 60) return;
 
         int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
+        LocationType type = LocationType.values()[typeOrdinal];
+        MapLocation mapLoc = new MapLocation(x, y);
 
-        if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
-            MapLocation mapLoc = new MapLocation(x, y);
-
+        // Handle different location types
+        if (type == LocationType.CHEESE_MINE) {
             if (!MapData.hasCheeseMine(mapLoc)) {
                 MapData.addCheeseMine(mapLoc);
                 addTaggedLoc(mapLoc, LocationType.CHEESE_MINE);
+            }
+        } else if (type == LocationType.WALL) {
+            if (!MapData.isWall(mapLoc)) {
+                MapData.addWall(mapLoc);
+                addTaggedLoc(mapLoc, LocationType.WALL);
             }
         }
     }
 
     //endregion
 
-    //region ============= TAGGED LOCATIONS (bits 60-639) =============
+    //region ============= SYMMETRY STORAGE =============
+
+    /**
+     * Symmetry type constants (matching Symmetry.java)
+     */
+    public static final int SYMMETRY_ROTATIONAL = 0;
+    public static final int SYMMETRY_VERTICAL = 1;
+    public static final int SYMMETRY_HORIZONTAL = 2;
+
+    /**
+     * Writes symmetry elimination bits to shared array.
+     * Each bit represents a symmetry we know it ISN'T:
+     * - Bit 0: ROTATIONAL is NOT the symmetry (set to 1 if eliminated)
+     * - Bit 1: VERTICAL is NOT the symmetry (set to 1 if eliminated)
+     * - Bit 2: HORIZONTAL is NOT the symmetry (set to 1 if eliminated)
+     * 
+     * When 2 bits are set, we know the symmetry:
+     * - Bits 0,1 set → HORIZONTAL (rotational and vertical eliminated)
+     * - Bits 0,2 set → VERTICAL (rotational and horizontal eliminated)
+     * - Bits 1,2 set → ROTATIONAL (vertical and horizontal eliminated)
+     * 
+     * @param eliminatedSymmetries Array of 3 booleans: [rotational, vertical, horizontal]
+     *                            true means that symmetry is eliminated
+     */
+    public static void writeSymmetryElimination(boolean[] eliminatedSymmetries) throws GameActionException {
+        int value = 0;
+        if (eliminatedSymmetries[SYMMETRY_ROTATIONAL]) value |= (1 << 0);
+        if (eliminatedSymmetries[SYMMETRY_VERTICAL]) value |= (1 << 1);
+        if (eliminatedSymmetries[SYMMETRY_HORIZONTAL]) value |= (1 << 2);
+        writeBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS, value);
+    }
+
+    /**
+     * Reads symmetry elimination bits from shared array.
+     * 
+     * @return Array of 3 booleans: [rotational, vertical, horizontal]
+     *         true means that symmetry is eliminated
+     */
+    public static boolean[] readSymmetryElimination() throws GameActionException {
+        int value = readBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS);
+        boolean[] eliminated = new boolean[3];
+        eliminated[SYMMETRY_ROTATIONAL] = (value & (1 << 0)) != 0;
+        eliminated[SYMMETRY_VERTICAL] = (value & (1 << 1)) != 0;
+        eliminated[SYMMETRY_HORIZONTAL] = (value & (1 << 2)) != 0;
+        return eliminated;
+    }
+
+    /**
+     * Marks a specific symmetry as eliminated in the shared array.
+     * Uses OR operation to preserve other elimination bits.
+     * 
+     * @param symmetryType One of SYMMETRY_ROTATIONAL, SYMMETRY_VERTICAL, or SYMMETRY_HORIZONTAL
+     */
+    public static void markSymmetryEliminated(int symmetryType) throws GameActionException {
+        int currentValue = readBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS);
+        int newValue = currentValue | (1 << symmetryType);
+        writeBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS, newValue);
+    }
+
+    /**
+     * Gets the known symmetry from shared array, if known.
+     * 
+     * @return Symmetry type (SYMMETRY_ROTATIONAL, SYMMETRY_VERTICAL, or SYMMETRY_HORIZONTAL),
+     *         or -1 if symmetry is not yet known
+     */
+    public static int getKnownSymmetry() throws GameActionException {
+        boolean[] eliminated = readSymmetryElimination();
+        int eliminatedCount = 0;
+        for (boolean b : eliminated) {
+            if (b) eliminatedCount++;
+        }
+        
+        // If 2 symmetries are eliminated, we know the third one
+        if (eliminatedCount == 2) {
+            if (!eliminated[SYMMETRY_ROTATIONAL]) return SYMMETRY_ROTATIONAL;
+            if (!eliminated[SYMMETRY_VERTICAL]) return SYMMETRY_VERTICAL;
+            if (!eliminated[SYMMETRY_HORIZONTAL]) return SYMMETRY_HORIZONTAL;
+        }
+        
+        return -1; // Not yet known
+    }
+
+    /**
+     * Checks if symmetry is known globally (stored in shared array).
+     * Symmetry is known when exactly 2 elimination bits are set.
+     * 
+     * @return true if symmetry is known (2 bits set), false otherwise
+     */
+    public static boolean isSymmetryKnownGlobally() throws GameActionException {
+        int value = readBits(SYMMETRY_BIT_OFFSET, SYMMETRY_BITS);
+        int bitCount = Integer.bitCount(value);
+        return bitCount == 2; // 2 symmetries eliminated = 1 remaining = known
+    }
+
+    //endregion
+
+    //region ============= TAGGED LOCATIONS (bits 68-639) =============
 
     /**
      * Writes a tagged location to the specified index in the tagged section.
