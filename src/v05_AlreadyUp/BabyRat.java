@@ -1,7 +1,6 @@
 package v05_AlreadyUp;
 
 import battlecode.common.*;
-import battlecode.schema.RobotType;
 import v05_AlreadyUp.Movement.MovementManager;
 import v05_AlreadyUp.UnitModules.*;
 
@@ -177,19 +176,16 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // On early rounds, skip expensive semi-persistent queries
-        if (Robot.rc.getRoundNum() <= 2) {
-            return;
-        }
-
         // Semi-persistent scan (packed longs). If any exist, enter combat rat.
         // We reuse the same scan result later in runCombatRat() to avoid re-scanning.
-        MapLocation myLoc = Robot.rc.getLocation();
-        cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
-        cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
-        if (cachedSemiEnemyRats.length > 0) {
-            currentState = State.COMBAT_RAT;
-            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+        if (Robot.rc.getRoundNum() > 2) {
+            MapLocation myLoc = Robot.rc.getLocation();
+            cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
+            cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
+            if (cachedSemiEnemyRats.length > 0) {
+                currentState = State.COMBAT_RAT;
+                Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            }
         }
     }
 
@@ -246,7 +242,7 @@ public class BabyRat extends Robot {
 
             if (Robot.rc.canTurn()) {
                 Direction fDir = Robot.rc.getDirection();
-                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight():
+                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight() :
                     fDir.rotateLeft().rotateLeft();
                 Robot.rc.turn(rotateDir);
                 rotationsForCheese++;
@@ -318,7 +314,6 @@ public class BabyRat extends Robot {
             return;
         }
 
-
         if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
             if (rc.canCarryRat(nearestEnemy)) {
                 rc.carryRat(nearestEnemy);
@@ -368,7 +363,7 @@ public class BabyRat extends Robot {
                 Robot.rc.turn(toCat);
                 // Lightweight update - only refresh cat positions after turning
                 MapData.updateCatsOnly();
-                
+
                 // Update cat position from fresh data
                 MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
                 if (updatedCatLoc != null) {
@@ -489,10 +484,10 @@ public class BabyRat extends Robot {
         if (cachedRatKingLocTurn == Robot.turnCount) {
             return cachedRatKingLoc;
         }
-        
+
         cachedRatKingLocTurn = Robot.turnCount;
         cachedRatKingLoc = null;
-        
+
         try {
             if (spawnerRatKingIndex != null) {
                 Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
@@ -801,7 +796,7 @@ public class BabyRat extends Robot {
     private Direction calcPerpendicular(MapLocation myLoc, MapLocation catLoc) {
         Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
         // Randomly pick left or right perpendicular
-        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft():
+        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft() :
             awayFromCat.rotateRight().rotateRight();
     }
 
@@ -857,10 +852,10 @@ public class BabyRat extends Robot {
             return dir1.rotateLeft();
         } else if (diff == 4) {
             // Opposite directions, pick one randomly
-            return Robot.RNG.nextBoolean() ? dir1.rotateRight():dir1.rotateLeft();
+            return Robot.RNG.nextBoolean() ? dir1.rotateRight() : dir1.rotateLeft();
         } else {
             // Blend toward the closer one
-            return diff < 4 ? dir1.rotateRight():dir1.rotateLeft();
+            return diff < 4 ? dir1.rotateRight() : dir1.rotateLeft();
         }
     }
 
