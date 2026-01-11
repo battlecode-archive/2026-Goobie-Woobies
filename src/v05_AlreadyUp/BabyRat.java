@@ -134,6 +134,8 @@ public class BabyRat extends Robot {
                 }
             }
         }
+
+//        Comms.isRatKingAlive(0);
     }
 
     //endregion
@@ -242,7 +244,7 @@ public class BabyRat extends Robot {
 
             if (Robot.rc.canTurn()) {
                 Direction fDir = Robot.rc.getDirection();
-                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight() :
+                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight():
                     fDir.rotateLeft().rotateLeft();
                 Robot.rc.turn(rotateDir);
                 rotationsForCheese++;
@@ -268,7 +270,7 @@ public class BabyRat extends Robot {
         // First check cached enemy baby rats
         RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
         RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
+        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation():null;
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
@@ -491,7 +493,7 @@ public class BabyRat extends Robot {
         try {
             if (spawnerRatKingIndex != null) {
                 Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
-                cachedRatKingLoc = (tagged != null) ? tagged.location() : null;
+                cachedRatKingLoc = (tagged != null) ? tagged.location():null;
             }
         } catch (GameActionException e) {
             if (Debug.FAIL_FAST)
@@ -796,7 +798,7 @@ public class BabyRat extends Robot {
     private Direction calcPerpendicular(MapLocation myLoc, MapLocation catLoc) {
         Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
         // Randomly pick left or right perpendicular
-        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft() :
+        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft():
             awayFromCat.rotateRight().rotateRight();
     }
 
@@ -852,10 +854,10 @@ public class BabyRat extends Robot {
             return dir1.rotateLeft();
         } else if (diff == 4) {
             // Opposite directions, pick one randomly
-            return Robot.RNG.nextBoolean() ? dir1.rotateRight() : dir1.rotateLeft();
+            return Robot.RNG.nextBoolean() ? dir1.rotateRight():dir1.rotateLeft();
         } else {
             // Blend toward the closer one
-            return diff < 4 ? dir1.rotateRight() : dir1.rotateLeft();
+            return diff < 4 ? dir1.rotateRight():dir1.rotateLeft();
         }
     }
 

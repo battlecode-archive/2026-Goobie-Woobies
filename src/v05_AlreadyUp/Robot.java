@@ -70,13 +70,12 @@ public abstract class Robot {
 
     public void generalBeforeTurn() throws GameActionException {
         MapData.updateTurn();
-        Debug.addIndicatorString("Chirality:" + rc.senseRobotAtLocation(rc.getLocation()).chirality);
         if (turnCount > 3) {
 //            Debug.println("Bytecode before sync:" + Clock.getBytecodeNum());
             MapData.syncTaggedLocationsFromComms();
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
-        if (turnCount > 0) {
+        if (turnCount > 1) {
             Symmetry.update();
         }
         calculateRatCountRange();

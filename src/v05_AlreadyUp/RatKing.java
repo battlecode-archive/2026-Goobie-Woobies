@@ -25,6 +25,7 @@ public class RatKing extends Robot {
     // COMMS
     // Store previous alive bit states to detect if other rat kings flipped their bit
     private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+    private static int flippedAliveBitThisTurn = -1;
 
 
     /**
@@ -45,7 +46,7 @@ public class RatKing extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
-        Comms.writeRatKingLocAndFlipAlive();
+        flippedAliveBitThisTurn = Comms.writeRatKingLocAndFlipAlive(-1);
         checkOtherRatKingsForDeath();
 
         Comms.processAllSqueaks();
@@ -61,6 +62,7 @@ public class RatKing extends Robot {
         if (Robot.rc.isActionReady() && Robot.estimatedMaxRats < maxRatsToHave) {
             BuildManager.tryBuildRatAround();
         }
+        Comms.writeRatKingLocAndFlipAlive(flippedAliveBitThisTurn);
 
         // Use spare bytecode to gradually initialize tagged location slots
         // This prevents sync issues where 0-initialized slots look like valid data
@@ -68,6 +70,7 @@ public class RatKing extends Robot {
         if (spareBytecode > 500) {
             Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
         }
+
     }
 
     /**

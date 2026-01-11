@@ -83,7 +83,7 @@ public class Comms {
 
     // Track previous alive bit states for each rat king to detect if they flipped
     // -1 = never seen, 0 = bit was 0 last turn, 1 = bit was 1 last turn
-    private static final int[] previousAliveBits = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
 
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
@@ -217,13 +217,17 @@ public class Comms {
     /**
      * Writes this rat king's location and flips the alive bit.
      */
-    public static void writeRatKingLocAndFlipAlive() throws GameActionException {
+    public static int writeRatKingLocAndFlipAlive(int prevAliveBit) throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         int bitOffset = ratKingIndex * RAT_KING_LOCATION_BITS;
         int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
 
-        int currentInfoBit = combined & ((1 << RAT_KING_INFO_BITS) - 1);
-        int flippedInfoBit = currentInfoBit ^ 1;
+        int flippedInfoBit = prevAliveBit;
+        // use prevAliveBit to not flip the bit and just write king loc
+        if (prevAliveBit == -1) {
+            int currentInfoBit = combined & ((1 << RAT_KING_INFO_BITS) - 1);
+            flippedInfoBit = currentInfoBit ^ 1;
+        }
 
         if (Robot.rc.getID() == 1)
             Debug.println("flipped bit:" + flippedInfoBit);
@@ -232,6 +236,7 @@ public class Comms {
         int encodedLoc = Util.locationToInt(myLoc);
         int newCombined = (encodedLoc << RAT_KING_INFO_BITS) | flippedInfoBit;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
+        return flippedInfoBit;
     }
 
     /**
@@ -253,6 +258,8 @@ public class Comms {
         }
 
         int previousBit = previousAliveBits[index];
+
+        Debug.println("curr: " + currentBit + ", prev: " + previousBit + " for king index " + index);
 
         if (previousBit == -1) {
             previousAliveBits[index] = currentBit;
@@ -305,7 +312,10 @@ public class Comms {
         int kingCount = 0;
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             if (isRatKingAlive(i)) {
+                Debug.println("\tRAT KING " + i + " IS ALIVE");
                 kingCount++;
+            } else {
+                Debug.println("\tRAT KING " + i + " IS DEAD");
             }
         }
         System.out.println("num rat kings: " + kingCount);
