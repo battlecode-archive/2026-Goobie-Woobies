@@ -229,9 +229,6 @@ public class Comms {
             flippedInfoBit = currentInfoBit ^ 1;
         }
 
-        if (Robot.rc.getID() == 1)
-            Debug.println("flipped bit:" + flippedInfoBit);
-
         // Write location and flipped bit
         int encodedLoc = Util.locationToInt(myLoc);
         int newCombined = (encodedLoc << RAT_KING_INFO_BITS) | flippedInfoBit;
@@ -259,7 +256,7 @@ public class Comms {
 
         int previousBit = previousAliveBits[index];
 
-        Debug.println("curr: " + currentBit + ", prev: " + previousBit + " for king index " + index);
+//        Debug.println("curr: " + currentBit + ", prev: " + previousBit + " for king index " + index);
 
         if (previousBit == -1) {
             previousAliveBits[index] = currentBit;
@@ -312,10 +309,7 @@ public class Comms {
         int kingCount = 0;
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             if (isRatKingAlive(i)) {
-                Debug.println("\tRAT KING " + i + " IS ALIVE");
                 kingCount++;
-            } else {
-                Debug.println("\tRAT KING " + i + " IS DEAD");
             }
         }
         System.out.println("num rat kings: " + kingCount);

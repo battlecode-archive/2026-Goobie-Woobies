@@ -82,12 +82,12 @@ public class Symmetry {
         if (symmetry != UNKNOWN) {
             return;
         }
-        
+
         // Skip early turns to save bytecode for more important things
         if (Robot.rc.getRoundNum() <= 1) {
             return;
         }
-        
+
         // Skip if low on bytecode
         if (Clock.getBytecodesLeft() < 5000) {
             return;
@@ -167,7 +167,7 @@ public class Symmetry {
 
         if (checkPairMismatch(loc1, loc2, VERTICAL)) {
             symmetryBroken[VERTICAL] = true;
-            Debug.println("VERTICAL symmetry ruled out: " + lastMismatchReason);
+//            Debug.println("VERTICAL symmetry ruled out: " + lastMismatchReason);
             tryDetermineSymmetry();
         }
     }
@@ -227,7 +227,7 @@ public class Symmetry {
 
         if (checkPairMismatch(loc1, loc2, HORIZONTAL)) {
             symmetryBroken[HORIZONTAL] = true;
-            Debug.println("HORIZONTAL symmetry ruled out: " + lastMismatchReason);
+//            Debug.println("HORIZONTAL symmetry ruled out: " + lastMismatchReason);
             tryDetermineSymmetry();
         }
     }
@@ -291,7 +291,7 @@ public class Symmetry {
 
         if (checkPairMismatch(loc1, loc2, ROTATIONAL)) {
             symmetryBroken[ROTATIONAL] = true;
-            Debug.println("ROTATIONAL symmetry ruled out: " + lastMismatchReason);
+//            Debug.println("ROTATIONAL symmetry ruled out: " + lastMismatchReason);
             tryDetermineSymmetry();
         }
     }
@@ -344,11 +344,13 @@ public class Symmetry {
 
         // Check for mismatches
         if (loc1Wall != loc2Wall) {
-            lastMismatchReason = "wall mismatch (" + loc1 + " wall=" + loc1Wall + ", " + loc2 + " wall=" + loc2Wall + ")";
+            lastMismatchReason =
+                "wall mismatch (" + loc1 + " wall=" + loc1Wall + ", " + loc2 + " wall=" + loc2Wall + ")";
             return true;
         }
         if (loc1Cheese != loc2Cheese) {
-            lastMismatchReason = "cheese mine mismatch (" + loc1 + " cheese=" + loc1Cheese + ", " + loc2 + " cheese=" + loc2Cheese + ")";
+            lastMismatchReason =
+                "cheese mine mismatch (" + loc1 + " cheese=" + loc1Cheese + ", " + loc2 + " cheese=" + loc2Cheese + ")";
             return true;
         }
         return false;
@@ -371,7 +373,7 @@ public class Symmetry {
 
         if (unbrokenCount == 1) {
             symmetry = lastUnbroken;
-            Debug.println("*** SYMMETRY CONFIRMED: " + getSymmetryName(symmetry) + " ***");
+//            Debug.println("*** SYMMETRY CONFIRMED: " + getSymmetryName(symmetry) + " ***");
         }
     }
 
