@@ -1,9 +1,6 @@
 package v05_AlreadyUp.UnitModules;
 
-import battlecode.common.GameActionException;
-import battlecode.common.GameConstants;
-import battlecode.common.MapLocation;
-import battlecode.common.Message;
+import battlecode.common.*;
 import scala.Int;
 import v05_AlreadyUp.Debug;
 import v05_AlreadyUp.Fast.FastIntSet;
@@ -61,27 +58,35 @@ public class Comms {
     // how many tagged locs we can store!!!
     private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - RAT_KING_SECTION_END) / TAGGED_LOCATION_BITS;
 
-    public static FastIntSet reportedMineLocs = new FastIntSet();
+    // Null tagged location value: (NULL_LOCATION_INT << TAG_BITS) | 0
+    private static final int NULL_TAGGED_LOCATION_INT = (Util.NULL_LOCATION_INT << TAG_BITS);
 
-    private static FastIntSet lastMessages = new FastIntSet();
+    // Range within which baby rats can squeak buffered locations to rat kings
+    public static final int SQUEAK_TO_KING_RANGE_SQ = UnitType.RAT_KING.visionConeRadiusSquared;
 
     // rat kings index in array, 0-4 (for rat kings only)
     public static int ratKingIndex = 0;
+    public static FastIntSet reportedMineLocs = new FastIntSet();
 
-    /**
-     * Initializes Comms module.
-     * Should be called once during robot initialization.
-     */
+    // Buffer of mine locations pending to be sent to rat king
+    // Baby rats add to this when they see mines, and send when near a king
+    private static final int[] pendingMineLocsForKing = new int[30];
+    private static int pendingMineCount = 0;
+
+    // Track progress of initializing tagged location slots to null (first rat king only)
+    // -1 means initialization complete, >= 0 means next slot to clear
+    private static int taggedLocInitProgress = 0;
+    private static boolean isFirstRatKing = false;
+
+    // Track squeaks we've processed to avoid duplicates
+    private static final FastIntSet processedSqueaks = new FastIntSet();
+
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
             assignRatKingIndex();
         }
     }
 
-
-    /**
-     * Finds and assigns the first available index for this rat king.
-     */
     private static void assignRatKingIndex() throws GameActionException {
         assert Robot.rc.getType().isRatKingType();
 
@@ -90,6 +95,8 @@ public class Comms {
         // on round 1, all slots are uninitialized, so choose first index and set others to null
         if (currentRound == 1) {
             ratKingIndex = 0;
+            isFirstRatKing = true;
+            taggedLocInitProgress = 0;
             writeTaggedRatKingLoc(ratKingIndex, Robot.rc.getLocation(), RatKingLocInfo.ALIVE_INDICATOR);
             for (int j = 1; j < GameConstants.MAX_NUMBER_OF_RAT_KINGS; j++) {
                 writeTaggedRatKingLoc(j, null, null);
@@ -117,64 +124,63 @@ public class Comms {
 
         Debug.println(Debug.INFO, "Me, a rat king, got index: " + firstEmptyIndex);
         ratKingIndex = firstEmptyIndex;
+        taggedLocInitProgress = -1; // Not first rat king, skip initialization
         writeTaggedRatKingLoc(ratKingIndex, Robot.rc.getLocation(), RatKingLocInfo.ALIVE_INDICATOR);
+    }
+
+    /**
+     * Gradually initializes tagged location slots to null using spare bytecode.
+     * Only the first rat king should call this.
+     */
+    public static boolean initTaggedLocsWithSpareBytecode(int maxBytecode) throws GameActionException {
+        if (!isFirstRatKing || taggedLocInitProgress < 0) {
+            return true;
+        }
+
+        int startBytecode = Clock.getBytecodeNum();
+        int maxSlots = MAX_TAGGED_LOCATIONS;
+
+        while (taggedLocInitProgress < maxSlots) {
+            // Check if we have enough bytecode for one more clear operation
+            // Each clearTaggedLoc costs ~100-150 bytecode due to bit manipulation
+            if (Clock.getBytecodeNum() - startBytecode > maxBytecode - 200) {
+                return false; // Not done, continue next turn
+            }
+
+            clearTaggedLoc(taggedLocInitProgress);
+            taggedLocInitProgress++;
+        }
+
+        // All slots initialized
+        taggedLocInitProgress = -1;
+        Debug.println("Tagged location initialization complete");
+        return true;
+    }
+
+    /**
+     * Returns true if tagged location initialization is complete.
+     */
+    public static boolean isTaggedLocsInitialized() {
+        return taggedLocInitProgress < 0;
     }
 
     //region ============== SQUEAK HANDLING ==============
 
-    // Reusable buffer for squeak messages to avoid ArrayList allocation
-    private static final int[] squeakBuffer = new int[20];
-    private static int squeakBufferCount = 0;
-
-    /**
-     * Reads new squeaks. Returns count of new messages.
-     * Use getSqueakAt(i) to access individual messages.
-     */
-    public static int readSqueaksCount() {
-        FastIntSet newMessages = new FastIntSet();
-        squeakBufferCount = 0;
-        for (Message message : Robot.rc.readSqueaks(-1)) {
-            int content = message.getBytes();
-            if (!lastMessages.contains(content) && squeakBufferCount < squeakBuffer.length) {
-                newMessages.add(content);
-                squeakBuffer[squeakBufferCount++] = content;
+    public static void processAllSqueaks() throws GameActionException {
+        Message[] squeaks = Robot.rc.readSqueaks(-1);
+        for (int i = squeaks.length; --i >= 0; ) {
+            int content = squeaks[i].getBytes();
+            if (!processedSqueaks.contains(content)) {
+                processedSqueaks.add(content);
+                processDualLocationSqueak(content);
             }
         }
-        lastMessages = newMessages;
-        return squeakBufferCount;
-    }
-
-    /**
-     * Get squeak at index after calling readSqueaksCount().
-     */
-    public static int getSqueakAt(int index) {
-        return squeakBuffer[index];
-    }
-
-    /**
-     * Reads all squeaks into an ArrayList.
-     * @return ArrayList of squeak messages
-    */
-    public static java.util.ArrayList<Integer> readSqueaks() {
-        java.util.ArrayList<Integer> messages = new java.util.ArrayList<>();
-        int count = readSqueaksCount();
-        for (int i = 0; i < count; i++) {
-            messages.add(squeakBuffer[i]);
-        }
-        return messages;
     }
 
     //endregion
 
     //region ============= RAT KING LOCATIONS (bits 0-64) =============
 
-    /**
-     * Writes a tagged rat king location (location + info) to the specified index.
-     *
-     * @param index Rat king index (0-4)
-     * @param loc   Location to write (or null to clear)
-     * @param info  Info to write (or null if clearing)
-     */
     public static void writeTaggedRatKingLoc(int index, MapLocation loc, RatKingLocInfo info) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS) return;
 
@@ -187,12 +193,6 @@ public class Comms {
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, combined);
     }
 
-    /**
-     * Reads a tagged rat king location from the specified index.
-     *
-     * @param index Rat king index (0-4)
-     * @return TaggedRatKingLocation containing location and info, or null if empty
-     */
     public static TaggedRatKingLocation readTaggedRatKingLoc(int index) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS) return null;
 
@@ -225,31 +225,15 @@ public class Comms {
         writeTaggedRatKingLoc(ratKingIndex, myLoc, newInfo);
     }
 
-    /**
-     * Checks if a rat king is alive by checking if the alive bit was flipped.
-     *
-     * @param index Rat king index (0-4)
-     * @return true if alive, false if dead or empty
-     */
     public static boolean isRatKingAlive(int index) throws GameActionException {
         TaggedRatKingLocation tagged = readTaggedRatKingLoc(index);
         return tagged != null && tagged.info() == RatKingLocInfo.ALIVE_INDICATOR;
     }
 
-    /**
-     * Clears a rat king slot by writing null location and null info.
-     *
-     * @param index Rat king index to clear
-     */
     public static void clearRatKingSlot(int index) throws GameActionException {
         writeTaggedRatKingLoc(index, null, null);
     }
 
-    /**
-     * Gets all rat king locations.
-     *
-     * @return Array of up to 5 locations (null entries for empty slots)
-     */
     public static MapLocation[] getAllRatKingLocs() throws GameActionException {
         MapLocation[] locs = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
@@ -259,12 +243,6 @@ public class Comms {
         return locs;
     }
 
-    /**
-     * Gets the closest rat king location to a given position.
-     *
-     * @param from Location to measure distance from
-     * @return The closest rat king location, or null if none found
-     */
     public static MapLocation getClosestRatKing(MapLocation from) throws GameActionException {
         MapLocation closest = null;
         int closestDist = Integer.MAX_VALUE;
@@ -288,18 +266,127 @@ public class Comms {
 
     //region ========== CHEESE MINE LOCATIONS ==============
 
-    /**
-     * Attempts to squeak, reporting a cheese mine location. Only run if cheese had not yet been reported.
-     *
-     * @return true if not yet reported
-     */
-    public static boolean trySqueakMineLoc(MapLocation mineLoc) {
-        int intLoc = Comms.taggedLocationToInt(new TaggedLocation(mineLoc, LocationType.CHEESE_MINE));
-        if (!reportedMineLocs.contains(intLoc) && Robot.rc.squeak(intLoc)) {
-            reportedMineLocs.add(intLoc);
-            return true;
+    public static void addMineToPendingBuffer(MapLocation mineLoc) {
+        int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
+
+        for (int i = pendingMineCount; --i >= 0; ) {
+            if (pendingMineLocsForKing[i] == intLoc) {
+                return;
+            }
         }
-        return false;
+
+        if (pendingMineCount < pendingMineLocsForKing.length) {
+            pendingMineLocsForKing[pendingMineCount++] = intLoc;
+        }
+
+        if (!reportedMineLocs.contains(intLoc)) {
+            if (Robot.rc.squeak(packDualTaggedLocations(intLoc, NULL_TAGGED_LOCATION_INT))) {
+                reportedMineLocs.add(intLoc);
+            }
+        }
+    }
+
+    /**
+     * Packs two tagged location ints into one 32-bit int for dual-location squeaking.
+     * Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-31: unused]
+     */
+    private static int packDualTaggedLocations(int loc1, int loc2) {
+        return (loc1 & 0x1FFF) | ((loc2 & 0x1FFF) << 13);
+    }
+
+    /**
+     * Called each turn by baby rat to try squeaking buffered mine locations to a nearby rat king.
+     * Sends up to 2 locations per squeak for efficiency.
+     *
+     * @return true if any locations were squeaked
+     */
+    public static boolean trySqueakBufferedLocsToKing() throws GameActionException {
+        if (pendingMineCount == 0) {
+            return false;
+        }
+
+        MapLocation myLoc = Robot.rc.getLocation();
+        int myX = myLoc.x, myY = myLoc.y;
+        boolean kingInRange = false;
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            int bitOffset = i * RAT_KING_LOCATION_BITS;
+            int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
+            int encodedLoc = combined >> RAT_KING_INFO_BITS;
+
+            int kx = (encodedLoc >> 6) & 0x3F;
+            int ky = encodedLoc & 0x3F;
+            if (kx >= 60 || ky >= 60) continue;
+
+            int dx = kx - myX, dy = ky - myY;
+            if (dx * dx + dy * dy <= SQUEAK_TO_KING_RANGE_SQ) {
+                kingInRange = true;
+                break;
+            }
+        }
+
+        if (!kingInRange) {
+            return false;
+        }
+
+        // Get up to 2 locations from buffer
+        int loc1 = pendingMineLocsForKing[--pendingMineCount];
+        int loc2 = NULL_TAGGED_LOCATION_INT;
+        if (pendingMineCount > 0) {
+            loc2 = pendingMineLocsForKing[--pendingMineCount];
+        }
+
+        // Pack and squeak
+        int packed = packDualTaggedLocations(loc1, loc2);
+        if (Robot.rc.squeak(packed)) {
+            return true;
+        } else {
+            pendingMineLocsForKing[pendingMineCount++] = loc1;
+            if (loc2 != NULL_TAGGED_LOCATION_INT) {
+                pendingMineLocsForKing[pendingMineCount++] = loc2;
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Processes a dual-location squeak for rat kings.
+     * Extracts both locations and processes each one efficiently.
+     * Bytecode optimized: inline unpacking, no array allocation, direct MapData checks.
+     *
+     * @param packedSqueak The packed 32-bit squeak containing up to 2 locations
+     */
+    public static void processDualLocationSqueak(int packedSqueak) throws GameActionException {
+        int taggedLoc1 = packedSqueak & 0x1FFF;
+        int taggedLoc2 = (packedSqueak >> 13) & 0x1FFF;
+
+        processTaggedLocInt(taggedLoc1);
+        processTaggedLocInt(taggedLoc2);
+    }
+
+    /**
+     * Processes a single tagged location int from a squeak.
+     * Bytecode optimized: inline decoding, direct MapData deduplication.
+     */
+    private static void processTaggedLocInt(int taggedLocInt) throws GameActionException {
+        int locationInt = taggedLocInt >> TAG_BITS;
+
+        if (locationInt >= 0xFFC) return;
+
+        int x = (locationInt >> 6) & 0x3F;
+        int y = locationInt & 0x3F;
+        if (x >= 60 || y >= 60) return;
+
+        int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
+
+        if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
+            MapLocation mapLoc = new MapLocation(x, y);
+
+            if (!MapData.hasCheeseMine(mapLoc)) {
+                MapData.addCheeseMine(mapLoc);
+                addTaggedLoc(mapLoc, LocationType.CHEESE_MINE);
+            }
+        }
     }
 
     //endregion
@@ -348,6 +435,24 @@ public class Comms {
     }
 
     /**
+     * Reads raw tagged location int from the specified index.
+     * Bytecode optimized: returns raw combined int, -1 if null/invalid.
+     * Caller must decode inline to avoid object allocation.
+     */
+    public static int readTaggedLocRaw(int index) throws GameActionException {
+        if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return -1;
+
+        int bitOffset = RAT_KING_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        int combined = readBits(bitOffset, TAGGED_LOCATION_BITS);
+
+        // Check if location part is null marker
+        int encodedLoc = combined >> TAG_BITS;
+        if (encodedLoc >= 0xFFC) return -1; // 4092+ are invalid (includes NULL_LOCATION_INT = 4095)
+
+        return combined;
+    }
+
+    /**
      * Clears a tagged location slot by writing the null location marker.
      *
      * @param index Index to clear
@@ -374,13 +479,6 @@ public class Comms {
         return -1;
     }
 
-    /**
-     * Adds a new tagged location, finding an empty slot automatically.
-     *
-     * @param loc  Location to add
-     * @param type Type of location
-     * @return The index where it was stored, or -1 if no space
-     */
     public static int addTaggedLoc(MapLocation loc, LocationType type) throws GameActionException {
         int slot = findEmptyTaggedSlot();
         if (slot >= 0) {
@@ -389,12 +487,6 @@ public class Comms {
         return slot;
     }
 
-    /**
-     * Gets the first tagged location of a specific type.
-     *
-     * @param type The type to search for
-     * @return The location, or null if not found
-     */
     public static MapLocation getFirstLocOfType(LocationType type) throws GameActionException {
         for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
             TaggedLocation tagged = readTaggedLoc(i);
@@ -405,13 +497,6 @@ public class Comms {
         return null;
     }
 
-    /**
-     * Gets the closest tagged location of a specific type.
-     *
-     * @param from Location to measure from
-     * @param type The type to search for
-     * @return The closest location of that type, or null if none found
-     */
     public static MapLocation getClosestLocOfType(MapLocation from, LocationType type) throws GameActionException {
         MapLocation closest = null;
         int closestDist = Integer.MAX_VALUE;
@@ -430,12 +515,6 @@ public class Comms {
         return closest;
     }
 
-    /**
-     * Gets all tagged locations of a specific type.
-     *
-     * @param type The type to search for
-     * @return Array of all locations of that type (may contain nulls at end, use count)
-     */
     public static FastIterableLocSet getAllLocsOfType(LocationType type) throws GameActionException {
         FastIterableLocSet result = new FastIterableLocSet();
         for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
@@ -452,7 +531,8 @@ public class Comms {
     }
 
     public static TaggedLocation intToTaggedLocation(int loc) {
-        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS), LocationType.values()[loc & ((1 << TAG_BITS) - 1)]);
+        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS),
+            LocationType.values()[loc & ((1 << TAG_BITS) - 1)]);
     }
 
     //endregion
@@ -462,10 +542,6 @@ public class Comms {
     /**
      * Writes a value to the bit buffer at the specified bit offset.
      * Handles writing across slot boundaries automatically.
-     *
-     * @param bitOffset Starting bit position (0-639)
-     * @param numBits   Number of bits to write (1-20)
-     * @param value     The value to write
      */
     private static void writeBits(int bitOffset, int numBits, int value) throws GameActionException {
         int bitsRemaining = numBits;
@@ -501,10 +577,6 @@ public class Comms {
     /**
      * Reads a value from the bit buffer at the specified bit offset.
      * Handles reading across slot boundaries automatically.
-     *
-     * @param bitOffset Starting bit position (0-639)
-     * @param numBits   Number of bits to read (1-20)
-     * @return The value read
      */
     private static int readBits(int bitOffset, int numBits) throws GameActionException {
         int result = 0;
@@ -573,3 +645,4 @@ public class Comms {
         return MAX_TAGGED_LOCATIONS;
     }
 }
+

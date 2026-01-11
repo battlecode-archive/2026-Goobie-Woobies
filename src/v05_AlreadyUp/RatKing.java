@@ -9,19 +9,18 @@ import v05_AlreadyUp.UnitModules.*;
  */
 public class RatKing extends Robot {
     public enum State {
-        EXPLORING,
-        CHEESING
+        EXPLORING
     }
 
     State currentState;
-    public static MapLocation mineLocation;
 
     // amount of rats we want alive, limits spawning
     public static int maxRatsToHave = 12;
 
     // EXPLORING
-    private MapLocation exploreTarget;
-    private static final boolean useDenseExploration = true; // Toggle between sparse and dense exploration
+    private MapLocation exploreLoc;
+    private MapLocation mineLocation; // Current target cheesemine
+    private static final int TARGET_DISTANCE_FROM_MINE = 5; // Chebyshev distance to maintain from mine
 
     // COMMS
     // Store previous alive bit states to detect if other rat kings flipped their bit
@@ -48,7 +47,8 @@ public class RatKing extends Robot {
     void beforeTurn() throws GameActionException {
         Comms.writeRatKingLocAndFlipAlive();
         checkOtherRatKingsForDeath();
-        handleSqueaks();
+
+        Comms.processAllSqueaks();
     }
 
     /**
@@ -60,6 +60,13 @@ public class RatKing extends Robot {
     void afterTurn() throws GameActionException {
         if (Robot.rc.isActionReady() && Robot.estimatedMaxRats < maxRatsToHave) {
             BuildManager.tryBuildRatAround();
+        }
+
+        // Use spare bytecode to gradually initialize tagged location slots
+        // This prevents sync issues where 0-initialized slots look like valid data
+        int spareBytecode = Clock.getBytecodesLeft() - 500;
+        if (spareBytecode > 500) {
+            Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
         }
     }
 
@@ -77,7 +84,7 @@ public class RatKing extends Robot {
                 continue;
             }
 
-            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
             int previousAlive = otherRatKingPreviousAlive[i];
 
             // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
@@ -100,96 +107,139 @@ public class RatKing extends Robot {
     public void turn() throws GameActionException {
         switch (decideTurnStartingState()) {
             case EXPLORING -> runExploring();
-            case CHEESING -> runCheesing();
         }
     }
 
     /**
      * Decide whether to stay in current state, or switch to a different state.
-     * <p>
-     * While state transitions are still handled within states themselves, this acts as a global override for
-     * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
      */
     private State decideTurnStartingState() {
-        if (mineLocation == null && currentState == State.CHEESING) {
-            currentState = State.EXPLORING;
-        } else if (mineLocation != null && currentState == State.EXPLORING) {
-            currentState = State.CHEESING;
-        }
         return currentState;
     }
 
     //region STATE METHODS
 
-    public void runCheesing() throws GameActionException {
-        if (mineLocation == null) {
-            System.err.println("mineLocation somehow null when entering CHEESING state.");
-            currentState = State.EXPLORING;
-            return;
+    /**
+     * Exploring state: Find a cheesemine, move to Chebyshev distance 5 from it, then sit there.
+     */
+    public void runExploring() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+
+        // figure out the closest cheese mine to go to
+        // mapdata should have it, since it gets cheese mines from our vision, as well as if any are in the shared array
+        MapLocation closestCheeseMine = MapData.getClosestCheeseMine(myLoc);
+        if (closestCheeseMine != null) {
+            mineLocation = closestCheeseMine;
         }
 
-        RobotInfo bot = rc.senseRobotAtLocation(mineLocation);
-        // Already occupied
-        if (bot != null && bot.getID() != rc.getID() && bot.getTeam() == rc.getTeam() && bot.getType() == UnitType.RAT_KING) {
-            mineLocation = null;
-            currentState = State.EXPLORING;
-            return;
-        }
+        // If we have a mine location, adjust our distance to it
+        if (mineLocation != null) {
+            int currentDist = Util.chebyshevDistanceTo(myLoc, mineLocation);
 
-        if (!Robot.rc.getLocation().equals(mineLocation)) {
-            MovementManager.fuzzyMove(mineLocation);
-        }
-
-        if (Robot.rc.isActionReady()) {
-            for (var info : MapData.getMapInfos()) {
-                if (info.getCheeseAmount() > 0 && CheeseManager.tryGrabCheese(info.getMapLocation())) {
-                    break;
-                }
+            if (currentDist == TARGET_DISTANCE_FROM_MINE) {
+                // We're at the right distance, mob
+                return;
             }
+
+            // Calculate a position at the correct distance and move towards it
+            MapLocation targetPos = calculatePositionAtDistance(mineLocation, myLoc, TARGET_DISTANCE_FROM_MINE);
+            if (targetPos != null && !myLoc.equals(targetPos)) {
+                MovementManager.bugnavMoveTo(targetPos, true, false);
+            }
+            return;
         }
+
+        // No cheesemine found yet, explore
+        if (exploreLoc == null || rc.canSenseLocation(exploreLoc)) {
+            exploreLoc = chooseNewExploreTarget(myLoc);
+        }
+        MovementManager.bugnavMoveTo(exploreLoc, true, false);
     }
 
-    public void runExploring() throws GameActionException {
-        if (mineLocation != null) {
-            currentState = State.CHEESING;
-            if (!Robot.rc.getLocation().equals(mineLocation)) MovementManager.fuzzyMove(mineLocation);
-        }
+    /**
+     * Calculates a position at the specified Chebyshev distance from the mine.
+     * The position is chosen in the direction from the mine toward the rat king's current location.
+     *
+     * @param mineLoc        The location of the cheesemine
+     * @param myLoc          The rat king's current location
+     * @param targetDistance The target Chebyshev distance
+     * @return A MapLocation at the target distance from the mine, or null if invalid
+     */
+    private MapLocation calculatePositionAtDistance(MapLocation mineLoc, MapLocation myLoc, int targetDistance) {
+        // Calculate direction from mine to current position
+        int dx = myLoc.x - mineLoc.x;
+        int dy = myLoc.y - mineLoc.y;
 
-        for (var info : MapData.getMapInfos()) {
-            if (info.hasCheeseMine()) {
-                RobotInfo bot = rc.senseRobotAtLocation(info.getMapLocation());
-                if (bot == null || !(bot.getTeam() == rc.getTeam() && bot.getType() == UnitType.RAT_KING)) {
-                    mineLocation = info.getMapLocation();
-                    MovementManager.fuzzyMove(mineLocation);
-                    currentState = State.CHEESING;
-                    return;
+        int targetX, targetY;
+
+        if (dx == 0 && dy == 0) {
+            // We're on the mine, pick a direction (north)
+            targetX = mineLoc.x;
+            targetY = mineLoc.y + targetDistance;
+        } else {
+            // Normalize direction: scale so max(|dx|, |dy|) = targetDistance
+            int maxAbs = Math.max(Math.abs(dx), Math.abs(dy));
+
+            if (maxAbs > 0) {
+                // Calculate normalized direction preserving the ratio
+                targetX = (dx * targetDistance + maxAbs / 2) / maxAbs; // Round to nearest
+                targetY = (dy * targetDistance + maxAbs / 2) / maxAbs;
+
+                // Ensure Chebyshev distance is exactly targetDistance
+                int targetMaxAbs = Math.max(Math.abs(targetX), Math.abs(targetY));
+                if (targetMaxAbs != targetDistance) {
+                    // Adjust to exactly targetDistance
+                    if (Math.abs(targetX) > Math.abs(targetY)) {
+                        targetX = Integer.signum(targetX) * targetDistance;
+                        targetY = 0;
+                    } else if (Math.abs(targetY) > Math.abs(targetX)) {
+                        targetY = Integer.signum(targetY) * targetDistance;
+                        targetX = 0;
+                    } else {
+                        // Equal, make it diagonal
+                        targetX = Integer.signum(targetX) * targetDistance;
+                        targetY = Integer.signum(targetY) * targetDistance;
+                    }
                 }
+
+                targetX += mineLoc.x;
+                targetY += mineLoc.y;
+            } else {
+                // Fallback (shouldn't happen)
+                targetX = mineLoc.x;
+                targetY = mineLoc.y + targetDistance;
             }
         }
 
-        if (exploreTarget == null || rc.canSenseLocation(exploreTarget)) {
-            exploreTarget = chooseNewExploreTarget(rc.getLocation());
+        MapLocation target = new MapLocation(targetX, targetY);
+
+        // Ensure target is on the map
+        if (!rc.onTheMap(target)) {
+            // If target is off map, try to find a valid position at target distance
+            // Try all 8 directions
+            Direction[] allDirs = new Direction[]{
+                Direction.NORTH, Direction.NORTHEAST, Direction.EAST, Direction.SOUTHEAST,
+                Direction.SOUTH, Direction.SOUTHWEST, Direction.WEST, Direction.NORTHWEST
+            };
+
+            for (Direction dir : allDirs) {
+                MapLocation candidate = mineLoc;
+                for (int i = 0; i < targetDistance; i++) {
+                    candidate = candidate.add(dir);
+                }
+                if (rc.onTheMap(candidate) && Util.chebyshevDistanceTo(mineLoc, candidate) == targetDistance) {
+                    return candidate;
+                }
+            }
+            // Fallback: clamp to map bounds
+            return new MapLocation(
+                Math.max(0, Math.min(Robot.W - 1, targetX)),
+                Math.max(0, Math.min(Robot.H - 1, targetY))
+            );
         }
-        MovementManager.bugnavMoveTo(exploreTarget, true, false);
+
+        return target;
     }
 
     //endregion
-
-    public void handleSqueaks() throws GameActionException {
-        int count = Comms.readSqueaksCount();
-        for (int i = 0; i < count; i++) {
-            int squeak = Comms.getSqueakAt(i);
-            Comms.TaggedLocation loc = Comms.intToTaggedLocation(squeak);
-            if (loc.type() == Comms.LocationType.CHEESE_MINE) {
-                MapLocation mapLoc = loc.location();
-                MapData.addCheeseMine(mapLoc);
-                if (!Comms.getAllLocsOfType(Comms.LocationType.CHEESE_MINE).contains(mapLoc)) {
-                    Comms.addTaggedLoc(mapLoc, Comms.LocationType.CHEESE_MINE);
-                }
-                if (mineLocation == null || Util.chebyshevDistanceTo(rc.getLocation(), mineLocation) > Util.chebyshevDistanceTo(rc.getLocation(), mapLoc)) {
-                    mineLocation = mapLoc;
-                }
-            }
-        }
-    }
 }

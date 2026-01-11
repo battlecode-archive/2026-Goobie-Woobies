@@ -46,22 +46,21 @@ public class CheeseManager {
 
     /**
      * Finds the nearest cheese within vision range.
+     * Also handles mine discovery: buffers for rat king reporting and squeaks to nearby units.
      * @return The location of the nearest cheese, or null if none found
      */
     public static MapLocation findNearestCheese() {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation nearest = null;
         int minDist = Integer.MAX_VALUE;
-        boolean reportedMine = false;
 
         for (MapInfo info : MapData.getMapInfos()) {
             if (info.hasCheeseMine()) {
                 MapLocation mineLoc = info.getMapLocation();
                 registerCheeseMine(mineLoc); // Track discovered mines for cache
-                if (!reportedMine && Comms.trySqueakMineLoc(mineLoc)) {
-                    reportedMine = true;
-                    Debug.addIndicatorString("REPORTED MINE LOCATION!!!");
-                }
+                
+                // Add to pending buffer (also squeaks immediately for nearby rats)
+                Comms.addMineToPendingBuffer(mineLoc);
             }
             if (info.getCheeseAmount() > 0) {
                 MapLocation loc = info.getMapLocation();

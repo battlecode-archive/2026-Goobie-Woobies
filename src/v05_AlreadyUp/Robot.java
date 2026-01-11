@@ -70,7 +70,11 @@ public abstract class Robot {
 
     public void generalBeforeTurn() throws GameActionException {
         MapData.updateTurn();
-        // Skip symmetry checking on turn 0 and 1 to save bytecode
+        if (turnCount > 3) {
+//            Debug.println("Bytecode before sync:" + Clock.getBytecodeNum());
+            MapData.syncTaggedLocationsFromComms();
+//            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
+        }
         if (turnCount > 0) {
             Symmetry.update();
         }

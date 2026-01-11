@@ -74,7 +74,6 @@ public class MapData {
     public static final int TEAM_B = 1;
     public static final int TEAM_NEUTRAL = 2;
 
-    // Blank RobotInfo for carrying rat
     private static final RobotInfo BLANK_CARRYING_RAT = new RobotInfo(-1, Team.NEUTRAL, UnitType.BABY_RAT, 5,
         new MapLocation(0, 0), Direction.NORTH, 1, 0, null);
 
@@ -102,7 +101,6 @@ public class MapData {
 
     //region ============= UPDATE METHODS =============
 
-    // Empty arrays for when caches are null
     private static final RobotInfo[] EMPTY_ROBOT_ARRAY = new RobotInfo[0];
     private static final MapInfo[] EMPTY_MAPINFO_ARRAY = new MapInfo[0];
 
@@ -186,12 +184,10 @@ public class MapData {
     }
 
     /**
-     * Updates only the cat cache.
-     * Ultra-lightweight for kiting - only senses neutral team (cats).
+     * Updates only the cat cache. Ultra-lightweight for kiting.
      * ~Cost: 1 sense call (filtered) + O(cats) iteration
      */
     public static void updateCatsOnly() throws GameActionException {
-        // Cats are on Team.NEUTRAL
         RobotInfo[] nearbyNeutral = Robot.rc.senseNearbyRobots(-1, Team.NEUTRAL);
 
         int catCount = 0;
@@ -234,8 +230,8 @@ public class MapData {
 
             persistentMap[x][y] |= SEEN_BIT;
 
-            if (mi.hasCheeseMine() && (persistentMap[x][y] & CHEESE_MINE_BIT) == 0) {
-                persistentMap[x][y] |= CHEESE_MINE_BIT;
+            if (mi.hasCheeseMine()) {
+                addCheeseMineToCache(mloc);
             }
 
             if (!mi.isPassable() && (persistentMap[x][y] & WALL_BIT) == 0) {
@@ -264,14 +260,6 @@ public class MapData {
         cachedMapInfos = Robot.rc.senseNearbyMapInfos();
     }
 
-    /**
-     * Stores the robot's data in the semi-persistent map. Used by updateTurn() to store the robot's data.
-     *
-     * @param x     The x coordinate of the robot.
-     * @param y     The y coordinate of the robot.
-     * @param bot   The robot's info.
-     * @param round The round number.
-     */
     private static void storeSemiRobot(int x, int y, RobotInfo bot, int round) {
         int type = encodeRobotType(bot.type);
         int team = encodeTeam(bot.team);
@@ -340,12 +328,101 @@ public class MapData {
         return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
     }
 
+    // Cache of known cheese mines - avoids O(W*H) scan
+    private static final MapLocation[] knownCheeseMines = new MapLocation[20];
+    private static int knownCheeseMineCount = 0;
+
     public static boolean hasCheeseMine(MapLocation loc) {
         return (persistentMap[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
     }
 
+    /**
+     * Adds cheese mine to persistent map and cache.
+     */
     public static void addCheeseMine(MapLocation loc) {
-        persistentMap[loc.x][loc.y] |= CHEESE_MINE_BIT | SEEN_BIT;
+        addCheeseMineToCache(loc);
+    }
+
+    /**
+     * Internal: adds cheese mine to cache if not already known.
+     */
+    private static void addCheeseMineToCache(MapLocation loc) {
+        int x = loc.x;
+        int y = loc.y;
+        if ((persistentMap[x][y] & CHEESE_MINE_BIT) == 0) {
+            persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
+            if (knownCheeseMineCount < knownCheeseMines.length) {
+                knownCheeseMines[knownCheeseMineCount++] = loc;
+            }
+        }
+    }
+
+    /**
+     * Gets the closest cheesemine from cached cheese mine locations.
+     * Uses Chebyshev distance for consistency with RatKing behavior.
+     */
+    public static MapLocation getClosestCheeseMine(MapLocation from) {
+        if (knownCheeseMineCount == 0) return null;
+
+        MapLocation closest = null;
+        int minDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < knownCheeseMineCount; i++) {
+            MapLocation mineLoc = knownCheeseMines[i];
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        return closest;
+    }
+
+    // Track last synced index to avoid re-reading slots we've already processed
+    private static int lastSyncedTaggedIndex = 0;
+
+    /**
+     * Syncs tagged locations from Comms into persistent map data.
+     * Optimized: only reads new slots, early termination, inline decoding to avoid object allocation.
+     * Skips syncing if tagged locations haven't been initialized yet (to avoid reading garbage data).
+     */
+    public static void syncTaggedLocationsFromComms() throws GameActionException {
+        // Skip syncing until first rat king has finished initializing tagged loc slots
+        if (!Comms.isTaggedLocsInitialized()) {
+            return;
+        }
+
+        int maxSlots = Comms.getMaxTaggedLocations();
+        int consecutiveEmpty = 0;
+
+        for (int i = lastSyncedTaggedIndex; i < maxSlots; i++) {
+            // Inline read to avoid TaggedLocation record allocation
+            int combined = Comms.readTaggedLocRaw(i);
+            if (combined == -1) {
+                consecutiveEmpty++;
+                if (consecutiveEmpty >= 2) break;
+                continue;
+            }
+
+            consecutiveEmpty = 0;
+            lastSyncedTaggedIndex = i + 1;
+
+            // Inline decode (avoids LocationType.values() array creation)
+            int typeOrdinal = combined & 1; // TAG_BITS = 1
+            int encodedLoc = combined >> 1;
+            int x = (encodedLoc >> 6) & 0x3F;
+            int y = encodedLoc & 0x3F;
+
+            if (x >= 60 || y >= 60) continue; // null/invalid
+
+            MapLocation loc = new MapLocation(x, y);
+            if (typeOrdinal == 1) { // CHEESE_MINE ordinal
+                addCheeseMine(loc);
+            } else { // WALL ordinal = 0
+                addWall(loc);
+            }
+        }
     }
 
     public static boolean isWall(MapLocation loc) {
@@ -457,17 +534,17 @@ public class MapData {
             | (((long) y & PACK_COORD_MASK) << PACK_Y_SHIFT);
     }
 
-    /** Extract x from packed entry. */
     public static int semiEntryX(long entry) {
         return (int) ((entry >> PACK_X_SHIFT) & PACK_COORD_MASK);
     }
 
-    /** Extract y from packed entry. */
     public static int semiEntryY(long entry) {
         return (int) ((entry >> PACK_Y_SHIFT) & PACK_COORD_MASK);
     }
 
-    /** Extract the raw semiPersistentMap data from packed entry. */
+    /**
+     * Extract the raw semiPersistentMap data from packed entry.
+     */
     public static long semiEntryData(long entry) {
         return entry & PACK_DATA_MASK;
     }
@@ -475,14 +552,16 @@ public class MapData {
     /**
      * Precomputed offsets for radiusSq=17 (very common query radius).
      * Contains all (dx,dy) integer pairs where dx*dx+dy*dy <= 17.
-     *
+     * <p>
      * Using this avoids scanning a bounding box + computing distSq per tile.
      */
-    private static final byte[] DX_R17 = new byte[] {
-        -4,-4,-4,-3,-3,-3,-3,-3,-2,-2,-2,-2,-2,-2,-2,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,3,3,3,3,3,4,4,4
+    private static final byte[] DX_R17 = new byte[]{
+        -4, -4, -4, -3, -3, -3, -3, -3, -2, -2, -2, -2, -2, -2, -2, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 0, 0, 0, 0
+        , 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 4, 4, 4
     };
-    private static final byte[] DY_R17 = new byte[] {
-        -1,0,1,-2,-1,0,1,2,-3,-2,-1,0,1,2,3,-4,-3,-2,-1,0,1,2,3,4,-4,-3,-2,-1,0,1,2,3,4,-4,-3,-2,-1,0,1,2,3,4,-3,-2,-1,0,1,2,3,-2,-1,0,1,2,-1,0,1
+    private static final byte[] DY_R17 = new byte[]{
+        -1, 0, 1, -2, -1, 0, 1, 2, -3, -2, -1, 0, 1, 2, 3, -4, -3, -2, -1, 0, 1, 2, 3, 4, -4, -3, -2, -1, 0, 1, 2, 3,
+        4, -4, -3, -2, -1, 0, 1, 2, 3, 4, -3, -2, -1, 0, 1, 2, 3, -2, -1, 0, 1, 2, -1, 0, 1
     };
 
     /**
@@ -704,10 +783,9 @@ public class MapData {
 
     /**
      * Closest semi-persistent cat (packed entry), or 0 if none.
-     * (Callers can decide whether to also consult cached vision cats.)
      */
     public static long getSemiClosestCat(MapLocation center) {
-        long[] semiCats = getSemiCats(center, 20); // vision-ish radius
+        long[] semiCats = getSemiCats(center, 20);
         if (semiCats.length == 0) return 0L;
 
         int cx = center.x;
