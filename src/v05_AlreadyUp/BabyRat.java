@@ -63,8 +63,6 @@ public class BabyRat extends Robot {
     private long[] cachedSemiEnemyRats = null;
     private int cachedSemiEnemyRatsRound = -1;
 
-    public boolean needaGoHomeCuzIKnowSymm = false;
-
     //endregion
 
     //region ============= CONSTRUCTOR =============
@@ -172,9 +170,7 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 4: If we know the symmetry, and the global shared array doesn't say what symmetry it is yet
-
-        // PRIORITY 5: Check for visible enemy rats first (cheap)
+        // PRIORITY 4: Check for visible enemy rats first (cheap)
         RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
         if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
