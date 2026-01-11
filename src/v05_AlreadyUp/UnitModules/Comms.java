@@ -81,6 +81,10 @@ public class Comms {
     // Track squeaks we've processed to avoid duplicates
     private static final FastIntSet processedSqueaks = new FastIntSet();
 
+    // Track previous alive bit states for each rat king to detect if they flipped
+    // -1 = never seen, 0 = bit was 0 last turn, 1 = bit was 1 last turn
+    private static final int[] previousAliveBits = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
             assignRatKingIndex();
@@ -230,9 +234,39 @@ public class Comms {
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
     }
 
+    /**
+     * Checks if a rat king is alive by comparing bit state across turns.
+     * If the bit flipped from last turn, the rat king is alive.
+     * If the bit is the same as last turn (and we've seen it before), the rat king is dead.
+     */
     public static boolean isRatKingAlive(int index) throws GameActionException {
-        TaggedRatKingLocation tagged = readTaggedRatKingLoc(index);
-        return tagged != null && tagged.info() == RatKingLocInfo.ALIVE_INDICATOR;
+        if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS) return false;
+
+        int bitOffset = index * RAT_KING_LOCATION_BITS;
+        int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
+        int currentBit = combined & ((1 << RAT_KING_INFO_BITS) - 1);
+
+        int encodedLoc = combined >> RAT_KING_INFO_BITS;
+        if (encodedLoc == Util.NULL_LOCATION_INT || encodedLoc >= 0xFFC) {
+            previousAliveBits[index] = -1;
+            return false;
+        }
+
+        int previousBit = previousAliveBits[index];
+
+        if (previousBit == -1) {
+            previousAliveBits[index] = currentBit;
+            return true;
+        }
+
+        // aliiiiiiiiiiiiiiiiiveeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+        if (currentBit != previousBit) {
+            previousAliveBits[index] = currentBit;
+            return true;
+        }
+
+        // DDDDDDDDEEEEEEEEEEEAAAAAAAAAAADDDDDDDDDDDDDDDDDDD
+        return false;
     }
 
     public static void clearRatKingSlot(int index) throws GameActionException {
