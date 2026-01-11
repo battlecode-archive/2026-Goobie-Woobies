@@ -47,6 +47,8 @@ public class RatKing extends Robot {
     void beforeTurn() throws GameActionException {
         Comms.writeRatKingLocAndFlipAlive();
         checkOtherRatKingsForDeath();
+
+        Comms.processAllSqueaks();
     }
 
     /**
@@ -66,10 +68,6 @@ public class RatKing extends Robot {
         if (spareBytecode > 500) {
             Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
         }
-
-        // Update our location at end of turn so baby rats see fresh position data
-        // (We also update at start of turn for alive bit flipping, don't wanna bytecode then people think we dead (but that might happen anyway if we bytecode, idk))
-        Comms.writeRatKingLocation();
     }
 
     /**

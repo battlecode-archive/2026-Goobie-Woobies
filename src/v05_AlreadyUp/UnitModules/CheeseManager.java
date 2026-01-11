@@ -47,7 +47,6 @@ public class CheeseManager {
     /**
      * Finds the nearest cheese within vision range.
      * Also handles mine discovery: buffers for rat king reporting and squeaks to nearby units.
-     * Only buffers NEW mines (not already in MapData) to save bytecode.
      * @return The location of the nearest cheese, or null if none found
      */
     public static MapLocation findNearestCheese() {
@@ -58,10 +57,10 @@ public class CheeseManager {
         for (MapInfo info : MapData.getMapInfos()) {
             if (info.hasCheeseMine()) {
                 MapLocation mineLoc = info.getMapLocation();
-                if (!MapData.hasCheeseMine(mineLoc)) {
-                    Comms.addMineToPendingBuffer(mineLoc);
-                    MapData.addCheeseMine(mineLoc);
-                }
+                registerCheeseMine(mineLoc); // Track discovered mines for cache
+                
+                // Add to pending buffer (also squeaks immediately for nearby rats)
+                Comms.addMineToPendingBuffer(mineLoc);
             }
             if (info.getCheeseAmount() > 0) {
                 MapLocation loc = info.getMapLocation();
@@ -73,6 +72,33 @@ public class CheeseManager {
             }
         }
         return nearest;
+    }
+
+    // Cache for known cheese mines - avoids O(W*H) search
+    private static final MapLocation[] knownMines = new MapLocation[20]; // max expected mines
+    private static int knownMineCount = 0;
+
+    /**
+     * Registers a cheese mine location. Call this when a mine is discovered.
+     */
+    public static void registerCheeseMine(MapLocation loc) {
+        // Check if already registered
+        for (int i = 0; i < knownMineCount; i++) {
+            if (knownMines[i].equals(loc)) return;
+        }
+        if (knownMineCount < knownMines.length) {
+            knownMines[knownMineCount++] = loc;
+        }
+    }
+
+    /**
+     * Finds all known cheese mine locations.
+     * @return Array of MapLocations with cheese mines (only includes discovered mines)
+     */
+    public static MapLocation[] getAllCheeseMines() {
+        MapLocation[] result = new MapLocation[knownMineCount];
+        System.arraycopy(knownMines, 0, result, 0, knownMineCount);
+        return result;
     }
 }
 

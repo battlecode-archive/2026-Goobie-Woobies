@@ -103,8 +103,9 @@ public class BabyRat extends Robot {
     void afterTurn() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
 
-        // Try to squeak buffered locations + symm info to nearby rat king
-        Comms.trySqueakBufferedInfoToKing();
+        // Try to squeak buffered mine locations to nearby rat king
+        // Squeaking is separate from action cooldown - can do once per turn
+        Comms.trySqueakBufferedLocsToKing();
 
         // Build cat traps near cats
         for (RobotInfo cat : MapData.getCachedCats()) {

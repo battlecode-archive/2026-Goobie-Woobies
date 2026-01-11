@@ -76,27 +76,9 @@ public abstract class Robot {
             MapData.syncTaggedLocationsFromComms();
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
-        
-        // Check symmetry from shared array first (cheap operation)
-        // If confirmed there, update local state and stop future local checks
-        if (!Symmetry.isKnown()) {
-            int sharedSymm = Comms.readSymmetry();
-            if (sharedSymm != Symmetry.UNKNOWN) {
-                Debug.println("Read confirmed symm from shared array: " + Symmetry.getSymmetryName(sharedSymm));
-                Symmetry.setConfirmedSymmetry(sharedSymm);
-            } else if (turnCount > 0) {
-                // No confirmed symmetry in shared array, do local detection
-                Symmetry.update();
-                // Update pending symm info buffer after local detection (for baby rats to squeak)
-                Comms.updatePendingSymmInfo();
-            }
+        if (turnCount > 0) {
+            Symmetry.update();
         }
-        
-        // Process incoming squeaks
-        // Rat kings: process tagged locations + symm info (to read or write)
-        // Baby rats: process locations + symm info (to read)
-        Comms.processAllSqueaks(rc.getType().isRatKingType());
-        
         calculateRatCountRange();
     }
 

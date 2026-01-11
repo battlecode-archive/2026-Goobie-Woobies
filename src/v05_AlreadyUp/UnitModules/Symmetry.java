@@ -9,11 +9,12 @@ import v05_AlreadyUp.Robot;
 public class Symmetry {
 
     // Symmetry type constants
-    public static final int ROTATIONAL = 0;
-    public static final int VERTICAL = 1;
-    public static final int HORIZONTAL = 2;
+    public static final int ROTATIONAL = 0;  // 180° rotation
+    public static final int VERTICAL = 1;    // Mirror across vertical axis
+    public static final int HORIZONTAL = 2;  // Mirror across horizontal axis
     public static final int UNKNOWN = -1;
 
+    // Map dimensions (cached from Robot for convenience)
     private static int W, H;
 
     // Middle coordinates (for even-width maps, these are the two center columns/rows)
@@ -81,12 +82,12 @@ public class Symmetry {
         if (symmetry != UNKNOWN) {
             return;
         }
-
+        
         // Skip early turns to save bytecode for more important things
         if (Robot.rc.getRoundNum() <= 1) {
             return;
         }
-
+        
         // Skip if low on bytecode
         if (Clock.getBytecodesLeft() < 5000) {
             return;
@@ -356,12 +357,8 @@ public class Symmetry {
     /**
      * Try to determine the symmetry after a symmetry type is broken.
      * If only one symmetry type remains unbroken, we know that's the correct one.
-     * 
-     * @return true if symmetry was determined, false otherwise
      */
-    public static boolean tryDetermineSymmetry() {
-        if (symmetry != UNKNOWN) return true;
-        
+    private static void tryDetermineSymmetry() {
         int unbrokenCount = 0;
         int lastUnbroken = UNKNOWN;
 
@@ -375,80 +372,7 @@ public class Symmetry {
         if (unbrokenCount == 1) {
             symmetry = lastUnbroken;
             Debug.println("*** SYMMETRY CONFIRMED: " + getSymmetryName(symmetry) + " ***");
-            return true;
         }
-        return false;
-    }
-    
-    /**
-     * Mark a specific symmetry type as ruled out (broken).
-     * Used when receiving symmetry info from squeaks or shared array.
-     * 
-     * @param symmetryType The symmetry type to rule out (ROTATIONAL, VERTICAL, or HORIZONTAL)
-     * @return true if this changed anything (wasn't already broken)
-     */
-    public static boolean ruleOut(int symmetryType) {
-        if (symmetryType < 0 || symmetryType > 2) return false;
-        if (symmetryBroken[symmetryType]) return false;
-        
-        symmetryBroken[symmetryType] = true;
-        Debug.println(getSymmetryName(symmetryType) + " symmetry ruled out (external)");
-        return true;
-    }
-    
-    /**
-     * Set the confirmed symmetry directly.
-     * Used when reading confirmed symmetry from shared array.
-     * 
-     * @param confirmedSymmetry The confirmed symmetry type
-     */
-    public static void setConfirmedSymmetry(int confirmedSymmetry) {
-        if (confirmedSymmetry >= ROTATIONAL && confirmedSymmetry <= HORIZONTAL) {
-            symmetry = confirmedSymmetry;
-            // Mark all others as broken
-            for (int i = 0; i < 3; i++) {
-                symmetryBroken[i] = (i != confirmedSymmetry);
-            }
-            Debug.println("*** SYMMETRY SET FROM COMMS: " + getSymmetryName(symmetry) + " ***");
-        }
-    }
-    
-    /**
-     * Get the current broken state as a 3-bit integer.
-     * Bit 0 = rotational broken, Bit 1 = vertical broken, Bit 2 = horizontal broken.
-     * 
-     * @return 3-bit integer representing broken symmetries
-     */
-    public static int getBrokenBits() {
-        int bits = 0;
-        if (symmetryBroken[ROTATIONAL]) bits |= 1;
-        if (symmetryBroken[VERTICAL]) bits |= 2;
-        if (symmetryBroken[HORIZONTAL]) bits |= 4;
-        return bits;
-    }
-    
-    /**
-     * Apply broken bits from external source (squeak or comms).
-     * Only marks symmetries as broken, never un-breaks them.
-     * 
-     * @param brokenBits 3-bit integer where bit 0=rotational, bit 1=vertical, bit 2=horizontal
-     * @return true if any new information was learned
-     */
-    public static boolean applyBrokenBits(int brokenBits) {
-        boolean changed = false;
-        if ((brokenBits & 1) != 0 && !symmetryBroken[ROTATIONAL]) {
-            symmetryBroken[ROTATIONAL] = true;
-            changed = true;
-        }
-        if ((brokenBits & 2) != 0 && !symmetryBroken[VERTICAL]) {
-            symmetryBroken[VERTICAL] = true;
-            changed = true;
-        }
-        if ((brokenBits & 4) != 0 && !symmetryBroken[HORIZONTAL]) {
-            symmetryBroken[HORIZONTAL] = true;
-            changed = true;
-        }
-        return changed;
     }
 
     /**

@@ -4,7 +4,7 @@ import battlecode.common.*;
 
 public class Debug {
     static final boolean VERBOSE = true;
-    public static final boolean FAIL_FAST = true; // might want to set false before we submit for important submissions
+    public static final boolean FAIL_FAST = true;
     public static final boolean INFO = true;
     public static final boolean INDICATORS = true;
     public static final boolean PATHING = true;
