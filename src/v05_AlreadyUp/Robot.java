@@ -1,13 +1,11 @@
 package v05_AlreadyUp;
 
-import java.util.ArrayList;
 import java.util.Random;
 
 import battlecode.common.*;
 import v05_AlreadyUp.Movement.MovementManager;
 import v05_AlreadyUp.UnitModules.Comms;
 import v05_AlreadyUp.UnitModules.MapData;
-import v05_AlreadyUp.UnitModules.Symmetry;
 
 /**
  * Base class for all game units.
@@ -64,7 +62,6 @@ public abstract class Robot {
 
         MovementManager.init(clockwisePriority);
         MapData.init();
-        Symmetry.init();
         Comms.init();
     }
 
@@ -75,9 +72,7 @@ public abstract class Robot {
             MapData.syncTaggedLocationsFromComms();
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
-        if (turnCount > 1) {
-            Symmetry.update();
-        }
+
         calculateRatCountRange();
     }
 

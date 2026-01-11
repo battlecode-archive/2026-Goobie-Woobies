@@ -17,8 +17,8 @@ import java.util.ArrayList;
  * <p>
  * Memory Layout:
  * [0-64]   : 5 Rat King locations (12 bits location + RAT_KING_INFO_BITS info each = 65 bits)
- * [65-66]  : Symmetry type (2 bits)
- * [67-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
+ * [65-67]  : Symmetry (3 bits) (one bit per symmetry type disqualified)
+ * [68-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
  * <p>
  */
 public class Comms {
@@ -27,8 +27,9 @@ public class Comms {
 
     // bits for a maploc (6 for each coord)
     private static final int LOCATION_BITS = 12;
-    // bits for symmetry type
-    private static final int SYMMETRY_BITS = 2;
+    // symmetry bits
+    // 3 bits: one for each symmetry type (rotational, vertical, horizontal) being disqualified
+    private static final int SYMMETRY_BITS = 3;
 
     // types of info stored with rat king locations. Num entries determines how many bits used
     public enum RatKingLocInfo {
@@ -39,7 +40,7 @@ public class Comms {
     private static final int RAT_KING_INFO_BITS = Util.bitsNeeded(RatKingLocInfo.values().length);
     // bits per rat king location (location + info)
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_INFO_BITS;
-    // bit offset where rat king section ends (5 rat kings * 13 bits + 2 symmetry = 67)
+    // bit offset where rat king section ends (5 rat kings * 13 bits + 3 reserved = 68)
     private static final int RAT_KING_SECTION_END =
         GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
 
@@ -676,21 +677,6 @@ public class Comms {
     }
 
     // ============= DEBUG/INFO METHODS =============
-
-    /**
-     * Returns info about the comms layout for debugging.
-     */
-    public static String getLayoutInfo() {
-        return String.format(
-            "Comms Layout: %d total bits, Rat Kings: 0-%d (%d bits each = %d loc + %d info), " +
-                "Tagged: %d-%d (%d bits each = %d loc + %d tag), Max tagged: %d, Types: %d",
-            TOTAL_BITS,
-            RAT_KING_SECTION_END - 1, RAT_KING_LOCATION_BITS, LOCATION_BITS, RAT_KING_INFO_BITS,
-            RAT_KING_SECTION_END, TOTAL_BITS - 1,
-            TAGGED_LOCATION_BITS, LOCATION_BITS, TAG_BITS,
-            MAX_TAGGED_LOCATIONS, LocationType.values().length
-        );
-    }
 
     /**
      * Gets the maximum number of tagged locations that can be stored.
