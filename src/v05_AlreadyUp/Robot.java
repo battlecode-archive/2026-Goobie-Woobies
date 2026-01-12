@@ -73,6 +73,7 @@ public abstract class Robot {
         if (turnCount > 3) {
 //            Debug.println("Bytecode before sync:" + Clock.getBytecodeNum());
             MapData.syncTaggedLocationsFromComms();
+            MapData.registerRecentSqueaks();
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
         if (turnCount > 1) {
@@ -274,6 +275,25 @@ public abstract class Robot {
                 }
             }
             rc.attack(loc);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean tryTurn(Direction dir) throws GameActionException {
+        if (rc.getDirection() == dir) {
+            return true;
+        }
+        if (rc.canTurn()) {
+            rc.turn(dir);
+            return true;
+        }
+        return false;
+    }
+
+    public boolean tryCarry(MapLocation loc) throws GameActionException {
+        if (rc.canCarryRat(loc)) {
+            rc.carryRat(loc);
             return true;
         }
         return false;

@@ -402,7 +402,7 @@ public class Util {
         MapLocation myLoc = Robot.rc.getLocation();
         if (myLoc.distanceSquaredTo(victim.location) > 2) {
             System.err.printf("Distance to victim at position %d, %d too far.\n", victim.location.x, victim.location.y);
-            return Direction.CENTER;
+            return null;
         }
 
         int dx = myLoc.x - victim.location.x;

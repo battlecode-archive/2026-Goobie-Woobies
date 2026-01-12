@@ -87,7 +87,7 @@ public class BabyRat extends Robot {
     @Override
     public void turn() throws GameActionException {
         decideTurnStartingState();
-
+        Debug.addIndicatorString(String.format("Starting:%s", currentState.name));
         switch (currentState) {
             case EXPLORING -> runExploring();
             case CHEESING -> runCheesing();
@@ -106,6 +106,7 @@ public class BabyRat extends Robot {
         // Try to squeak buffered mine locations to nearby rat king
         // Squeaking is separate from action cooldown - can do once per turn
         Comms.trySqueakBufferedLocsToKing();
+        rc.squeak(0);
 
         // Build cat traps near cats
         for (RobotInfo cat : MapData.getCachedCats()) {
@@ -270,7 +271,7 @@ public class BabyRat extends Robot {
         // First check cached enemy baby rats
         RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
         RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation():null;
+        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
@@ -287,7 +288,6 @@ public class BabyRat extends Robot {
             if (enemyRatsPacked.length > 0) {
                 int bestIdx = -1;
                 int bestDist = Integer.MAX_VALUE;
-                int lowestHealth = Integer.MAX_VALUE;
                 int mx = myLoc.x;
                 int my = myLoc.y;
                 for (int i = 0; i < enemyRatsPacked.length; i++) {
@@ -320,10 +320,23 @@ public class BabyRat extends Robot {
             if (rc.canCarryRat(nearestEnemy)) {
                 rc.carryRat(nearestEnemy);
             } else {
-
-                // Move toward enemy
-                MovementManager.bugnavMoveTo(nearestEnemy, true, true);
+                Direction flankingMove = Util.determineVunerableRatAngle(nearestEnemyInfo);
+                MovementManager.fuzzyMove(flankingMove);
+                if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
+                    if (!rc.canCarryRat(nearestEnemy)) {
+                        tryTurn(rc.getLocation().directionTo(nearestEnemy));
+                    }
+                    if (tryCarry(nearestEnemy)) {
+                        currentState = State.CARRYING_RAT;
+                        Debug.addIndicatorString("->CR");
+                        return;
+                    }
+                }
             }
+        }
+
+        if (MapData.nearbyFriendCount() >= cachedEnemyRats.length) {
+            MovementManager.fuzzyMove(nearestEnemy);
         }
 
         // Attack if possible
@@ -415,9 +428,13 @@ public class BabyRat extends Robot {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation closestKing = Comms.getClosestRatKing(myLoc);
         assert closestKing != null;
-
-        if (Robot.rc.canTransferCheese(closestKing, Robot.rc.getRawCheese())) {
-            Robot.rc.transferCheese(closestKing, Robot.rc.getRawCheese());
+        Direction dirFromKing = closestKing.directionTo(myLoc);
+        MapLocation closestPartOfKingWithinVision = closestKing.add(dirFromKing);
+        if (rc.getDirection() != dirFromKing.opposite()) {
+            closestPartOfKingWithinVision = closestPartOfKingWithinVision.add(rc.getDirection());
+        }
+        if (Robot.rc.canTransferCheese(closestPartOfKingWithinVision, Robot.rc.getRawCheese())) {
+            Robot.rc.transferCheese(closestPartOfKingWithinVision, Robot.rc.getRawCheese());
             Debug.addIndicatorString("->EX");
             currentState = State.EXPLORING;
         } else {

@@ -229,8 +229,8 @@ public class Comms {
             flippedInfoBit = currentInfoBit ^ 1;
         }
 
-        if (Robot.rc.getID() == 1)
-            Debug.println("flipped bit:" + flippedInfoBit);
+//        if (Robot.rc.getID() == 1)
+//            Debug.println("flipped bit:" + flippedInfoBit);
 
         // Write location and flipped bit
         int encodedLoc = Util.locationToInt(myLoc);
@@ -407,6 +407,10 @@ public class Comms {
             }
             return false;
         }
+    }
+
+    public static boolean trySqueakLocation(MapLocation loc) {
+        return Robot.rc.squeak(Util.locationToInt(loc));
     }
 
     /**

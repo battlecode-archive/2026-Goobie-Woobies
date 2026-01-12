@@ -3,6 +3,7 @@ package v05_AlreadyUp.UnitModules;
 import battlecode.common.*;
 import v05_AlreadyUp.Constants;
 import v05_AlreadyUp.Debug;
+import v05_AlreadyUp.Fast.FastIntSet;
 import v05_AlreadyUp.Robot;
 
 /**
@@ -84,6 +85,7 @@ public class MapData {
     static RobotInfo[] cachedEnemyBabyRats;
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
+    static FastIntSet nearbyFriends;
 
     // Cached Direction array to avoid Direction.values() creating new array each call
     private static final Direction[] DIRECTIONS = Direction.values();
@@ -95,6 +97,7 @@ public class MapData {
     public static void init() {
         persistentMap = new int[Robot.W][Robot.H];
         semiPersistentMap = new long[Robot.W][Robot.H];
+        nearbyFriends = new FastIntSet();
     }
 
     //endregion
@@ -323,6 +326,20 @@ public class MapData {
     //endregion
 
     //region ============= PERSISTENT MAP QUERIES (PUBLIC) =============
+
+    public static void registerRecentSqueaks() {
+        nearbyFriends.clear();
+        int round = Robot.rc.getRoundNum();
+        Message[] squeaks1 = Robot.rc.readSqueaks(round);
+        Message[] squeaks2 = Robot.rc.readSqueaks(round - 1);
+
+        for (Message msg : squeaks1) nearbyFriends.add(msg.getSenderID());
+        for (Message msg : squeaks2) nearbyFriends.add(msg.getSenderID());
+    }
+
+    public static int nearbyFriendCount() {
+        return nearbyFriends.size;
+    }
 
     public static boolean hasSeen(MapLocation loc) {
         return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
@@ -835,7 +852,7 @@ public class MapData {
     }
 
     public static RobotInfo[] getCachedAllyBots() {
-        return cachedAllyBots != null ? cachedAllyBots:new RobotInfo[0];
+        return cachedAllyBots != null ? cachedAllyBots : new RobotInfo[0];
     }
 
     public static RobotInfo[] getEnemyBots() {
