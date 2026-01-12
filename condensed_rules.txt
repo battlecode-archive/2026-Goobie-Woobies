@@ -1,0 +1,852 @@
+Core Turn & Cooldown Model
+
+Each robot has movement, turning, and action cooldowns.
+
+At start of every round, all cooldowns decrease by 10.
+
+A robot may:
+
+Move only if movement cooldown < 10
+
+Turn only if turning cooldown < 10
+
+Take actions only if action cooldown < 10
+
+Most actions add cooldown immediately.
+
+Multiple actions per turn are allowed only if cooldown permits.
+
+Sensing and reading shared array do not cost cooldown.
+
+Robots act sequentially; cats act last each round.
+
+Units and Exact Cooldowns
+Baby Rat
+
+HP: 100
+
+Movement CD: 10
+
+Turning CD: 10
+
+Vision: 90° cone
+
+Bite
+
+Adjacent + visible target.
+
+Damage: 10 + ceil(log(X)) where X = cheese spent.
+
+Consumes raw cheese first.
+
+Adds action cooldown (standard action).
+
+Ratnapping
+
+Action cooldown applies.
+
+Carried rat:
+
+Cannot move, turn, act.
+
+Immune to damage except cat pounce.
+
+Auto-drop after 10 rounds if not manually dropped.
+
+Throwing
+
+Action.
+
+Thrown rat:
+
+Moves 2 tiles per turn for 4 turns.
+
+On landing:
+
+If full flight: +10 move/turn/action CD
+
+If collision: +30 move/turn/action CD
+
+Throwing damage:
+
+5 × (4 − airtime remaining)
+
+Thrown rats:
+
+Do not trigger traps
+
+Cannot act or be attacked
+
+If hit cat: rat dies, cat sleeps 2 turns
+
+Trap Placement
+
+Rat trap:
+
+Cost: 5 cheese
+
+Action CD: 5
+
+Trigger radius: √2
+
+Effect: 50 damage + +20 movement CD (2 turns stun)
+
+Cat trap (coop only):
+
+Cost: 10 cheese
+
+Action CD: 10
+
+Effect: 100 damage + +20 movement CD
+
+Trap removal:
+
+No cooldown
+
+No refund
+
+Dig / Place Dirt
+
+Cost: 10 cheese
+
+Action CD: 25
+
+Must be adjacent + visible.
+
+Rat King
+
+Size: 3×3
+
+HP: 500
+
+Vision: 360°, large radius
+
+Movement CD: 40
+
+Turning CD: 10
+
+Consumes 3 cheese per round or loses 10 HP.
+
+Spawning Baby Rats
+
+Adjacent empty tile only.
+
+Cost: 10 + 10 × floor(baby_rats_alive / 4)
+
+Action CD: 10
+
+Upgrading to Rat King
+
+Requires:
+
+7 allied rats in 3×3
+
+No walls/dirt/cats/RKs intersecting
+
+Cost: 50 cheese
+
+Cooldowns:
+
+New RK inherits center rat’s cooldowns
+
+Health:
+
+Sum of contributing rats, capped at 500
+
+Traps touching 3×3 trigger immediately.
+
+Cats (NPC)
+
+Size: 2×2
+
+HP: 10,000
+
+Movement CD: 10 (walk)
+
+Pounce movement CD: 20
+
+Scratch action CD: 15
+
+Dig dirt action CD: 30
+
+Turn: ≤90° once per turn
+
+Attacks
+
+Walk:
+
+Moves 1 tile forward
+
+Kills baby rats by contact
+
+Pounce:
+
+Jump ≤3 tiles
+
+Kills all rats landed on
+
+Can pounce over obstacles
+
+Scratch:
+
+50 damage to visible rat
+
+Feeding:
+
+Thrown rat instantly killed
+
+Cat sleeps 2 turns (no movement or actions)
+
+Cooperation vs Backstabbing (Mechanical)
+
+Backstab triggers mid-round, immediately after the triggering action.
+
+Triggered by:
+
+Rat bite on enemy rat
+
+Enemy triggering your trap
+
+Ratnapping enemy rat
+
+After backstab:
+
+No new cat traps may be placed.
+
+Previously placed cat traps remain.
+
+Movement, Facing, and Geometry
+
+Movement allowed to any of 8 adjacent tiles.
+
+Turning changes facing direction only.
+
+Vision and dig/place legality depend on facing.
+
+Dig/place reach:
+
+Baby rat: ≤ (0.5 + √2)
+
+Rat king: ≤ (1.5 + √2)
+
+No two rats may occupy same tile unless ratnapping.
+
+Communication
+
+Shared array:
+
+64 ints [0–1023]
+
+Readable by all
+
+Writable only by Rat Kings
+
+Squeak:
+
+Once per turn
+
+Heard by allied rats and cats within radius √16
+
+Persists 5 rounds
+
+Bytecode & Execution Safety
+
+Bytecode limits:
+
+Baby rats: 17,500
+
+Rat Kings: 20,000
+
+Exceeding bytecode pauses execution until next turn.
+
+Throwing any exception costs 500 bytecodes.
+
+Illegal actions throw GameActionException.
+
+Must defensively re-check state after yields.
+
+Source: Battlecode 2026 Official Specs
+
+specs
+
+If you want next steps, I strongly recommend:
+
+A cooldown-aware action scheduler template for LLMs
+
+A “never illegal” micro checklist for bites, traps, and ratnapping
+
+A one-paragraph micro ruleset for kiting and stun abuse
+
+Just say which.
+
+Sources
+You can make it longer. I think its missing a lot of things and context
+
+
+Got it. Below is a much more complete, context-rich, cooldown-precise spec condensation, written explicitly for LLMs that will reason about strategy, micro, legality, timing, and resource tradeoffs. This is intentionally long and explicit, not elegant. Think of it as a “mini spec rewritten for machines”.
+
+Everything below is derived from the official Battlecode 2026 spec
+
+specs
+
+.
+
+Battlecode 2026 Full Mechanical Summary for LLM Code Improvement
+1. Global Game Structure and Flow
+
+A match consists of 3 games (best of 3).
+
+Each game lasts up to 2000 rounds.
+
+Each round:
+
+All robots act sequentially (order unspecified but deterministic).
+
+Cats act last after all rats and rat kings.
+
+All robots run independent JVM instances.
+
+No shared memory except explicit communication primitives.
+
+Static variables are not shared.
+
+2. Phases: Cooperation vs Backstabbing
+Initial State
+
+Every game starts in cooperation mode.
+
+In cooperation:
+
+Both teams can damage cats freely.
+
+Teams may not intentionally harm each other without triggering backstab.
+
+Backstab Trigger (Immediate, Mid-Round)
+
+The game switches to backstabbing instantly when any of the following occur:
+
+A rat bites an enemy rat or enemy rat king.
+
+A rat ratnaps an enemy baby rat.
+
+An enemy rat triggers one of your traps.
+
+The switch happens immediately after the triggering robot’s turn, in the same round.
+
+After switching:
+
+Teams may freely attack each other.
+
+No new cat traps may be placed.
+
+Existing cat traps remain active.
+
+Phase resets to cooperation at the start of the next game, not next round.
+
+3. Win Conditions and Game Termination
+Immediate Loss
+
+If all rat kings of a team die, that team instantly loses the game, regardless of cats or score.
+
+Cat Death
+
+If all cats die during cooperation, the game ends immediately and score is computed.
+
+If all cats die during backstabbing, the game continues until:
+
+A team loses all rat kings, or
+
+Round 2000 is reached.
+
+End-of-Game Scoring
+
+If the game ends without an auto-loss, points determine the winner.
+
+Cooperation-ending score
+
+round(
+  0.5 × % cat damage
++ 0.3 × % living rat kings
++ 0.2 × % cheese delivered
+)
+
+
+Backstabbing-ending score
+
+round(
+  0.3 × % cat damage
++ 0.5 × % living rat kings
++ 0.2 × % cheese delivered
+)
+
+
+Definitions:
+
+% cat damage = your team’s damage to cats / total cat damage by both teams
+
+% living rat kings = your living rat kings / total living rat kings
+
+% cheese delivered = cheese your baby rats delivered / total delivered
+
+Tiebreakers
+
+Total global cheese remaining
+
+Total rats alive (baby rats + rat kings)
+
+Uniform random choice
+
+4. Map, Geometry, and Vision
+
+Map size: 30×30 to 60×60, even dimensions.
+
+Coordinates:
+
+(0,0) bottom-left
+
++x east, +y north
+
+Guaranteed symmetry (rotation or reflection).
+
+Terrain
+
+Walls: impassable, indestructible.
+
+Dirt:
+
+Impassable
+
+Diggable and placeable by rats and cats.
+
+≤50% of map.
+
+≤20% of map is walls.
+
+Vision
+
+All robots have a facing direction (8-way).
+
+Vision legality matters for:
+
+Attacking
+
+Digging / placing dirt
+
+Ratnapping
+
+Trap interaction
+
+Baby Rats
+
+Vision: 90° cone, limited range.
+
+Can only act on tiles they can see.
+
+Rat Kings
+
+Vision: 360°, large radius (≈20–25).
+
+Cats
+
+Vision: 180° cone, radius 30.
+
+5. Cooldown System (Critical)
+Core Rules
+
+Each robot has:
+
+Movement cooldown
+
+Turning cooldown
+
+Action cooldown
+
+At the start of every round:
+
+All cooldowns are reduced by 10 (floored at 0).
+
+A robot may:
+
+Move if movement CD < 10
+
+Turn if turning CD < 10
+
+Take actions if action CD < 10
+
+Cooldowns are increased immediately when an action is taken.
+
+Sensing and reading shared memory do not incur cooldown.
+
+6. Resources
+Cheese
+
+Primary resource.
+
+Teams start with 2500 global cheese.
+
+Raw vs Global Cheese
+
+Baby rats initially carry raw cheese.
+
+Cheese becomes global only when delivered to a rat king.
+
+Rat kings picking up cheese globalize it immediately.
+
+Spending cheese consumes raw first, then global.
+
+Movement Penalty
+
+Baby rats carrying cheese suffer:
+
+Cooldown multiplier = 1 + 0.01 × raw_cheese_carried
+
+Death
+
+If a baby rat dies, its raw cheese drops on the tile.
+
+Cheese Mines
+
+Even number, symmetric.
+
+Cheese spawns probabilistically near mines.
+
+Cheese spawns only on tiles cats can access.
+
+Dirt
+
+Secondary resource.
+
+Digging dirt:
+
+Adds dirt to global team dirt stash.
+
+Placing dirt:
+
+Uses global stash.
+
+Cats permanently delete dirt they dig.
+
+7. Units
+Baby Rats
+
+Stats
+
+HP: 100
+
+Movement CD: 10
+
+Turning CD: 10
+
+Vision: 90° cone
+
+Bite (Attack)
+
+Adjacent (8-neighbor) and visible target.
+
+Base damage: 10
+
+Optional cheese boost:
+
+Spend X cheese → +ceil(log(X)) damage
+
+Adds action cooldown.
+
+Ratnapping
+
+Baby rats only.
+
+Adjacent + visible target.
+
+Allowed if:
+
+Target faces away OR
+
+Target has lower HP OR
+
+Target is allied
+
+Rules
+
+A rat can carry at most one rat.
+
+A carried rat:
+
+Is stunned
+
+Cannot move, turn, act
+
+Can sense and squeak
+
+Is immune to damage except cat pounce
+
+Auto-drop after 10 rounds if not manually dropped.
+
+Drop must be to adjacent, passable, unoccupied tile.
+
+If blocked, a swap occurs.
+
+Throwing
+
+Requires empty tile ahead.
+
+Thrown rat:
+
+Moves 2 tiles per turn
+
+For up to 4 turns
+
+Damage:
+
+5 × (4 − turns_remaining)
+
+Landing effects:
+
+Full flight: +10 move/turn/action CD
+
+Collision: +30 move/turn/action CD
+
+If thrown rat hits cat:
+
+Rat dies
+
+Cat sleeps 2 turns
+
+Thrown rats:
+
+Do not trigger traps
+
+Cannot be attacked
+
+Cannot act
+
+Traps
+
+Rat Traps
+
+Cost: 5 cheese
+
+Action CD: 5
+
+Max: 25 per team
+
+Trigger radius: √2
+
+Effect:
+
+50 damage
+
++20 movement CD (2-turn stun)
+
+Enemy-only
+
+Triggering during cooperation causes backstab.
+
+Cat Traps
+
+Coop phase only (placement).
+
+Cost: 10 cheese
+
+Action CD: 10
+
+Max: 10 per team
+
+Effect:
+
+100 damage
+
++20 movement CD
+
+Damage stacks; stun does not.
+
+Removal
+
+Any rat can remove adjacent visible traps.
+
+No cooldown.
+
+No refund.
+
+Digging / Placing Dirt (All Rats)
+
+Cost: 10 cheese
+
+Action CD: 25
+
+Must be adjacent and visible.
+
+Cannot place on occupied tiles, walls, cheese, or mines.
+
+Reach:
+
+Baby rat: ≤ (0.5 + √2)
+
+Rat king: ≤ (1.5 + √2)
+
+Rat Kings
+
+Stats
+
+Size: 3×3
+
+HP: 500
+
+Movement CD: 40
+
+Turning CD: 10
+
+Vision: 360°
+
+Upkeep
+
+Consume 3 cheese per round.
+
+If insufficient:
+
+Lose 10 HP
+
+No cheese consumed that round.
+
+Spawning Baby Rats
+
+Adjacent empty tile.
+
+Cost:
+
+10 + 10 × floor(baby_rats_alive / 4)
+
+
+Action CD: 10
+
+Spawned rat inherits facing direction.
+
+Creating New Rat Kings
+
+Center baby rat upgrades if:
+
+7+ allied rats in 3×3
+
+No walls, dirt, cats, or rat kings intersect
+
+Cost: 50 cheese
+
+Max rat kings: 5
+
+Health:
+
+Sum of contributing rats, capped at 500
+
+Cooldowns:
+
+New rat king inherits center rat’s cooldowns
+
+All rats in 3×3 (ally or enemy) are destroyed.
+
+All raw cheese in that area is absorbed into global cheese.
+
+Traps touching the 3×3 trigger immediately.
+
+Cats (NPC)
+
+Stats
+
+Size: 2×2
+
+HP: 10,000
+
+Movement CD: 10 (walk)
+
+Movement CD: 20 (pounce)
+
+Action CD: 15 (scratch)
+
+Action CD: 30 (dig dirt)
+
+Attacks
+
+Walk:
+
+1 tile forward
+
+Kills baby rats by contact
+
+Pounce:
+
+Jump ≤3 tiles
+
+Kills all rats landed on
+
+Can jump over obstacles
+
+Scratch:
+
+50 damage to visible rat
+
+Feeding:
+
+Thrown rat dies instantly
+
+Cat sleeps 2 turns
+
+Behavior
+
+FSM: Explore → Chase → Search → Attack
+
+Uses BFS around walls.
+
+Responds to squeaks only in explore mode.
+
+Cannot distinguish teams.
+
+8. Communication
+Shared Array
+
+64 integers [0–1023].
+
+Readable by all robots.
+
+Writable only by rat kings.
+
+Squeaking
+
+Once per turn.
+
+Heard by:
+
+Allied rats
+
+Cats
+
+Radius: √16 (4 tiles)
+
+Message persists 5 rounds.
+
+Includes:
+
+messageContent
+
+sender ID
+
+sender location
+
+round number
+
+9. Bytecode and Safety
+
+Bytecode limit:
+
+Baby rats: 17,500
+
+Rat kings: 20,000
+
+Exceeding limit:
+
+Execution pauses and resumes next turn.
+
+Throwing an exception:
+
+Costs 500 bytecodes.
+
+Unhandled exceptions can paralyze robots.
+
+Must defensively re-check state after yields.
