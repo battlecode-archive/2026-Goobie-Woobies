@@ -47,7 +47,7 @@ public abstract class Robot {
     public static int estimatedMaxRats;
 
     protected MapLocation exploreTarget;
-    protected boolean useDenseExploration = true;
+    protected boolean useDenseExploration = false;
     public Integer spawnerRatKingIndex = null;
 
     Robot(RobotController rc) throws GameActionException {
@@ -131,10 +131,11 @@ public abstract class Robot {
         if (Robot.turnCount == 0 || Robot.turnCount == 1) {
             return chooseTurn1ExploreTarget(myLoc);
         } else {
-            if (useDenseExploration) {
-                return chooseDenseExploreTarget(myLoc, null);
-            } else {
+            if (rc.getType().isRatKingType() || !useDenseExploration) {
+                // rat kings shouldn't dense explore, cuz that's for circling a rat king
                 return chooseSparseExploreTarget(myLoc);
+            } else {
+                return chooseDenseExploreTarget(myLoc, null);
             }
         }
     }

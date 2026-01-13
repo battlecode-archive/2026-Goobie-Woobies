@@ -401,10 +401,6 @@ public class Comms {
         }
     }
 
-    public static boolean trySqueakLocation(MapLocation loc) {
-        return Robot.rc.squeak(Util.locationToInt(loc));
-    }
-
     /**
      * Processes a dual-location squeak for rat kings.
      * Extracts both locations and processes each one efficiently.
@@ -437,6 +433,8 @@ public class Comms {
 
         if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
             MapLocation mapLoc = new MapLocation(x, y);
+
+            Debug.println("Squeak told me bout this chese mine: " + mapLoc);
 
             if (!MapData.hasCheeseMine(mapLoc)) {
                 MapData.addCheeseMine(mapLoc);

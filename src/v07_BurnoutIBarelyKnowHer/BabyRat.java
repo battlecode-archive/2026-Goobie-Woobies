@@ -110,7 +110,7 @@ public class BabyRat extends Robot {
         // Try to squeak buffered mine locations to nearby rat king
         // Squeaking is separate from action cooldown - can do once per turn
         Comms.trySqueakBufferedLocsToKing();
-        rc.squeak(0);
+//        rc.squeak();
 
         // Place rat traps near enemy rats (only when we have good cheese reserves!)
         if (Robot.rc.isActionReady() && Robot.rc.getAllCheese() >= 50) { // Require 50 cheese minimum
@@ -186,13 +186,13 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 3: Check for visible cats first (cheap check using cached data)
-        RobotInfo[] cats = MapData.getCachedCats();
-        if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
-            currentState = State.COMBAT_CAT;
-            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-            return;
-        }
+//        // PRIORITY 3: Check for visible cats first (cheap check using cached data)
+//        RobotInfo[] cats = MapData.getCachedCats();
+//        if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
+//            currentState = State.COMBAT_CAT;
+//            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+//            return;
+//        }
 
         // PRIORITY 4: Check for visible enemy rats first (cheap)
         RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
@@ -300,7 +300,7 @@ public class BabyRat extends Robot {
         // First check cached enemy baby rats
         RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
         RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
+        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation():null;
 
         // If no cached enemies, check semi-persistent data
         if (nearestEnemy == null) {
@@ -645,10 +645,9 @@ public class BabyRat extends Robot {
         }
 
         if (distToCat < Constants.KITE_SQUEAK_MIN_DISTANCE || distToCat > Constants.KITE_SQUEAK_MAX_DISTANCE) {
-            return;
         }
 
-        Robot.rc.squeak(1);
+//        Robot.rc.squeak(1);
     }
 
     /**
