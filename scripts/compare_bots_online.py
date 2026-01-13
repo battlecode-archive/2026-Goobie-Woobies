@@ -21,13 +21,14 @@ maps = [
     "DefaultMedium",
     "DefaultLarge",
     "cheeseguardians",
-    "evileye"
+    "evileye",
+    
     # Sprint 1
     "cheesefarm",
     "rift",
     "ZeroDay",
     "pipes",
-    "NoFreecheese",
+    "Nofreecheese",
     "wallsofparadis",
     "dirtpassageway",
     "trapped",
