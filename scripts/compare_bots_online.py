@@ -11,44 +11,40 @@ USERNAME = os.getenv("BATTLECODE_USERNAME")
 PASSWORD = os.getenv("BATTLECODE_PASSWORD")
 TOKEN_URL = "https://api.battlecode.org/api/token/"
 VERIFY_URL = "https://api.battlecode.org/api/token/verify/"
-DATA_URL = "https://api.battlecode.org/api/team/bc25java/t/?ordering=-rating%2Cname"
-SCRIMMAGE_URL = "https://api.battlecode.org/api/compete/bc25java/request/"
+DATA_URL = "https://api.battlecode.org/api/team/bc26/t/?ordering=-rating%2Cname"
+SCRIMMAGE_URL = "https://api.battlecode.org/api/compete/bc26/request/"
 TEAM_NAME = "Goobie Woobies"
 
 maps = [
     # Default
-    'DefaultSmall',
-    'DefaultMedium',
-    'DefaultLarge',
-    'cheeseguardians',
-    'evileye'
-
+    "DefaultSmall",
+    "DefaultMedium",
+    "DefaultLarge",
+    "cheeseguardians",
+    "evileye"
     # Sprint 1
-    'cheesefarm',
-    'rift',
-    'ZeroDay',
-    'pipes',
-    'NoFreecheese',
-    'wallsofparadis',
-    'dirtpassageway',
-    'trapped',
-    'Meow',
-    'arrows',
-    'starvation',
-    'keepout',
-    'dirtfulcat',
-    'popthecork',
-    'sittingducks',
-    'thunderdome'
+    "cheesefarm",
+    "rift",
+    "ZeroDay",
+    "pipes",
+    "NoFreecheese",
+    "wallsofparadis",
+    "dirtpassageway",
+    "trapped",
+    "Meow",
+    "arrows",
+    "starvation",
+    "keepout",
+    "dirtfulcat",
+    "popthecork",
+    "sittingducks",
+    "thunderdome",
 ]
 
 
 def get_tokens():
     """Authenticate with the API and retrieve access and refresh tokens."""
-    payload = {
-        "username": USERNAME,
-        "password": PASSWORD
-    }
+    payload = {"username": USERNAME, "password": PASSWORD}
     try:
         response = requests.post(TOKEN_URL, json=payload)
         response.raise_for_status()
@@ -85,18 +81,13 @@ def update_unranked_accepting_teams_json():
             break
 
         json_data = response.json()
-        for teamInfo in json_data.get('results', []):
-            if teamInfo['profile']['auto_accept_reject_unranked'] == "A":
-                teams_data[teamInfo['name']] = {
-                    "id": teamInfo['id'],
-                    "rating": teamInfo['profile']['rating']
-                }
+        for teamInfo in json_data.get("results", []):
+            if teamInfo["profile"]["auto_accept_reject_unranked"] == "A":
+                teams_data[teamInfo["name"]] = {"id": teamInfo["id"], "rating": teamInfo["profile"]["rating"]}
 
-        currURL = json_data.get('next')
+        currURL = json_data.get("next")
 
-    sorted_teams_data = dict(
-        sorted(teams_data.items(), key=lambda item: (-item[1]["rating"], item[0]))
-    )
+    sorted_teams_data = dict(sorted(teams_data.items(), key=lambda item: (-item[1]["rating"], item[0])))
 
     with open("unranked_accepted_teams_rating.json", "w") as json_file:
         json.dump(sorted_teams_data, json_file, indent=2)
@@ -110,15 +101,9 @@ def get_teams_to_test(mode):
         with open("unranked_accepted_teams_rating.json", "r") as json_file:
             team_data = json.load(json_file)
 
-        sorted_teams = sorted(
-            team_data.items(),
-            key=lambda item: (-item[1]["rating"], item[0])
-        )
+        sorted_teams = sorted(team_data.items(), key=lambda item: (-item[1]["rating"], item[0]))
 
-        team_index = next(
-            (i for i, team in enumerate(sorted_teams) if team[0] == TEAM_NAME),
-            None
-        )
+        team_index = next((i for i, team in enumerate(sorted_teams) if team[0] == TEAM_NAME), None)
 
         if team_index is None:
             print(f"Team '{TEAM_NAME}' not found in the data.")
@@ -152,24 +137,28 @@ def send_scrimmage_requests(access_token, teams_to_test):
     print(f"Selected maps for scrimmages: {selected_maps}")
 
     for team in teams_to_test:
-        for player_order in ["+", "-"]:
-            payload = {
-                "is_ranked": False,
-                "requested_to": team["id"],
-                "player_order": player_order,
-                "map_names": selected_maps
-            }
-            try:
-                response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
-                if response.status_code == 201:
-                    print(
-                        f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}).")
-                else:
-                    print(
-                        f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}). Status Code: {response.status_code}")
-            except requests.exceptions.RequestException as e:
+        # for player_order in ["+", "-"]:
+        #     payload = {"is_ranked": False, "requested_to": team["id"], "player_order": player_order, "map_names": selected_maps}
+        #     try:
+        #         response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
+        #         if response.status_code == 201:
+        #             print(f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}).")
+        #         else:
+        #             print(f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}). Status Code: {response.status_code}")
+        #     except requests.exceptions.RequestException as e:
+        #         print(f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {player_order}): {e}")
+        payload = {"is_ranked": False, "requested_to": team["id"], "player_order": "-", "map_names": selected_maps}
+        try:
+            response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
+            if response.status_code == 201:
                 print(
-                    f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {player_order}): {e}")
+                    f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}, Order: {"-"}).")
+            else:
+                print(
+                    f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {"-"}). Status Code: {response.status_code}")
+        except requests.exceptions.RequestException as e:
+            print(
+                f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {"-"}): {e}")
 
 
 def main():
