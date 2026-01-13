@@ -204,3 +204,5 @@ gradle-app.setting
 # gitignore the engine and client version
 engine_version.txt
 client_version.txt
+.env
+unranked_accepted_teams_rating.json

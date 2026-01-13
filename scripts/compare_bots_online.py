@@ -7,58 +7,39 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Constants for Authentication
 USERNAME = os.getenv("BATTLECODE_USERNAME")
 PASSWORD = os.getenv("BATTLECODE_PASSWORD")
 TOKEN_URL = "https://api.battlecode.org/api/token/"
 VERIFY_URL = "https://api.battlecode.org/api/token/verify/"
 DATA_URL = "https://api.battlecode.org/api/team/bc25java/t/?ordering=-rating%2Cname"
 SCRIMMAGE_URL = "https://api.battlecode.org/api/compete/bc25java/request/"
-TEAM_NAME = "2018 LeBron"  # Your team name
+TEAM_NAME = "Goobie Woobies"
 
 maps = [
     # Default
     'DefaultSmall',
     'DefaultMedium',
     'DefaultLarge',
-    'DefaultHuge',
+    'cheeseguardians',
+    'evileye'
 
     # Sprint 1
-    'Justice',
-    'memstore',
-    'Mirage',
-    'MoneyTower',
-    'Restart',
-    'Thirds',
-    'catface',
-    'Fossil',
-    'gardenworld',
-    'Gears',
-    'Money',
-    'Racetrack',
-    'SaltyPepper',
-    'SMILE',
-    'TargetPractice',
-    'UglySweater',
-    'UnderTheSea',
-
-    # Sprint 2
-    'giver',
-    'galaxy',
-    'leavemealone',
-    'sayhi',
-    'sierpinski',
-    'windmill',
-    'quack',
-    'gridworld',
-    'fix',
-    'Filter',
-    'BunnyGame',
-    'Bread',
-    'Snowglobe',
-    'Barcode',
-    'Flower',
-    'Piglets2'
+    'cheesefarm',
+    'rift',
+    'ZeroDay',
+    'pipes',
+    'NoFreecheese',
+    'wallsofparadis',
+    'dirtpassageway',
+    'trapped',
+    'Meow',
+    'arrows',
+    'starvation',
+    'keepout',
+    'dirtfulcat',
+    'popthecork',
+    'sittingducks',
+    'thunderdome'
 ]
 
 
