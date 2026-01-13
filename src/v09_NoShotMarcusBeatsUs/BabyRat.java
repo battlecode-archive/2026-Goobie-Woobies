@@ -429,6 +429,25 @@ public class BabyRat extends Robot {
     }
 
     public void runCarryingRat() throws GameActionException {
+        // TODO: need better micro on what to do with a held rat
+        //  - throwing at a wall/dirt(/enemy?) is best, so want to do that
+        //  - even taking time to place dirt, back up, then throw rat into that, is that the tech?
+//        if (Robot.rc.getCarrying() == null) {
+//            currentState = State.EXPLORING;
+//            return;
+//        }
+//
+//        MapLocation myLoc = Robot.rc.getLocation();
+//        MapLocation closestKing = Comms.getClosestRatKing(myLoc);
+//        Direction dirToKing = myLoc.directionTo(closestKing);
+//        if (closestKing != null) {
+//            tryTurn(dirToKing.opposite());
+//            if (rc.getDirection() == dirToKing.opposite()) {
+//                Debug.println("THRW");
+//                tryThrow();
+//            }
+//        }
+
         // Check if we're still carrying a rat (use direct API call instead of iteration)
         if (Robot.rc.getCarrying() == null) {
             // No longer carrying a rat, return to exploring

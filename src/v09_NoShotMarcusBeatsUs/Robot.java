@@ -294,4 +294,12 @@ public abstract class Robot {
         }
         return false;
     }
+
+    public boolean tryThrow() throws GameActionException {
+        if (rc.canThrowRat()) {
+            rc.throwRat();
+            return true;
+        }
+        return false;
+    }
 }
