@@ -4,6 +4,7 @@ package v09_NoShotMarcusBeatsUs.UnitModules;
 import battlecode.common.*;
 import v09_NoShotMarcusBeatsUs.Robot;
 import v09_NoShotMarcusBeatsUs.Debug;
+import v09_NoShotMarcusBeatsUs.UnitModules.MapData;
 
 /**
  * Class used to compute / keep track of the symmetry. Only used for the first soldiers spawned from a paint tower.
@@ -26,30 +27,21 @@ public class SymmetryManager {
     static MapLocation L;
     static int symX, symY;
 
-    static long w, r;
-
-    static long[] mapWalls = new long[60];
-    static long[] mapRuins = new long[60];
-    static long[] mapVision = new long[60];
-
     public static void discardH() {
         if ((discardedSyms & H) == 0) {
             discardedSyms |= H;
-            Debug.println("SymmetryManager: Ruled out HORIZONTAL symmetry at turn " + Robot.turnCount);
         }
     }
 
     public static void discardV() {
         if ((discardedSyms & V) == 0) {
             discardedSyms |= V;
-            Debug.println("SymmetryManager: Ruled out VERTICAL symmetry at turn " + Robot.turnCount);
         }
     }
 
     public static void discardR() {
         if ((discardedSyms & R) == 0) {
             discardedSyms |= R;
-            Debug.println("SymmetryManager: Ruled out ROTATIONAL symmetry at turn " + Robot.turnCount);
         }
     }
 
@@ -61,9 +53,10 @@ public class SymmetryManager {
             default -> 0;
         };
     }
-    
+
     /**
      * Returns the determined symmetry type as a string for debugging.
+     *
      * @return "H" for horizontal, "V" for vertical, "R" for rotational, "?" for unknown, "NONE" for no symmetry
      */
     public static String getSymString() {
@@ -80,14 +73,14 @@ public class SymmetryManager {
             }
         };
     }
-    
+
     /**
      * Returns true if a symmetry has been determined (only one remains).
      */
     public static boolean isSymmetryDetermined() {
         return getSym() != 0;
     }
-    
+
     /**
      * Returns the current discarded symmetries bitmask (for debugging).
      */
@@ -99,31 +92,44 @@ public class SymmetryManager {
         if (base == null) return;
         if (Clock.getBytecodesLeft() < 400) return;
         if (getSym() != 0) return;
-        
+
         int previousDiscarded = discardedSyms;
-        MapInfo[] infos = Robot.rc.senseNearbyMapInfos();
+        MapInfo[] infos = MapData.getMapInfos();
+        MapLocation symLocH, symLocV, symLocR;
         for (MapInfo m : infos) {
             if (Clock.getBytecodesLeft() < 400) return;
             L = m.getMapLocation();
-            mapVision[L.x] |= (1L << L.y);
-            w = m.isWall() ? 1L : 0L;
-            r = m.hasCheeseMine() ? 1L : 0L;
-            mapWalls[L.x] |= (w << L.y);
-            mapRuins[L.x] |= (r << L.y);
+            boolean isWall = m.isWall();
+            boolean hasCheeseMine = m.hasCheeseMine();
+            
             symX = Robot.W - L.x - 1;
             symY = Robot.H - L.y - 1;
-            if (((mapVision[symX] & (1L << L.y)) != 0) && (((mapWalls[symX] >>> L.y) & 1) != w || ((mapRuins[symX] >>> L.y) & 1) != r))
-                discardH();
-            if (((mapVision[L.x] & (1L << symY)) != 0) && (((mapWalls[L.x] >>> symY) & 1) != w || ((mapRuins[L.x] >>> symY) & 1) != r))
-                discardV();
-            if (((mapVision[symX] & (1L << symY)) != 0) && (((mapWalls[symX] >>> symY) & 1) != w || ((mapRuins[symX] >>> symY) & 1) != r))
-                discardR();
+            
+            symLocH = new MapLocation(symX, L.y);
+            if (MapData.hasSeen(symLocH)) {
+                if (MapData.isWall(symLocH) != isWall || MapData.hasCheeseMine(symLocH) != hasCheeseMine) {
+                    discardH();
+                }
+            }
+            
+            symLocV = new MapLocation(L.x, symY);
+            if (MapData.hasSeen(symLocV)) {
+                if (MapData.isWall(symLocV) != isWall || MapData.hasCheeseMine(symLocV) != hasCheeseMine) {
+                    discardV();
+                }
+            }
+            
+            symLocR = new MapLocation(symX, symY);
+            if (MapData.hasSeen(symLocR)) {
+                if (MapData.isWall(symLocR) != isWall || MapData.hasCheeseMine(symLocR) != hasCheeseMine) {
+                    discardR();
+                }
+            }
         }
-        
-        // Check if we just determined the symmetry
+
         if (previousDiscarded != discardedSyms && getSym() != 0) {
             String symType = getSymString();
-            Debug.println("SymmetryManager: DETERMINED symmetry = " + symType + " at turn " + Robot.turnCount);
+            Debug.println("YIPPEEEEE DETERMINED SYMMETRY = " + symType);
         }
     }
 

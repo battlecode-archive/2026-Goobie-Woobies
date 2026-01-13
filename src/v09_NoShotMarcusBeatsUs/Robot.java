@@ -84,20 +84,6 @@ public abstract class Robot {
 
     public void generalAfterTurn() throws GameActionException {
         Debug.addIndicatorString("c: " + rc.getRawCheese() + "|" + rc.getGlobalCheese());
-
-        // Display symmetry status
-        if (SymmetryManager.isSymmetryDetermined()) {
-            Debug.println("Symmetry status: " + SymmetryManager.getSymString());
-        } else {
-            int discarded = SymmetryManager.getDiscardedSyms();
-            String status = "";
-            if ((discarded & SymmetryManager.H) != 0) status += "-H";
-            if ((discarded & SymmetryManager.V) != 0) status += "-V";
-            if ((discarded & SymmetryManager.R) != 0) status += "-R";
-            if (status.isEmpty()) status = "?";
-            Debug.println("Symmetry status: " + status);
-        }
-
         Debug.flush();
     }
 
