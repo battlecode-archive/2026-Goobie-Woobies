@@ -112,24 +112,24 @@ public class BabyRat extends Robot {
         Comms.trySqueakBufferedLocsToKing();
 //        rc.squeak();
 
-        // Place rat traps near enemy rats (only when we have good cheese reserves!)
-        if (Robot.rc.isActionReady() && Robot.rc.getAllCheese() >= 50) { // Require 50 cheese minimum
-            RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
-            if (enemyRats.length > 0) {
-                // Find closest enemy rat
-                RobotInfo closestEnemy = Util.closestRobotInfo(myLoc, enemyRats);
-                MapLocation enemyLoc = closestEnemy.getLocation();
-
-                // Only place trap if enemy is close (within 8 tiles)
-                if (myLoc.distanceSquaredTo(enemyLoc) <= 8) {
-                    Direction toEnemy = myLoc.directionTo(enemyLoc);
-                    MapLocation trapLoc = BuildManager.fuzzyBuild(myLoc, toEnemy, Buildable.RAT_TRAP);
-                    if (trapLoc != null) {
-                        Debug.addIndicatorString("trap@" + trapLoc);
-                    }
-                }
-            }
-        }
+//        // Place rat traps near enemy rats (only when we have good cheese reserves!)
+//        if (Robot.rc.isActionReady() && Robot.rc.getAllCheese() >= 50) { // Require 50 cheese minimum
+//            RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
+//            if (enemyRats.length > 0) {
+//                // Find closest enemy rat
+//                RobotInfo closestEnemy = Util.closestRobotInfo(myLoc, enemyRats);
+//                MapLocation enemyLoc = closestEnemy.getLocation();
+//
+//                // Only place trap if enemy is close (within 8 tiles)
+//                if (myLoc.distanceSquaredTo(enemyLoc) <= 8) {
+//                    Direction toEnemy = myLoc.directionTo(enemyLoc);
+//                    MapLocation trapLoc = BuildManager.fuzzyBuild(myLoc, toEnemy, Buildable.RAT_TRAP);
+//                    if (trapLoc != null) {
+//                        Debug.addIndicatorString("trap@" + trapLoc);
+//                    }
+//                }
+//            }
+//        }
 
         // Build cat traps near cats
         for (RobotInfo cat : MapData.getCachedCats()) {
@@ -186,13 +186,13 @@ public class BabyRat extends Robot {
             return;
         }
 
-//        // PRIORITY 3: Check for visible cats first (cheap check using cached data)
-//        RobotInfo[] cats = MapData.getCachedCats();
-//        if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
-//            currentState = State.COMBAT_CAT;
-//            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-//            return;
-//        }
+        // PRIORITY 3: Check for visible cats first (cheap check using cached data)
+        RobotInfo[] cats = MapData.getCachedCats();
+        if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
+            currentState = State.COMBAT_CAT;
+            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            return;
+        }
 
         // PRIORITY 4: Check for visible enemy rats first (cheap)
         RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
@@ -346,8 +346,10 @@ public class BabyRat extends Robot {
         }
 
         if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
-            if (rc.canCarryRat(nearestEnemy)) {
-                rc.carryRat(nearestEnemy);
+            if (tryCarry(nearestEnemy)) {
+                currentState = State.CARRYING_RAT;
+                Debug.addIndicatorString("->CR");
+                return;
             } else {
                 // Only try flanking if we have RobotInfo (not from semi-persistent data)
                 if (nearestEnemyInfo != null) {

@@ -269,7 +269,8 @@ def main() -> None:
         "DefaultSmall",
         "evileye",
         "cheeseguardians",
-        "TestTube"
+        "TestTube",
+        "Towers"
     ]
 
     console = Console(highlight=False)

@@ -183,14 +183,13 @@ public class RatKing extends Robot {
             if (targetPos != null && !myLoc.equals(targetPos)) {
                 MovementManager.bugnavMoveTo(targetPos, true, false);
             }
-            return;
         }
 
-        // No cheesemine found yet, explore
-        if (exploreLoc == null || rc.canSenseLocation(exploreLoc)) {
-            exploreLoc = chooseNewExploreTarget(myLoc);
-        }
-        MovementManager.bugnavMoveTo(exploreLoc, true, false);
+//        // No cheesemine found yet, explore
+//        if (exploreLoc == null || rc.canSenseLocation(exploreLoc)) {
+//            exploreLoc = chooseNewExploreTarget(myLoc);
+//        }
+//        MovementManager.bugnavMoveTo(exploreLoc, true, false);
     }
 
     /**
