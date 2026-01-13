@@ -127,7 +127,7 @@ public class BuildManager {
             return;
         }
 
-        Debug.println("!!!!!!Try build rat around!");
+//        Debug.println("!!!!!!Try build rat around!");
 
         MapLocation myLoc = Robot.rc.getLocation();
 
@@ -182,7 +182,7 @@ public class BuildManager {
     public static void tryBuildCloseToSymmTarget() throws GameActionException {
         assert Robot.rc.getType().isRatKingType();
 
-        Debug.println("Tryna spawn close to symm target i swear");
+//        Debug.println("Tryna spawn close to symm target i swear");
 
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation targetLoc = SymmetryManager.getTarget();
@@ -197,14 +197,14 @@ public class BuildManager {
 
         MapLocation buildStart2 = myLoc.add(dirToTarget).add(dirToTarget);
         if (Robot.rc.onTheMap(buildStart2)) {
-            Debug.println("\t" + targetLoc + " | Trying " + buildStart2);
+//            Debug.println("\t" + targetLoc + " | Trying " + buildStart2);
 //            fuzzyBuild(buildStart2, dirToTarget, Robot.Buildable.BABY_RAT);
             tryBuild(buildStart2, Robot.Buildable.BABY_RAT);
         }
 
         MapLocation buildStart1 = myLoc.add(dirToTarget);
         if (Robot.rc.onTheMap(buildStart1)) {
-            Debug.println("\t" + targetLoc + " | Trying2 " + buildStart1);
+//            Debug.println("\t" + targetLoc + " | Trying2 " + buildStart1);
 //            fuzzyBuild(buildStart1, dirToTarget, Robot.Buildable.BABY_RAT);
             tryBuild(buildStart1, Robot.Buildable.BABY_RAT);
         }

@@ -151,22 +151,22 @@ public class SymmetryManager {
         // Round 3: rotational symmetry target
         // Round 4: vertical symmetry target
         // Round 5: horizontal symmetry target
-        if (Robot.turnCount == 0) {
+        if ((isKing && Robot.turnCount == 0) || (!isKing && round == 2)) {
             // Only return if rotational symmetry hasn't been discarded
             if ((discardedSyms & R) == 0) {
-                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " R LOC: " + bR);
+//                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " R LOC: " + bR);
                 return bR;
             }
-        } else if (Robot.turnCount == 1) {
+        } else if ((isKing && Robot.turnCount == 1) || (!isKing && round == 3)) {
             // Only return if vertical symmetry hasn't been discarded
             if ((discardedSyms & V) == 0) {
-                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " V LOC: " + bV);
+//                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " V LOC: " + bV);
                 return bV;
             }
-        } else if (Robot.turnCount == 2) {
+        } else if ((isKing && Robot.turnCount == 2) || (!isKing && round == 4)) {
             // Only return if horizontal symmetry hasn't been discarded
             if ((discardedSyms & H) == 0) {
-                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " H LOC: " + bH);
+//                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " H LOC: " + bH);
                 return bH;
             }
         }
