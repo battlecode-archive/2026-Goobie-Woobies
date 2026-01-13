@@ -123,6 +123,11 @@ public class BuildManager {
      */
     public static void tryBuildRatAround() throws GameActionException {
         assert Robot.rc.getType().isRatKingType();
+        if (!Robot.rc.isActionReady()) {
+            return;
+        }
+
+        Debug.println("!!!!!!Try build rat around!");
 
         MapLocation myLoc = Robot.rc.getLocation();
 
@@ -134,7 +139,7 @@ public class BuildManager {
                 break;
             }
         }
-        
+
         if (allUsed) {
             // Reset for new cycle
             for (int i = 0; i < 8; i++) {
@@ -149,7 +154,7 @@ public class BuildManager {
             Direction dirToCenter = myLoc.directionTo(Robot.centerLoc);
             if (buildRatWithSpawnDir(dirToCenter, myLoc)) return;
         }
-        
+
         // Try any unused direction
         for (int i = 0; i < 8; i++) {
             if (!usedDirThisCycle[i]) {
@@ -167,6 +172,44 @@ public class BuildManager {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Tries to build a rat close to the symmetry target location.
+     * On rounds 2, 3, 4, attempts to spawn rats in the direction of the symmetry target.
+     * Tries building at distance 2 first, then distance 1, then falls back to default behavior.
+     */
+    public static void tryBuildCloseToSymmTarget() throws GameActionException {
+        assert Robot.rc.getType().isRatKingType();
+
+        Debug.println("Tryna spawn close to symm target i swear");
+
+        MapLocation myLoc = Robot.rc.getLocation();
+        MapLocation targetLoc = SymmetryManager.getTarget();
+
+        // If no target available, fall back to default behavior
+        if (targetLoc == null) {
+            tryBuildRatAround();
+            return;
+        }
+
+        Direction dirToTarget = myLoc.directionTo(targetLoc);
+
+        MapLocation buildStart2 = myLoc.add(dirToTarget).add(dirToTarget);
+        if (Robot.rc.onTheMap(buildStart2)) {
+            Debug.println("\t" + targetLoc + " | Trying " + buildStart2);
+//            fuzzyBuild(buildStart2, dirToTarget, Robot.Buildable.BABY_RAT);
+            tryBuild(buildStart2, Robot.Buildable.BABY_RAT);
+        }
+
+        MapLocation buildStart1 = myLoc.add(dirToTarget);
+        if (Robot.rc.onTheMap(buildStart1)) {
+            Debug.println("\t" + targetLoc + " | Trying2 " + buildStart1);
+//            fuzzyBuild(buildStart1, dirToTarget, Robot.Buildable.BABY_RAT);
+            tryBuild(buildStart1, Robot.Buildable.BABY_RAT);
+        }
+
+        tryBuildRatAround();
     }
 }
 

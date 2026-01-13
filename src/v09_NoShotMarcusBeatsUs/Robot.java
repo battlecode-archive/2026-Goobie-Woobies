@@ -67,7 +67,16 @@ public abstract class Robot {
     }
 
     public void generalBeforeTurn() throws GameActionException {
-        MapData.updateTurn();
+//        if (rc.getType().isRatKingType()) {
+//            Debug.println("Ratking general before turn start start: " + Clock.getBytecodeNum());
+//        }
+
+        MapData.updateTurn(); // like 5k bytecode for ratkings rn
+
+//        if (rc.getType().isRatKingType()) {
+//            Debug.println("Ratking general before turn start: " + Clock.getBytecodeNum());
+//        }
+
         if (turnCount > 3) {
 //            Debug.println("Bytecode before sync:" + Clock.getBytecodeNum());
             MapData.syncTaggedLocationsFromComms();
@@ -75,9 +84,14 @@ public abstract class Robot {
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
 
-        if (turnCount > 1) {
-            SymmetryManager.checkSym();
-        }
+//        if (rc.getType().isRatKingType()) {
+//            Debug.println("Ratking general before turn mid: " + Clock.getBytecodeNum());
+//        }
+
+//        if (rc.getType().isRatKingType()) {
+//            Debug.println("Ratking general before turn after: " + Clock.getBytecodeNum());
+//        }
+
 
         calculateRatCountRange();
     }
@@ -127,14 +141,17 @@ public abstract class Robot {
     }
 
     protected Random getSeededRNG() {
-        long seed = (long) Robot.rc.getID() * 10000L + Robot.rc.getRoundNum();
+        long seed = (long) rc.getID() * 10000L + rc.getRoundNum();
         return new Random(seed);
     }
 
-
     protected MapLocation chooseNewExploreTarget(MapLocation myLoc) throws GameActionException {
-        if (Robot.turnCount == 0 || Robot.turnCount == 1) {
-            return chooseTurn1ExploreTarget(myLoc);
+        if (turnCount == 0) {
+            if (rc.getRoundNum() < 4) {
+                return chooseSparseExploreTarget(myLoc);
+            } else {
+                return chooseTurn1ExploreTarget(myLoc);
+            }
         } else {
             if (rc.getType().isRatKingType() || !useDenseExploration) {
                 // rat kings shouldn't dense explore, cuz that's for circling a rat king
@@ -159,6 +176,15 @@ public abstract class Robot {
     }
 
     protected MapLocation chooseSparseExploreTarget(MapLocation myLoc) throws GameActionException {
+        if (rc.getRoundNum() < 4) {
+            MapLocation symmetryTarget = SymmetryManager.getTarget();
+            if (symmetryTarget != null) {
+                Debug.addIndicatorString("exp sym: " + symmetryTarget + " ");
+                return symmetryTarget;
+            }
+        }
+
+        // Fall back to random exploration if no symmetry targets available
         Random rng = getSeededRNG();
         MapLocation target = null;
         int attempts = 0;

@@ -82,12 +82,16 @@ public class BabyRat extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        if (Robot.turnCount == 0 || Robot.turnCount == 1) {
+        if (Robot.turnCount == 0) {
             identifySpawnerRatKing();
             if (!SymmetryManager.isSymmetryDetermined())
                 SymmetryManager.setBase(Comms.getClosestRatKing(rc.getLocation()));
         }
         checkSpawnRatKingAlive();
+
+        if (turnCount > 1) {
+            SymmetryManager.checkSym();
+        }
     }
 
     @Override

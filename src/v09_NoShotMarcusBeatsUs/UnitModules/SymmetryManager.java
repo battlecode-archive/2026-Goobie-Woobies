@@ -4,23 +4,15 @@ package v09_NoShotMarcusBeatsUs.UnitModules;
 import battlecode.common.*;
 import v09_NoShotMarcusBeatsUs.Robot;
 import v09_NoShotMarcusBeatsUs.Debug;
-import v09_NoShotMarcusBeatsUs.UnitModules.MapData;
 
-/**
- * Class used to compute / keep track of the symmetry. Only used for the first soldiers spawned from a paint tower.
- */
 
 public class SymmetryManager {
 
     public static final int H = 1, V = 2, R = 4;
     static final int HC = (~H) & 7, VC = (~V) & 7, RC = (~R) & 7;
 
-    static boolean foundH = false, foundR = false, foundV = false;
-
     static MapLocation base = null;
     static MapLocation bR, bH, bV;
-
-    static MapLocation target;
 
     static int discardedSyms = 0;
 
@@ -97,28 +89,28 @@ public class SymmetryManager {
         MapInfo[] infos = MapData.getMapInfos();
         MapLocation symLocH, symLocV, symLocR;
         for (MapInfo m : infos) {
-            if (Clock.getBytecodesLeft() < 400) return;
+            if (Clock.getBytecodesLeft() < 1000) return;
             L = m.getMapLocation();
             boolean isWall = m.isWall();
             boolean hasCheeseMine = m.hasCheeseMine();
-            
+
             symX = Robot.W - L.x - 1;
             symY = Robot.H - L.y - 1;
-            
+
             symLocH = new MapLocation(symX, L.y);
             if (MapData.hasSeen(symLocH)) {
                 if (MapData.isWall(symLocH) != isWall || MapData.hasCheeseMine(symLocH) != hasCheeseMine) {
                     discardH();
                 }
             }
-            
+
             symLocV = new MapLocation(L.x, symY);
             if (MapData.hasSeen(symLocV)) {
                 if (MapData.isWall(symLocV) != isWall || MapData.hasCheeseMine(symLocV) != hasCheeseMine) {
                     discardV();
                 }
             }
-            
+
             symLocR = new MapLocation(symX, symY);
             if (MapData.hasSeen(symLocR)) {
                 if (MapData.isWall(symLocR) != isWall || MapData.hasCheeseMine(symLocR) != hasCheeseMine) {
@@ -149,21 +141,46 @@ public class SymmetryManager {
         bH = new MapLocation(Robot.W - base.x - 1, base.y);
     }
 
-    static MapLocation getTarget() {
+    public static MapLocation getTarget() {
         if (base == null) return null;
-        target = null;
-        MapLocation myLoc = Robot.rc.getLocation();
-        if ((discardedSyms & R) == 0 && !foundR) {
-            if (myLoc.distanceSquaredTo(bR) < 10) foundR = true;
-            else return bR;
+
+        int round = Robot.rc.getRoundNum();
+        boolean isKing = Robot.rc.getType().isRatKingType();
+
+        // Hardcoded strategy: first three rats explore different symmetry targets
+        // Round 3: rotational symmetry target
+        // Round 4: vertical symmetry target
+        // Round 5: horizontal symmetry target
+        if (Robot.turnCount == 0) {
+            // Only return if rotational symmetry hasn't been discarded
+            if ((discardedSyms & R) == 0) {
+                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " R LOC: " + bR);
+                return bR;
+            }
+        } else if (Robot.turnCount == 1) {
+            // Only return if vertical symmetry hasn't been discarded
+            if ((discardedSyms & V) == 0) {
+                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " V LOC: " + bV);
+                return bV;
+            }
+        } else if (Robot.turnCount == 2) {
+            // Only return if horizontal symmetry hasn't been discarded
+            if ((discardedSyms & H) == 0) {
+                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " H LOC: " + bH);
+                return bH;
+            }
         }
-        if ((discardedSyms & V) == 0 && !foundV) {
-            if (myLoc.distanceSquaredTo(bV) < 10) foundV = true;
-            else return bV;
+
+        // Check symmetric locations in priority order: R -> V -> H
+        // Only return locations that haven't been discarded and haven't been seen yet
+        if ((discardedSyms & R) == 0 && !MapData.hasSeen(bR)) {
+            return bR;
         }
-        if ((discardedSyms & H) == 0 && !foundH) {
-            if (myLoc.distanceSquaredTo(bH) < 10) foundH = true;
-            else return bH;
+        if ((discardedSyms & V) == 0 && !MapData.hasSeen(bV)) {
+            return bV;
+        }
+        if ((discardedSyms & H) == 0 && !MapData.hasSeen(bH)) {
+            return bH;
         }
         return null;
     }

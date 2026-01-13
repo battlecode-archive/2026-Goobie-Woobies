@@ -46,14 +46,22 @@ public class RatKing extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
-        if ((turnCount == 0 || turnCount == 1) && !SymmetryManager.isSymmetryDetermined()) {
+        // Debug.println("RatKing start beforeturn: " + Clock.getBytecodeNum());
+
+        if ((turnCount == 0) && !SymmetryManager.isSymmetryDetermined()) {
             SymmetryManager.setBase(rc.getLocation());
         }
+
+        // Debug.println("RatKing beforeturn: " + Clock.getBytecodeNum());
 
         flippedAliveBitThisTurn = Comms.writeRatKingLocAndFlipAlive(-1);
         checkOtherRatKingsForDeath();
 
+        // Debug.println("RatKing beforeturn after bitflip: " + Clock.getBytecodeNum());
+
         Comms.processAllSqueaks();
+
+        // Debug.println("RatKing beforeturn after process squeaks: " + Clock.getBytecodeNum());
     }
 
     /**
@@ -63,18 +71,28 @@ public class RatKing extends Robot {
      */
     @Override
     void afterTurn() throws GameActionException {
-        if (Robot.rc.isActionReady() && Robot.estimatedMaxRats < maxRatsToHave) {
-            BuildManager.tryBuildRatAround();
+        // Debug.println("RatKing afterturn: " + Clock.getBytecodeNum());
+
+        if (rc.isActionReady() && estimatedMaxRats < maxRatsToHave) {
+            if (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2) {
+                BuildManager.tryBuildCloseToSymmTarget();
+            } else {
+                BuildManager.tryBuildRatAround();
+            }
         }
+
+        // Debug.println("RatKing afterturn after building: " + Clock.getBytecodeNum());
+
         Comms.writeRatKingLocAndFlipAlive(flippedAliveBitThisTurn);
 
         // Use spare bytecode to gradually initialize tagged location slots
         // This prevents sync issues where 0-initialized slots look like valid data
         int spareBytecode = Clock.getBytecodesLeft() - 500;
-        if (spareBytecode > 500) {
+        if (spareBytecode > 1000) {
             Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
         }
 
+        SymmetryManager.checkSym();
     }
 
     /**
