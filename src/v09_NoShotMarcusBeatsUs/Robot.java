@@ -4,6 +4,7 @@ import battlecode.common.*;
 import v09_NoShotMarcusBeatsUs.Movement.MovementManager;
 import v09_NoShotMarcusBeatsUs.UnitModules.Comms;
 import v09_NoShotMarcusBeatsUs.UnitModules.MapData;
+import v09_NoShotMarcusBeatsUs.UnitModules.SymmetryManager;
 
 import java.util.Random;
 
@@ -74,11 +75,29 @@ public abstract class Robot {
 //            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
         }
 
+        if (turnCount > 1) {
+            SymmetryManager.checkSym();
+        }
+
         calculateRatCountRange();
     }
 
     public void generalAfterTurn() throws GameActionException {
         Debug.addIndicatorString("c: " + rc.getRawCheese() + "|" + rc.getGlobalCheese());
+
+        // Display symmetry status
+        if (SymmetryManager.isSymmetryDetermined()) {
+            Debug.println("Symmetry status: " + SymmetryManager.getSymString());
+        } else {
+            int discarded = SymmetryManager.getDiscardedSyms();
+            String status = "";
+            if ((discarded & SymmetryManager.H) != 0) status += "-H";
+            if ((discarded & SymmetryManager.V) != 0) status += "-V";
+            if ((discarded & SymmetryManager.R) != 0) status += "-R";
+            if (status.isEmpty()) status = "?";
+            Debug.println("Symmetry status: " + status);
+        }
+
         Debug.flush();
     }
 

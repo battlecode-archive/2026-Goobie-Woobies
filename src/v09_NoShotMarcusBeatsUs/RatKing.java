@@ -2,10 +2,7 @@ package v09_NoShotMarcusBeatsUs;
 
 import battlecode.common.*;
 import v09_NoShotMarcusBeatsUs.Movement.MovementManager;
-import v09_NoShotMarcusBeatsUs.UnitModules.BuildManager;
-import v09_NoShotMarcusBeatsUs.UnitModules.Comms;
-import v09_NoShotMarcusBeatsUs.UnitModules.MapData;
-import v09_NoShotMarcusBeatsUs.UnitModules.Util;
+import v09_NoShotMarcusBeatsUs.UnitModules.*;
 
 /**
  * Rat king unit implementation.
@@ -49,6 +46,10 @@ public class RatKing extends Robot {
      */
     @Override
     void beforeTurn() throws GameActionException {
+        if ((turnCount == 0 || turnCount == 1) && !SymmetryManager.isSymmetryDetermined()) {
+            SymmetryManager.setBase(rc.getLocation());
+        }
+
         flippedAliveBitThisTurn = Comms.writeRatKingLocAndFlipAlive(-1);
         checkOtherRatKingsForDeath();
 
@@ -90,7 +91,7 @@ public class RatKing extends Robot {
                 continue;
             }
 
-            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
             int previousAlive = otherRatKingPreviousAlive[i];
 
             // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
