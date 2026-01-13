@@ -147,7 +147,7 @@ public abstract class Robot {
 
     protected MapLocation chooseNewExploreTarget(MapLocation myLoc) throws GameActionException {
         if (turnCount == 0) {
-            if (rc.getRoundNum() < 4) {
+            if (rc.getRoundNum() < 5) {
                 return chooseSparseExploreTarget(myLoc);
             } else {
                 return chooseTurn1ExploreTarget(myLoc);
@@ -176,7 +176,7 @@ public abstract class Robot {
     }
 
     protected MapLocation chooseSparseExploreTarget(MapLocation myLoc) throws GameActionException {
-        if (rc.getRoundNum() < 4) {
+        if (rc.getRoundNum() < 5) {
             MapLocation symmetryTarget = SymmetryManager.getTarget();
             if (symmetryTarget != null) {
                 Debug.addIndicatorString("exp sym: " + symmetryTarget + " ");
