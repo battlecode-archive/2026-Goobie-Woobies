@@ -16,6 +16,7 @@ from rich.segment import Segments
 from rich.table import Table
 from rich.text import Text
 
+NUM_THREADS = 8
 gradle_command = "gradlew.bat" if os.name == "nt" else "gradlew"
 
 
@@ -264,13 +265,30 @@ def main() -> None:
     #     sys.exit(build_proc.returncode)
 
     maps = [
-        "DefaultLarge",
-        "DefaultMedium",
+        # Default
         "DefaultSmall",
-        "evileye",
+        "DefaultMedium",
+        "DefaultLarge",
         "cheeseguardians",
-        "TestTube",
-        "Towers"
+        "evileye",
+
+        # Sprint 1
+        "cheesefarm",
+        "rift",
+        "ZeroDay",
+        "pipes",
+        "Nofreecheese",
+        "wallsofparadis",
+        "dirtpassageway",
+        "trapped",
+        "Meow",
+        "arrows",
+        "starvation",
+        "keepout",
+        "dirtfulcat",
+        "popthecork",
+        "sittingducks",
+        "thunderdome",
     ]
 
     console = Console(highlight=False)
@@ -284,7 +302,7 @@ def main() -> None:
         for reverse in [False, True]:
             matches.append((state, map, reverse))
 
-    with ThreadPool(8) as pool:
+    with ThreadPool(NUM_THREADS) as pool:
         pool.starmap(run_match, matches)
 
 
