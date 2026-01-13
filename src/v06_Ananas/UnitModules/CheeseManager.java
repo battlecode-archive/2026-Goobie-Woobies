@@ -10,16 +10,21 @@ import v06_Ananas.Robot;
  */
 public class CheeseManager {
     /**
-     * Tries to grab cheese at the specified location.
+     * Tries to grab ALL cheese at the specified location.
+     * Since pickUpCheese has no cooldown, we loop until all cheese is collected!
      * @param loc The location to grab cheese from
-     * @return true if cheese was grabbed successfully
+     * @return The total amount of cheese grabbed
      */
-    public static boolean tryGrabCheese(MapLocation loc) throws GameActionException {
-        if (Robot.rc.canPickUpCheese(loc)) {
+    public static int tryGrabCheese(MapLocation loc) throws GameActionException {
+        int totalGrabbed = 0;
+
+        // WHILE LOOP! pickUpCheese has no cooldown, so grab everything!
+        while (Robot.rc.canPickUpCheese(loc)) {
             Robot.rc.pickUpCheese(loc);
-            return true;
+            totalGrabbed++;
         }
-        return false;
+
+        return totalGrabbed;
     }
 
     /**
@@ -72,6 +77,65 @@ public class CheeseManager {
             }
         }
         return nearest;
+    }
+
+    /**
+     * Finds cheese with strategic prioritization:
+     * 1. Cheese on enemy side of map (cheese denial)
+     * 2. Cheese with higher amounts
+     * 3. Cheese closer to us
+     *
+     * @return The location of the best strategic cheese, or null if none found
+     */
+    public static MapLocation findStrategicCheese() throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
+        MapLocation best = null;
+        double bestScore = -1000000;
+
+        // Determine enemy side (opposite from center relative to our rat king)
+        MapLocation ourKing = Comms.getClosestRatKing(myLoc);
+        if (ourKing == null) ourKing = myLoc; // Fallback
+
+        // Enemy side is opposite direction from center
+        boolean enemyOnRightSide = Robot.centerLoc.x < ourKing.x;
+        boolean enemyOnTopSide = Robot.centerLoc.y < ourKing.y;
+
+        for (MapInfo info : MapData.getMapInfos()) {
+            if (info.hasCheeseMine()) {
+                MapLocation mineLoc = info.getMapLocation();
+                registerCheeseMine(mineLoc);
+                Comms.addMineToPendingBuffer(mineLoc);
+            }
+
+            if (info.getCheeseAmount() > 0) {
+                MapLocation loc = info.getMapLocation();
+
+                // Calculate strategic score
+                double score = 0;
+
+                // Cheese on enemy side gets big bonus (cheese denial!)
+                boolean onEnemySide = (enemyOnRightSide && loc.x > Robot.centerLoc.x) ||
+                                     (!enemyOnRightSide && loc.x < Robot.centerLoc.x) ||
+                                     (enemyOnTopSide && loc.y > Robot.centerLoc.y) ||
+                                     (!enemyOnTopSide && loc.y < Robot.centerLoc.y);
+                if (onEnemySide) {
+                    score += 500; // Big bonus for denying opponent cheese
+                }
+
+                // Cheese amount matters
+                score += info.getCheeseAmount() * 10;
+
+                // Distance penalty
+                int dist = myLoc.distanceSquaredTo(loc);
+                score -= dist;
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = loc;
+                }
+            }
+        }
+        return best;
     }
 
     // Cache for known cheese mines - avoids O(W*H) search

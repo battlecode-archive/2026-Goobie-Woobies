@@ -41,7 +41,7 @@ public class MovementManager {
      * @return The direction actually moved, or Direction.CENTER if no move occurred
      */
     public static Direction fuzzyMove(Direction dir) throws GameActionException {
-        if (dir == Direction.CENTER) {
+        if (dir == null || dir == Direction.CENTER) {
             return Direction.CENTER;
         }
 
@@ -70,6 +70,10 @@ public class MovementManager {
      * Returns directions in fuzzy pattern, based on clockwisePriority.
      */
     public static Direction[] getFuzzyDirs(Direction dir) {
+        if (dir == null || dir == Direction.CENTER) {
+            return new Direction[]{};
+        }
+
         Direction right = dir.rotateRight();
         Direction left = dir.rotateLeft();
         Direction rightRight = right.rotateRight();

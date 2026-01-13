@@ -399,6 +399,9 @@ public class Util {
      * @throws GameActionException
      */
     public static Direction determineVunerableRatAngle(RobotInfo victim) throws GameActionException {
+        if (victim == null) {
+            return null;
+        }
         if (victim.health < Robot.rc.getHealth()) {
             return Direction.CENTER;
         }

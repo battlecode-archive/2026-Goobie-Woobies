@@ -111,8 +111,39 @@ public class RatKing extends Robot {
      */
     @Override
     public void turn() throws GameActionException {
+        // CRITICAL: Pick up nearby cheese to avoid starvation!
+        // Rat King consumes 3 cheese per round or loses 10 HP
+        pickUpNearbyCheese();
+
         switch (decideTurnStartingState()) {
             case EXPLORING -> runExploring();
+        }
+    }
+
+    /**
+     * Picks up all cheese within the rat king's vision.
+     * Since pickUpCheese has no cooldown, we can grab everything in one turn!
+     */
+    private void pickUpNearbyCheese() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+
+        // Scan all tiles in vision for cheese
+        for (MapInfo info : MapData.getMapInfos()) {
+            if (info.getCheeseAmount() > 0) {
+                MapLocation cheeseLoc = info.getMapLocation();
+
+                // Rat King is 3x3, so check if cheese is within pickup range
+                int dx = Math.abs(cheeseLoc.x - myLoc.x);
+                int dy = Math.abs(cheeseLoc.y - myLoc.y);
+
+                // Can pick up if within reach (adjacent to our 3x3 body)
+                if (dx <= 2 && dy <= 2) {
+                    // Pick up ALL cheese at this location (no cooldown!)
+                    while (rc.canPickUpCheese(cheeseLoc)) {
+                        rc.pickUpCheese(cheeseLoc);
+                    }
+                }
+            }
         }
     }
 

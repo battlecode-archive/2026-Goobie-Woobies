@@ -112,6 +112,25 @@ public class BabyRat extends Robot {
         Comms.trySqueakBufferedLocsToKing();
         rc.squeak(0);
 
+        // Place rat traps near enemy rats (only when we have good cheese reserves!)
+        if (Robot.rc.isActionReady() && Robot.rc.getAllCheese() >= 50) { // Require 50 cheese minimum
+            RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
+            if (enemyRats.length > 0) {
+                // Find closest enemy rat
+                RobotInfo closestEnemy = Util.closestRobotInfo(myLoc, enemyRats);
+                MapLocation enemyLoc = closestEnemy.getLocation();
+
+                // Only place trap if enemy is close (within 8 tiles)
+                if (myLoc.distanceSquaredTo(enemyLoc) <= 8) {
+                    Direction toEnemy = myLoc.directionTo(enemyLoc);
+                    MapLocation trapLoc = BuildManager.fuzzyBuild(myLoc, toEnemy, Buildable.RAT_TRAP);
+                    if (trapLoc != null) {
+                        Debug.addIndicatorString("trap@" + trapLoc);
+                    }
+                }
+            }
+        }
+
         // Build cat traps near cats
         for (RobotInfo cat : MapData.getCachedCats()) {
             int tilesToCat = Util.chebyshevDistanceTo2x2(myLoc, cat.getLocation());
@@ -221,7 +240,6 @@ public class BabyRat extends Robot {
         Direction targetDir = myLoc.directionTo(exploreTarget);
         MovementManager.bugnavMoveTo(exploreTarget, true, true);
 
-        // After moving, try to scan around to see more area
         tryScanWhileMoving(targetDir);
     }
 
@@ -245,8 +263,8 @@ public class BabyRat extends Robot {
             } else {
                 Direction targetDir = myLoc.directionTo(nearestCheese);
                 MovementManager.bugnavMoveTo(nearestCheese, true, true);
-                // After moving, try to scan around to see more area
-                tryScanWhileMoving(targetDir);
+                // Scanning disabled - was slowing movement
+                // tryScanWhileMoving(targetDir);
             }
         } else {
             if (!rotatingForCheese) {
@@ -331,8 +349,13 @@ public class BabyRat extends Robot {
             if (rc.canCarryRat(nearestEnemy)) {
                 rc.carryRat(nearestEnemy);
             } else {
-                Direction flankingMove = Util.determineVunerableRatAngle(nearestEnemyInfo);
-                MovementManager.fuzzyMove(flankingMove);
+                // Only try flanking if we have RobotInfo (not from semi-persistent data)
+                if (nearestEnemyInfo != null) {
+                    Direction flankingMove = Util.determineVunerableRatAngle(nearestEnemyInfo);
+                    if (flankingMove != null) {
+                        MovementManager.fuzzyMove(flankingMove);
+                    }
+                }
                 if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
                     if (!rc.canCarryRat(nearestEnemy)) {
                         tryTurn(rc.getLocation().directionTo(nearestEnemy));
@@ -417,8 +440,8 @@ public class BabyRat extends Robot {
         if (closestKing != null) {
             Direction targetDir = myLoc.directionTo(closestKing);
             MovementManager.bugnavMoveTo(closestKing, true, true);
-            // After moving, try to scan around to see more area
-            tryScanWhileMoving(targetDir);
+            // Scanning disabled - was slowing movement
+            // tryScanWhileMoving(targetDir);
         } else {
             // No king found, just explore
             currentState = State.EXPLORING;
@@ -454,7 +477,8 @@ public class BabyRat extends Robot {
         } else {
             Direction targetDir = myLoc.directionTo(closestKing);
             MovementManager.bugnavMoveTo(closestKing, true, true);
-            tryScanWhileMoving(targetDir);
+            // Scanning disabled - was slowing movement
+            // tryScanWhileMoving(targetDir);
         }
     }
 
