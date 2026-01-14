@@ -18,6 +18,7 @@ public class Explore {
     }
 
     void getExploreDir() throws GameActionException {
+        // TODO: Change this to visible ratking
         MapLocation ratKing = Robot.rkManager.getClosestRatKing(rc.getLocation());
         if (ratKing != null) {
             assignExploreDir(ratKing.directionTo(rc.getLocation()));
