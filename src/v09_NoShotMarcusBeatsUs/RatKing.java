@@ -134,8 +134,79 @@ public class RatKing extends Robot {
         // Rat King consumes 3 cheese per round or loses 10 HP
         pickUpNearbyCheese();
 
+        // Handle enemies attacking us
+        handleCombat();
+
         switch (decideTurnStartingState()) {
             case EXPLORING -> runExploring();
+        }
+    }
+
+    /**
+     * Handle combat with nearby enemies.
+     * Attacks enemies in range, or runs away if low on health.
+     */
+    private void handleCombat() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+        int myHealth = rc.getHealth();
+
+        // Get nearby enemies
+        RobotInfo[] cats = MapData.getCachedCats();
+        RobotInfo[] enemyRats = MapData.getEnemyBots();
+
+        // Count total threats
+        int totalThreats = cats.length + enemyRats.length;
+
+        // Decide if we should run away (low health or overwhelmed)
+        boolean shouldFlee = myHealth < 50 || totalThreats > 5;
+
+        if (shouldFlee && totalThreats > 0) {
+            // Run away from nearest threat
+            MapLocation threatLoc = null;
+            int closestDist = Integer.MAX_VALUE;
+
+            for (RobotInfo cat : cats) {
+                int dist = Util.chebyshevDistanceTo(myLoc, cat.getLocation());
+                if (dist < closestDist) {
+                    closestDist = dist;
+                    threatLoc = cat.getLocation();
+                }
+            }
+
+            for (RobotInfo rat : enemyRats) {
+                int dist = Util.chebyshevDistanceTo(myLoc, rat.getLocation());
+                if (dist < closestDist) {
+                    closestDist = dist;
+                    threatLoc = rat.getLocation();
+                }
+            }
+
+            if (threatLoc != null) {
+                // Move away from threat
+                Direction awayDir = myLoc.directionTo(threatLoc).opposite();
+                MovementManager.fuzzyMove(awayDir);
+                Debug.addIndicatorString("FLEE!");
+                return;
+            }
+        }
+
+        // Attack enemies in range (rat king can attack all adjacent locations)
+        if (rc.isActionReady()) {
+            // Prioritize cats over rats
+            for (RobotInfo cat : cats) {
+                if (tryBite(cat, false)) {
+                    Debug.addIndicatorString("Attack cat!");
+                    return;
+                }
+            }
+
+            // Attack enemy rats
+            for (RobotInfo rat : enemyRats) {
+                if (tryBite(rat, false)) {
+                    Debug.addIndicatorString("Attack rat!");
+                    return;
+                }
+            }
         }
     }
 
