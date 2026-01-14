@@ -4,6 +4,8 @@ import battlecode.common.*;
 import v12_LeBonBon.Movement.MovementManager;
 import v12_LeBonBon.UnitModules.*;
 
+import static v12_LeBonBon.UnitModules.Comms.*;
+
 /**
  * Baby rat unit implementation.
  */
@@ -103,9 +105,19 @@ public class BabyRat extends Robot {
         // try and grab any cheese around us (no cooldown on grabbing cheese)
         tryGrabCheese(GameConstants.CHEESE_PICK_UP_RADIUS_SQUARED);
 
+        MapLocation closestRatKingLoc = Comms.getClosestRatKing(myLoc);
+        boolean isWithinClosestRatKingVision = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING.getVisionRadiusSquared();
+
+        // if near a rat king at end of turn, just try transferring cheese to em
+        int distToClosestRatKingPart = myLoc.distanceSquaredTo(closestRatKingLoc.add(closestRatKingLoc.directionTo(myLoc)));
+        if (rc.getRawCheese() > 0 && distToClosestRatKingPart <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED) {
+            if (rc.canTransferCheese(closestRatKingLoc, rc.getRawCheese()))
+                rc.transferCheese(closestRatKingLoc, rc.getRawCheese());
+        }
+
         // Squeak all buffered info at end of turn (only once per turn)
         // Priority: squeak to rat king buffer > general tagged locs buffer, and always symmetry info
-        Comms.squeakBufferedInfoAtEndOfTurn();
+        Comms.squeakBufferedInfoAtEndOfTurn(isWithinClosestRatKingVision);
 
         // Build cat traps near cats
         for (RobotInfo cat : MapData.getCachedCats()) {
@@ -114,6 +126,13 @@ public class BabyRat extends Robot {
 
             if (tilesToCat <= 2) {
                 BuildManager.fuzzyBuild(myLoc, myLoc.directionTo(cat.getLocation()), Buildable.CAT_TRAP);
+            }
+        }
+
+        // if we were returning, decide at the very end of our turn if we have returned/been in return range long enough
+        if (currentState == State.RETURNING && isWithinClosestRatKingVision) {
+            if (discoveredPOILocsForKing.size() == 0) {
+                currentState = State.EXPLORING;
             }
         }
     }
@@ -420,22 +439,13 @@ public class BabyRat extends Robot {
     public void runReturning() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation closestKing = Comms.getClosestRatKing(myLoc);
-        assert closestKing != null;
-        Direction dirFromKing = closestKing.directionTo(myLoc);
-        MapLocation closestPartOfKingWithinVision = closestKing.add(dirFromKing);
-        if (rc.getDirection() != dirFromKing.opposite()) {
-            closestPartOfKingWithinVision = closestPartOfKingWithinVision.add(rc.getDirection());
+        if (closestKing == null) {
+            Debug.failFast("Should always be able to find closest king from shared arr");
         }
-        if (Robot.rc.canTransferCheese(closestPartOfKingWithinVision, Robot.rc.getRawCheese())) {
-            Robot.rc.transferCheese(closestPartOfKingWithinVision, Robot.rc.getRawCheese());
-            Debug.addIndicatorString("->EX");
-            currentState = State.EXPLORING;
-        } else {
-            Direction targetDir = myLoc.directionTo(closestKing);
-            MovementManager.bugnavMoveTo(closestKing, true, true);
-            // Scanning disabled - was slowing movement
-            // tryScanWhileMoving(targetDir);
-        }
+
+        MovementManager.bugnavMoveTo(closestKing, true, true);
+
+        // leaving returning state is handled in after turn
     }
 
     //endregion

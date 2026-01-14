@@ -68,7 +68,7 @@ public class Comms {
 
     // Buffer for discovered POI locations (cheese mines, etc.) to send to rat king
     // Only emptied when in range of a rat king
-    private static final FastIntSet discoveredPOILocsForKing = new FastIntSet();
+    public static final FastIntSet discoveredPOILocsForKing = new FastIntSet();
 
     // Buffer for discovered POI locations (cheese mines, etc.) to squeak generally
     // Emptied at end of turn when not in range of rat king
@@ -239,29 +239,29 @@ public class Comms {
         return new int[]{loc1, loc2};
     }
 
-    /**
-     * Checks if we are in range of any rat king.
-     */
-    private static boolean isRatKingInRange() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
-        int myX = myLoc.x, myY = myLoc.y;
-
-        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            int bitOffset = i * RAT_KING_LOCATION_BITS;
-            int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
-            int encodedLoc = combined >> RAT_KING_INFO_BITS;
-
-            int kx = (encodedLoc >> 6) & 0x3F;
-            int ky = encodedLoc & 0x3F;
-            if (kx >= 60 || ky >= 60) continue;
-
-            int dx = kx - myX, dy = ky - myY;
-            if (dx * dx + dy * dy <= SQUEAK_TO_KING_RANGE_SQ) {
-                return true;
-            }
-        }
-        return false;
-    }
+//    /**
+//     * Checks if we are in range of any rat king.
+//     */
+//    public static boolean isRatKingInRange() throws GameActionException {
+//        MapLocation myLoc = Robot.rc.getLocation();
+//        int myX = myLoc.x, myY = myLoc.y;
+//
+//        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+//            int bitOffset = i * RAT_KING_LOCATION_BITS;
+//            int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
+//            int encodedLoc = combined >> RAT_KING_INFO_BITS;
+//
+//            int kx = (encodedLoc >> 6) & 0x3F;
+//            int ky = encodedLoc & 0x3F;
+//            if (kx >= 60 || ky >= 60) continue;
+//
+//            int dx = kx - myX, dy = ky - myY;
+//            if (dx * dx + dy * dy <= SQUEAK_TO_KING_RANGE_SQ) {
+//                return true;
+//            }
+//        }
+//        return false;
+//    }
 
     /**
      * Gets the symmetry bits to include in a squeak.
@@ -280,8 +280,7 @@ public class Comms {
      *
      * @return true if a squeak was made
      */
-    public static boolean squeakBufferedInfoAtEndOfTurn() throws GameActionException {
-        boolean kingInRange = isRatKingInRange();
+    public static boolean squeakBufferedInfoAtEndOfTurn(boolean isRatKingInRange) throws GameActionException {
         int symmetryBits = getSymmetryBitsForSqueak();
         boolean hasSymmetryInfo = symmetryBits != 0;
 
@@ -293,7 +292,7 @@ public class Comms {
         boolean shouldClearRelaySymmFlag = false;
         boolean shouldClearKingSymmFlag = false;
 
-        if (kingInRange) {
+        if (isRatKingInRange) {
             // In range of rat king: use king buffer
             // If buffer has stuff, squeak that
             if (discoveredPOILocsForKing.size() > 0) {
@@ -353,7 +352,7 @@ public class Comms {
             return true;
         } else {
             // Put back locations if squeak failed
-            if (kingInRange) {
+            if (isRatKingInRange) {
                 if (loc1 != NULL_TAGGED_LOCATION_INT) {
                     discoveredPOILocsForKing.add(loc1);
                 }
@@ -639,6 +638,11 @@ public class Comms {
                 closest = loc;
                 closestDist = dist;
             }
+        }
+
+        if (closest == null) {
+            Debug.failFast("should always be able to get closest rat king loc!!!");
+            throw new IllegalStateException("should always be able to get closest rat king loc!");
         }
 
         return closest;
