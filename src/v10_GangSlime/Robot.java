@@ -134,7 +134,6 @@ public abstract class Robot {
 
     abstract void turn() throws GameActionException;
 
-
     private void calculateRatCountRange() {
         int currentCost = rc.getCurrentRatCost();
         int costIncrement = (currentCost - 10) / 10;
@@ -266,6 +265,20 @@ public abstract class Robot {
         int endRadiusSq = Constants.DENSE_EXPLORE_END_RADIUS_SQ;
 
         return (int) (startRadiusSq + (endRadiusSq - startRadiusSq) * progress);
+    }
+
+    /**
+     * Tries to grab all cheese within the pickup radius (I don't think grabbing cheese gives an action cooldown)
+     *
+     */
+    public static void tryGrabCheese(int pickupRadiusSq) throws GameActionException {
+        MapLocation[] locs = rc.getAllLocationsWithinRadiusSquared(rc.getLocation(), pickupRadiusSq);
+
+        for (MapLocation loc : locs) {
+            if (rc.canPickUpCheese(loc)) {
+                rc.pickUpCheese(loc);
+            }
+        }
     }
 
     public boolean tryBite(RobotInfo robot, boolean useCheeseIfAvailable) throws GameActionException {

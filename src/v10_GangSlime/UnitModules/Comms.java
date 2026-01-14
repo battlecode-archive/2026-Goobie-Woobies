@@ -65,7 +65,6 @@ public class Comms {
 
     // rat kings index in array, 0-4 (for rat kings only)
     public static int ratKingIndex = 0;
-    public static FastIntSet reportedMineLocs = new FastIntSet();
 
     // Buffer for discovered POI locations (cheese mines, etc.) to send to rat king
     // Only emptied when in range of a rat king
@@ -213,14 +212,6 @@ public class Comms {
      */
     private static int extractSymmetryBits(int packedSqueak) {
         return (packedSqueak >> 26) & 0x7;
-    }
-
-    /**
-     * Adds a discovered POI location to the general buffer (for squeaking to all).
-     * This buffer is emptied at end of turn when not in range of rat king.
-     */
-    public static void addDiscoveredPOILoc(int taggedLocInt) {
-        discoveredPOILocs.add(taggedLocInt);
     }
 
     /**
@@ -505,7 +496,7 @@ public class Comms {
         if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
             MapLocation mapLoc = new MapLocation(x, y);
 
-            Debug.println("Squeak told me bout this chese mine: " + mapLoc);
+//            Debug.println("Squeak told me bout this chese mine: " + mapLoc);
 
 //            if (!MapData.hasCheeseMine(mapLoc)) {
 //                MapData.addCheeseMine(mapLoc);
@@ -675,14 +666,9 @@ public class Comms {
     public static void addMineToPendingBuffer(MapLocation mineLoc) {
         int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
 
-        // Add to rat king buffer (FastIntSet handles duplicates automatically)
+        // Add to squeak buffers
         discoveredPOILocsForKing.add(intLoc);
-
-        // Also add to general buffer if not already reported
-        if (!reportedMineLocs.contains(intLoc)) {
-            addDiscoveredPOILoc(intLoc);
-            reportedMineLocs.add(intLoc);
-        }
+        discoveredPOILocs.add(intLoc);
     }
 
     //endregion

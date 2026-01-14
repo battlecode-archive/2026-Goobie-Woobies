@@ -88,11 +88,24 @@ public class MapData {
     static RobotInfo[] cachedCats;
     static FastIntSet nearbyFriends;
 
-    
+
     // Cache of known cheese mines - avoids O(W*H) scan
     // Uses FastIterableLocSet for efficient iteration over MapLocations
     private static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(50);
     private static boolean knownCheeseMinesNeedsUpdate = false;
+
+    // Cache of known cheese locations (semi-persistent data)
+    // Uses 2D array for O(1) lookup/update, FastIterableLocSet for efficient iteration
+    // Packed long format in cheeseCache[x][y]: [0-10]: round (11 bits), [11-18]: cheese/5 (8 bits)
+    // 0 means no cheese/invalid
+    // cursed ahh data structure setup idk a good one that handles all use cases
+    private static long[][] cheeseCache; // [x][y] -> packed data (round | cheese/5 << 11)
+    private static FastIterableLocSet activeCheeseLocs = new FastIterableLocSet(50); // Sparse list for iteration
+    private static boolean activeCheeseLocsNeedsUpdate = false;
+    private static final int CHEESE_STALENESS_MAX = 10;
+    
+    private static final int CHEESE_AMOUNT_SHIFT = 11;
+    private static final long CHEESE_AMOUNT_MASK = 0xFFL; // 8 bits
 
     //endregion
 
@@ -101,6 +114,7 @@ public class MapData {
     public static void init() {
         persistentMap = new int[Robot.W][Robot.H];
         semiPersistentMap = new long[Robot.W][Robot.H];
+        cheeseCache = new long[Robot.W][Robot.H]; // cheese can exist on locs with robots, so dont think i can store cheese in semi persistent map :(
         nearbyFriends = new FastIntSet();
     }
 
@@ -140,7 +154,7 @@ public class MapData {
         int enemyKingCount = 0;
         int catCount = 0;
 
-        int botCount = cachedAllBots != null ? cachedAllBots.length:0;
+        int botCount = cachedAllBots != null ? cachedAllBots.length : 0;
         for (int i = 0; i < botCount; i++) {
             RobotInfo bot = cachedAllBots[i];
             if (bot.getTeam() == Robot.team) {
@@ -198,7 +212,7 @@ public class MapData {
         RobotInfo[] nearbyNeutral = Robot.rc.senseNearbyRobots(-1, Team.NEUTRAL);
 
         int catCount = 0;
-        int len = nearbyNeutral != null ? nearbyNeutral.length:0;
+        int len = nearbyNeutral != null ? nearbyNeutral.length : 0;
         for (int i = 0; i < len; i++) {
             if (nearbyNeutral[i].getType().isCatType()) {
                 catCount++;
@@ -227,7 +241,7 @@ public class MapData {
     public static void updateMapInfos() throws GameActionException {
         cachedMapInfos = Robot.rc.senseNearbyMapInfos();
         int currentRound = Robot.rc.getRoundNum();
-        int mapInfoCount = cachedMapInfos != null ? cachedMapInfos.length:0;
+        int mapInfoCount = cachedMapInfos != null ? cachedMapInfos.length : 0;
 
         for (int i = 0; i < mapInfoCount; i++) {
             MapInfo mi = cachedMapInfos[i];
@@ -239,6 +253,17 @@ public class MapData {
 
             if (mi.hasCheeseMine()) {
                 addCheeseMineToCache(mloc);
+                Comms.addMineToPendingBuffer(mloc);
+            }
+
+            // Update cheese cache: add if present, invalidate if not present but was in cache
+            if (mi.getCheeseAmount() > 0) {
+                addCheeseToCache(mloc, mi.getCheeseAmount(), currentRound);
+            } else {
+                // If we see this location and it has no cheese, mark it as invalid
+                // (it was either picked up or never had cheese)
+                // Invalid entries (round=0) will be cleaned up during staleness checks
+                invalidateCheeseInCache(mloc);
             }
 
             if (!mi.isPassable() && (persistentMap[x][y] & WALL_BIT) == 0) {
@@ -286,7 +311,7 @@ public class MapData {
             | ((long) (health & 0x1FF) << HEALTH_SHIFT)
             | ((long) (direction & 0x7) << DIR_SHIFT)
             | ((long) (cheese & 0x3FF) << CHEESE_SHIFT)
-            | ((long) (carrying ? 1:0) << CARRYING_SHIFT);
+            | ((long) (carrying ? 1 : 0) << CARRYING_SHIFT);
     }
 
     private static void storeSemiDirt(int x, int y, int round) {
@@ -366,13 +391,13 @@ public class MapData {
     private static void addCheeseMineToCache(MapLocation loc) {
         int x = loc.x;
         int y = loc.y;
-        
+
         // Bounds check to prevent ArrayIndexOutOfBoundsException
         if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
             Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + persistentMap.length + "x" + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
             return;
         }
-        
+
         if ((persistentMap[x][y] & CHEESE_MINE_BIT) == 0) {
             persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
             // Add to FastIterableLocSet cache
@@ -401,11 +426,142 @@ public class MapData {
         for (int i = 0; i < knownCheeseMines.size; i++) {
             MapLocation mineLoc = knownCheeseMines.locs[i];
             if (mineLoc == null) continue; // Skip null entries
-            
+
             int dist = Util.chebyshevDistanceTo(from, mineLoc);
             if (dist < minDist) {
                 minDist = dist;
                 closest = mineLoc;
+            }
+        }
+
+        return closest;
+    }
+
+    /**
+     * Internal: adds cheese to cache or updates existing entry.
+     * O(1) operation using direct 2D array access.
+     */
+    private static void addCheeseToCache(MapLocation loc, int amount, int round) {
+        int x = loc.x;
+        int y = loc.y;
+        
+        // Pack round (11 bits) and cheese/5 (8 bits)
+        int cheeseDiv5 = amount / 5;
+        long packed = ((long) (round & 0x7FF)) | ((long) (cheeseDiv5 & 0xFF) << CHEESE_AMOUNT_SHIFT);
+        
+        // Check if this is a new entry (was 0 before)
+        boolean wasNew = (cheeseCache[x][y] == 0);
+        cheeseCache[x][y] = packed;
+        
+        // Add to sparse list if this is a new entry
+        if (wasNew) {
+            activeCheeseLocs.add(loc);
+            activeCheeseLocsNeedsUpdate = true;
+        }
+    }
+
+    /**
+     * Internal: marks cheese as invalid in cache (O(1) operation).
+     * Used when we see a location that previously had cheese but no longer does.
+     */
+    private static void invalidateCheeseInCache(MapLocation loc) {
+        int x = loc.x;
+        int y = loc.y;
+        
+        // Mark as invalid by setting to 0
+        cheeseCache[x][y] = 0L;
+        
+        // Remove from sparse list
+        activeCheeseLocs.remove(loc);
+    }
+
+    /**
+     * Checks if there is any non-stale cheese in the cache.
+     * Cleans up stale entries during the check.
+     *
+     * @return true if there is at least one non-stale cheese entry
+     */
+    public static boolean hasCheese() {
+        int currentRound = Robot.rc.getRoundNum();
+        
+        // Update iterable array if needed
+        if (activeCheeseLocsNeedsUpdate) {
+            activeCheeseLocs.updateIterable();
+            activeCheeseLocsNeedsUpdate = false;
+        }
+
+        // Clean up stale entries while checking
+        int validCount = 0;
+        for (int i = 0; i < activeCheeseLocs.size; i++) {
+            MapLocation loc = activeCheeseLocs.locs[i];
+            if (loc == null) continue;
+            
+            long data = cheeseCache[loc.x][loc.y];
+            if (data == 0) {
+                // Already invalidated, skip
+                continue;
+            }
+            
+            int storedRound = (int) (data & ROUND_MASK);
+            int staleness = currentRound - storedRound;
+            
+            if (staleness > CHEESE_STALENESS_MAX) {
+                // Stale - remove it
+                cheeseCache[loc.x][loc.y] = 0L;
+                activeCheeseLocs.remove(loc);
+            } else {
+                validCount++;
+            }
+        }
+
+        return validCount > 0;
+    }
+
+    /**
+     * Gets the best cheese (currently returns closest).
+     * Cleans up stale entries during the search.
+     *
+     * @param from The location to measure distance from
+     * @return The location of the closest non-stale cheese, or null if none found
+     */
+    public static MapLocation getBestCheese(MapLocation from) {
+        int currentRound = Robot.rc.getRoundNum();
+        
+        // Update iterable array if needed
+        if (activeCheeseLocsNeedsUpdate) {
+            activeCheeseLocs.updateIterable();
+            activeCheeseLocsNeedsUpdate = false;
+        }
+
+        // Find closest cheese while cleaning up stale entries
+        MapLocation closest = null;
+        int minDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < activeCheeseLocs.size; i++) {
+            MapLocation loc = activeCheeseLocs.locs[i];
+            if (loc == null) continue;
+            
+            long data = cheeseCache[loc.x][loc.y];
+            if (data == 0) {
+                // Already invalidated, skip
+                continue;
+            }
+            
+            int storedRound = (int) (data & ROUND_MASK);
+            int staleness = currentRound - storedRound;
+            
+            if (staleness > CHEESE_STALENESS_MAX) {
+                // Stale - remove it
+                cheeseCache[loc.x][loc.y] = 0L;
+                activeCheeseLocs.remove(loc);
+                continue;
+            }
+            
+            // Valid entry - check distance
+            int dist = from.distanceSquaredTo(loc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = loc;
             }
         }
 
@@ -621,16 +777,16 @@ public class MapData {
         int cx = center.x;
         int cy = center.y;
         if (radiusSq == 17) {
-            bounds[0] = cx >= 5 ? cx - 5:0;
-            bounds[1] = cx + 5 < Robot.W ? cx + 5: Robot.W - 1;
-            bounds[2] = cy >= 5 ? cy - 5:0;
-            bounds[3] = cy + 5 < Robot.H ? cy + 5: Robot.H - 1;
+            bounds[0] = cx >= 5 ? cx - 5 : 0;
+            bounds[1] = cx + 5 < Robot.W ? cx + 5 : Robot.W - 1;
+            bounds[2] = cy >= 5 ? cy - 5 : 0;
+            bounds[3] = cy + 5 < Robot.H ? cy + 5 : Robot.H - 1;
         } else {
-            int linearRadius = radiusSq <= 100 ? (radiusSq / 4 + 1):(radiusSq <= 400 ? 10:20);
-            bounds[0] = cx >= linearRadius ? cx - linearRadius:0;
-            bounds[1] = cx + linearRadius < Robot.W ? cx + linearRadius: Robot.W - 1;
-            bounds[2] = cy >= linearRadius ? cy - linearRadius:0;
-            bounds[3] = cy + linearRadius < Robot.H ? cy + linearRadius: Robot.H - 1;
+            int linearRadius = radiusSq <= 100 ? (radiusSq / 4 + 1) : (radiusSq <= 400 ? 10 : 20);
+            bounds[0] = cx >= linearRadius ? cx - linearRadius : 0;
+            bounds[1] = cx + linearRadius < Robot.W ? cx + linearRadius : Robot.W - 1;
+            bounds[2] = cy >= linearRadius ? cy - linearRadius : 0;
+            bounds[3] = cy + linearRadius < Robot.H ? cy + linearRadius : Robot.H - 1;
         }
     }
 
@@ -649,7 +805,7 @@ public class MapData {
      */
     public static long[] getSemiEnemyBabyRats(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
-        int enemyTeam = (Robot.team == Team.A) ? TEAM_B:TEAM_A;
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
         int cx = center.x;
         int cy = center.y;
 
@@ -723,7 +879,7 @@ public class MapData {
 
     public static long[] getSemiEnemyRatKings(MapLocation center, int radiusSq) {
         int currentRound = Robot.rc.getRoundNum();
-        int enemyTeam = (Robot.team == Team.A) ? TEAM_B:TEAM_A;
+        int enemyTeam = (Robot.team == Team.A) ? TEAM_B : TEAM_A;
         int maxStale = Constants.STALE_RAT_KING_MAX;
         int[] bounds = new int[4];
         calculateQueryBounds(center, radiusSq, bounds);
@@ -767,7 +923,7 @@ public class MapData {
     }
 
     public static MapInfo[] getMapInfos() {
-        return cachedMapInfos != null ? cachedMapInfos:new MapInfo[0];
+        return cachedMapInfos != null ? cachedMapInfos : new MapInfo[0];
     }
 
     public static long[] getSemiCats(MapLocation center, int radiusSq) {
@@ -778,10 +934,10 @@ public class MapData {
 
         // Optimized: use fixed radius of 5 for vision range (radiusSq=20)
         int linearRadius = 5;
-        int minX = cx >= linearRadius ? cx - linearRadius:0;
-        int maxX = cx + linearRadius < Robot.W ? cx + linearRadius: Robot.W - 1;
-        int minY = cy >= linearRadius ? cy - linearRadius:0;
-        int maxY = cy + linearRadius < Robot.H ? cy + linearRadius: Robot.H - 1;
+        int minX = cx >= linearRadius ? cx - linearRadius : 0;
+        int maxX = cx + linearRadius < Robot.W ? cx + linearRadius : Robot.W - 1;
+        int minY = cy >= linearRadius ? cy - linearRadius : 0;
+        int maxY = cy + linearRadius < Robot.H ? cy + linearRadius : Robot.H - 1;
 
         int count = 0;
 
@@ -865,7 +1021,7 @@ public class MapData {
     //region ============= CACHED DATA GETTERS (PUBLIC) =============
 
     public static RobotInfo[] getCachedEnemyBots() {
-        return cachedAllBots != null ? cachedAllBots:new RobotInfo[0];
+        return cachedAllBots != null ? cachedAllBots : new RobotInfo[0];
     }
 
     public static RobotInfo[] getCachedAllyBots() {
@@ -873,19 +1029,19 @@ public class MapData {
     }
 
     public static RobotInfo[] getEnemyBots() {
-        return cachedEnemyBots != null ? cachedEnemyBots:new RobotInfo[0];
+        return cachedEnemyBots != null ? cachedEnemyBots : new RobotInfo[0];
     }
 
     public static RobotInfo[] getCachedEnemyBabyRats() {
-        return cachedEnemyBabyRats != null ? cachedEnemyBabyRats:new RobotInfo[0];
+        return cachedEnemyBabyRats != null ? cachedEnemyBabyRats : new RobotInfo[0];
     }
 
     public static RobotInfo[] getCachedEnemyRatKings() {
-        return cachedEnemyRatKings != null ? cachedEnemyRatKings:new RobotInfo[0];
+        return cachedEnemyRatKings != null ? cachedEnemyRatKings : new RobotInfo[0];
     }
 
     public static RobotInfo[] getCachedCats() {
-        return cachedCats != null ? cachedCats:new RobotInfo[0];
+        return cachedCats != null ? cachedCats : new RobotInfo[0];
     }
 
     //endregion
@@ -900,10 +1056,10 @@ public class MapData {
 
         int brCount = 0, rkCount = 0, catCount = 0, dirtCount = 0;
         int radius = 5;
-        int minX = mx >= radius ? mx - radius:0;
-        int maxX = mx + radius < Robot.W ? mx + radius: Robot.W - 1;
-        int minY = my >= radius ? my - radius:0;
-        int maxY = my + radius < Robot.H ? my + radius: Robot.H - 1;
+        int minX = mx >= radius ? mx - radius : 0;
+        int maxX = mx + radius < Robot.W ? mx + radius : Robot.W - 1;
+        int minY = my >= radius ? my - radius : 0;
+        int maxY = my + radius < Robot.H ? my + radius : Robot.H - 1;
 
         for (int x = minX; x <= maxX; x++) {
             for (int y = minY; y <= maxY; y++) {
