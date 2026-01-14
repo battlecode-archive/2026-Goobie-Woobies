@@ -229,60 +229,92 @@ public class BabyRat extends Robot {
     }
 
     public void runCombatRat() throws GameActionException {
-        if (Robot.rc.isActionReady()) {
-            RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
-            for (RobotInfo r : robots) {
-                MapLocation rl = r.getLocation();
-                if (r.getType() == UnitType.RAT_KING) {
-                    for (Direction d : Robot.DIRECTIONS) {
-                        MapLocation loc = rl.add(d);
-                        if (!Robot.rc.canSenseLocation(loc))
-                            continue;
-                        if (!Robot.rc.canAttack(loc))
-                            continue;
-                        Robot.rc.attack(loc);
-                        break;
-                    }
-                }
-                if (Robot.rc.canAttack(rl))
-                    Robot.rc.attack(rl);
-            }
-        }
-
-        if (!Robot.rc.isMovementReady())
-            return;
-
         MapLocation myLoc = Robot.rc.getLocation();
-        MapLocation target = getClosestEnemy(Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
 
-        if (target != null) {
-            Direction dir = target.directionTo(myLoc);
-            target = target.add(dir);
-        }
+        // Use cached enemy data from MapData (already updated in generalBeforeTurn)
+        // This avoids redundant senseNearbyRobots call that decideTurnStartingState already did
+        RobotInfo[] enemyRatKings = MapData.getCachedEnemyRatKings();
+        RobotInfo[] enemyBabyRats = MapData.getCachedEnemyBabyRats();
 
-        if (target != null) {
-            MovementManager.bugnavMoveTo(target, true, true);
-        } else {
-            currentState = State.EXPLORING;
-        }
-    }
+        RobotInfo bestTarget = null;
+        int bestTargetScore = Integer.MIN_VALUE;
+        UnitType bestTargetType = null;
 
-    private MapLocation getClosestEnemy(RobotInfo[] robots) {
-        MapLocation target = null;
-        MapLocation me = Robot.rc.getLocation();
-        int minDist = Integer.MAX_VALUE;
-
-        for (RobotInfo r : robots) {
-            MapLocation rloc = r.getLocation();
-            int dist = me.distanceSquaredTo(rloc);
-            if (target == null || dist < minDist) {
-                target = rloc;
-                minDist = dist;
+        // if rat king, get ratking with lowest health (score = health missing)
+        for (RobotInfo r : enemyRatKings) {
+            if (r.getType() == UnitType.RAT_KING) {
+                int score = UnitType.RAT_KING.getHealth() - r.getHealth();
+                if (score > bestTargetScore) {
+                    bestTargetScore = score;
+                    bestTarget = r;
+                    bestTargetType = UnitType.RAT_KING;
+                }
+                break;
             }
         }
 
-        return target;
+        if (bestTarget == null) {
+            // if no rat king, get baby rat with scoring criteria:
+            //  - cheese carrying amount: +1 for each 5 cheese carried
+            //  - distance: -0 if adjacent or one tile away AND we can move to attack range of them, -10 for each tile after that
+            //  - health: -1 for every 5 health points missing (less health == less subtracted)
+            //    - +100 if remaining health <= bite damage
+            // TODO: factor in ratnapping, buffing bite damage, and more
+            for (RobotInfo r : enemyBabyRats) {
+                int score = 0;
+                score += r.getRawCheeseAmount() / 5;
+                int distSq = myLoc.distanceSquaredTo(r.getLocation());
+                if (distSq <= 3) {
+                    score -= 0;
+                } else if (distSq <= 8) {
+                    score -= 10;
+                } else {
+                    score -= 20;
+                }
+                score -= r.getHealth() / 5;
+                if (r.getHealth() <= GameConstants.RAT_BITE_DAMAGE) {
+                    score += 100;
+                }
+
+                if (score > bestTargetScore) {
+                    bestTargetScore = score;
+                    bestTarget = r;
+                    bestTargetType = UnitType.BABY_RAT;
+                }
+            }
+        }
+
+        // once best target picked, if need to move into range to attack them, do that
+        if (bestTarget != null) {
+            MapLocation bestTargetLoc = bestTarget.getLocation();
+
+            if (bestTargetType.isRatKingType()) {
+                bestTargetLoc = bestTargetLoc.add(bestTargetLoc.directionTo(myLoc));
+            }
+
+            Debug.addIndicatorString("BestTarget: " + bestTargetLoc);
+
+            if (!myLoc.isAdjacentTo(bestTargetLoc)) {
+                MovementManager.bugnavMoveTo(bestTargetLoc, true, true);
+            }
+
+            Direction dirToTarget = myLoc.directionTo(bestTargetLoc);
+            if (rc.isTurningReady() && rc.getLocation().directionTo(bestTargetLoc) != rc.getDirection()) {
+                Robot.rc.turn(dirToTarget);
+            }
+
+            // if can attack it, attack!
+            if (rc.canAttack(bestTargetLoc)) {
+                rc.attack(bestTargetLoc);
+            }
+
+        } else {
+            // no target, just go explore ig
+            currentState = State.EXPLORING;
+            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+        }
     }
+
 
     public void runCombatCat() throws GameActionException {
 //        MapLocation myLoc = Robot.rc.getLocation();

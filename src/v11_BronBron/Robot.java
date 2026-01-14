@@ -285,7 +285,7 @@ public abstract class Robot {
         if (rc.canAttack(robot.location)) {
             if (useCheeseIfAvailable) {
 //                int availableCheese = rc.getAllCheese();
-                int availableCheese = rc.getAllCheese() - Comms.livingRatKingCount(); // TODO Fix isRatKingAlive method
+                int availableCheese = rc.getAllCheese() - Comms.livingRatKingCount();
                 if (robot.health == 12 && availableCheese >= 2) {
                     rc.attack(robot.location, 2);
                     return true;
