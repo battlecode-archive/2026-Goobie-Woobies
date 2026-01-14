@@ -45,18 +45,9 @@ public class BabyRat extends Robot {
 
     State currentState;
 
-    // Exploring
-//     if our explore target is a symm getTarget(), once we explore this, report findings back to king
-//    public boolean hasSymmTarget = false;
-
-    // Cheese-related state
-    private boolean rotatingForCheese = false;
-    private int rotationsForCheese = 0;
-    private MapLocation currentCheeseTarget = null;
-
     // Kiting state
     private static final int MAX_TURNS_WITHOUT_CAT = 3;
-    private KiteStrategy currentKiteStrategy = KiteStrategy.AWAY_FROM_KING;
+    private final KiteStrategy currentKiteStrategy = KiteStrategy.AWAY_FROM_KING;
     private final MapLocation customKiteTarget = null;
 
     // Per-turn caches to avoid repeated computations
@@ -123,7 +114,10 @@ public class BabyRat extends Robot {
     void afterTurn() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
 
-//        Debug.println("\tGANG SLIME");
+        MapLocation cheese = CheeseManager.findNearestCheese();
+        if (cheese != null) {
+            CheeseManager.tryGrabCheese(cheese);
+        }
 
         // Squeak all buffered info at end of turn (only once per turn)
         // Priority: squeak to rat king buffer > general tagged locs buffer, and always symmetry info
@@ -158,24 +152,6 @@ public class BabyRat extends Robot {
             }
         }
 
-        // Attack cats and enemy rats if possible
-        if (Robot.rc.isActionReady()) {
-            for (RobotInfo cat : MapData.getCachedCats()) {
-                if (tryBite(cat, true)) {
-                    Debug.addIndicatorString("bitC");
-                    break;
-                }
-            }
-
-            if (Robot.rc.isActionReady()) {
-                for (RobotInfo enemyRat : MapData.getEnemyBots()) {
-                    if (tryBite(enemyRat, true)) {
-                        break;
-                    }
-                }
-            }
-        }
-
 //        Comms.isRatKingAlive(0);
     }
 
@@ -183,25 +159,21 @@ public class BabyRat extends Robot {
 
     //region ============= STATE DECISION =============
 
-    /**
-     * Decide whether to stay in current state, or switch to a different state.
-     * <p>
-     * While state transitions are still handled within states themselves, this acts as a global override for
-     * switching states, for conditions that require switching states REGARDLESS of what state we are currently in.
-     */
     private void decideTurnStartingState() throws GameActionException {
-        // PRIORITY 1: Check if we're being carried or thrown (highest priority - can't do anything else)
+        // PRIORITY 1: Check if we're being carried or thrown (highest priority, can't do anything else)
         if (Robot.rc.isBeingCarried() || Robot.rc.isBeingThrown()) {
             currentState = State.CARRIED_OR_THROWN;
             return;
         }
 
         // PRIORITY 2: If symm is not known, and we know symm, return to ratking to tell gang
+        // TODO: decide if we should make this if we know its not one symm instead of having to know its a specific symm
         if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown()) {
             currentState = State.RETURNING;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
             return;
         }
+
 
         // PRIORITY 3: Check if we're carrying another rat
         if (Robot.rc.getCarrying() != null) {
@@ -210,16 +182,8 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 4: Check for visible cats first (cheap check using cached data)
-        RobotInfo[] cats = MapData.getCachedCats();
-        if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
-            currentState = State.COMBAT_CAT;
-            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-            return;
-        }
-
-        // PRIORITY 5: Check for visible enemy rats first (cheap)
-        RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
+        // PRIORITY 4: If an enemy rat is in vision, enter combat rat
+        RobotInfo[] enemyRats = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
         if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
@@ -235,8 +199,19 @@ public class BabyRat extends Robot {
             if (cachedSemiEnemyRats.length > 0) {
                 currentState = State.COMBAT_RAT;
                 Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+                return;
             }
         }
+
+        MapLocation cheese = CheeseManager.findNearestCheese();
+        if (cheese != null) {
+            currentState = State.CHEESING;
+            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            return;
+        }
+
+        currentState = State.EXPLORING;
+        Debug.addIndicatorString(Debug.INFO, "->" + currentState);
     }
 
     //endregion
@@ -247,9 +222,9 @@ public class BabyRat extends Robot {
         MapLocation nearestCheese = CheeseManager.findNearestCheese();
 
         if (nearestCheese != null) {
-            rotatingForCheese = false;
-            rotationsForCheese = 0;
-            currentCheeseTarget = null;
+//            rotatingForCheese = false;
+//            rotationsForCheese = 0;
+//            currentCheeseTarget = null;
             Debug.addIndicatorString("->CH");
             currentState = State.CHEESING;
             return;
@@ -273,188 +248,120 @@ public class BabyRat extends Robot {
     }
 
     public void runCheesing() throws GameActionException {
-        if (Robot.rc.getRawCheese() > Constants.cheeseThresholdToGoTransfer) {
-            Debug.addIndicatorString("->RT");
-            currentState = State.RETURNING;
+        if (!Robot.rc.isMovementReady())
             return;
-        }
 
         MapLocation myLoc = Robot.rc.getLocation();
-        MapLocation nearestCheese = CheeseManager.findNearestCheese();
+        MapLocation target = CheeseManager.findNearestCheese();
 
-        if (nearestCheese != null) {
-            rotatingForCheese = false;
-            rotationsForCheese = 0;
-            currentCheeseTarget = nearestCheese;
-
-            if (myLoc.distanceSquaredTo(nearestCheese) <= GameConstants.BUILD_DISTANCE_SQUARED) {
-                CheeseManager.tryGrabCheese(nearestCheese);
-            } else {
-                Direction targetDir = myLoc.directionTo(nearestCheese);
-                MovementManager.bugnavMoveTo(nearestCheese, true, true);
-                // Scanning disabled - was slowing movement
-                // tryScanWhileMoving(targetDir);
-            }
+        if (target != null) {
+            MovementManager.bugnavMoveTo(target, true, true);
         } else {
-            if (!rotatingForCheese) {
-                rotatingForCheese = true;
-                rotationsForCheese = 0;
-            }
-
-            if (Robot.rc.canTurn()) {
-                Direction fDir = Robot.rc.getDirection();
-                Direction rotateDir = Robot.clockwisePriority ? fDir.rotateRight().rotateRight() :
-                    fDir.rotateLeft().rotateLeft();
-                Robot.rc.turn(rotateDir);
-                rotationsForCheese++;
-                // Lightweight update - only refresh map infos for cheese finding
-                MapData.updateMapInfosLite();
-            }
-
-            nearestCheese = CheeseManager.findNearestCheese();
-
-            if (nearestCheese != null) {
-                rotatingForCheese = false;
-                rotationsForCheese = 0;
-                currentCheeseTarget = nearestCheese;
-            } else if (rotationsForCheese >= 4) {
-                Debug.addIndicatorString("->EX");
-                currentState = State.EXPLORING;
-            }
+            currentState = State.EXPLORING;
         }
     }
 
     public void runCombatRat() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
-        // First check cached enemy baby rats
-        RobotInfo[] cachedEnemyRats = MapData.getCachedEnemyBabyRats();
-        RobotInfo nearestEnemyInfo = Util.closestRobotInfo(myLoc, cachedEnemyRats);
-        MapLocation nearestEnemy = (nearestEnemyInfo != null) ? nearestEnemyInfo.getLocation() : null;
-
-        // If no cached enemies, check semi-persistent data
-        if (nearestEnemy == null) {
-            long[] enemyRatsPacked;
-            int round = Robot.rc.getRoundNum();
-            if (cachedSemiEnemyRatsRound == round && cachedSemiEnemyRats != null) {
-                enemyRatsPacked = cachedSemiEnemyRats;
-            } else {
-                enemyRatsPacked = MapData.getSemiEnemyBabyRats(myLoc, 17);
-                cachedSemiEnemyRats = enemyRatsPacked;
-                cachedSemiEnemyRatsRound = round;
-            }
-
-            if (enemyRatsPacked.length > 0) {
-                int bestIdx = -1;
-                int bestDist = Integer.MAX_VALUE;
-                int mx = myLoc.x;
-                int my = myLoc.y;
-                for (int i = 0; i < enemyRatsPacked.length; i++) {
-                    long e = enemyRatsPacked[i];
-                    int ex = MapData.semiEntryX(e);
-                    int ey = MapData.semiEntryY(e);
-                    int dx = ex - mx;
-                    int dy = ey - my;
-                    int dist = dx * dx + dy * dy;
-                    if (dist < bestDist) {
-                        bestDist = dist;
-                        bestIdx = i;
+        if (Robot.rc.isActionReady()) {
+            RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+            for (RobotInfo r : robots) {
+                MapLocation rl = r.getLocation();
+                if (r.getType() == UnitType.RAT_KING) {
+                    for (Direction d : Robot.DIRECTIONS) {
+                        MapLocation loc = rl.add(d);
+                        if (!Robot.rc.canSenseLocation(loc))
+                            continue;
+                        if (!Robot.rc.canAttack(loc))
+                            continue;
+                        Robot.rc.attack(loc);
+                        break;
                     }
                 }
-                if (bestIdx >= 0) {
-                    long best = enemyRatsPacked[bestIdx];
-                    nearestEnemy = new MapLocation(MapData.semiEntryX(best), MapData.semiEntryY(best));
-                }
+                if (Robot.rc.canAttack(rl))
+                    Robot.rc.attack(rl);
             }
         }
 
-        // If no enemies found, exit combat
-        if (nearestEnemy == null) {
-            Debug.addIndicatorString("->EX");
-            currentState = State.EXPLORING;
+        if (!Robot.rc.isMovementReady())
             return;
+
+        MapLocation myLoc = Robot.rc.getLocation();
+        MapLocation target = getClosestEnemy(Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
+
+        if (target != null) {
+            Direction dir = target.directionTo(myLoc);
+            target = target.add(dir);
         }
 
-        if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
-            if (tryCarry(nearestEnemy)) {
-                currentState = State.CARRYING_RAT;
-                Debug.addIndicatorString("->CR");
-                return;
-            } else {
-                // Only try flanking if we have RobotInfo (not from semi-persistent data)
-                if (nearestEnemyInfo != null) {
-                    Direction flankingMove = Util.determineVunerableRatAngle(nearestEnemyInfo);
-                    if (flankingMove != null) {
-                        MovementManager.fuzzyMove(flankingMove);
-                    }
-                }
-                if (rc.getLocation().isWithinDistanceSquared(nearestEnemy, 2)) {
-                    if (!rc.canCarryRat(nearestEnemy)) {
-                        tryTurn(rc.getLocation().directionTo(nearestEnemy));
-                    }
-                    if (tryCarry(nearestEnemy)) {
-                        currentState = State.CARRYING_RAT;
-                        Debug.addIndicatorString("->CR");
-                        return;
-                    }
-                }
-            }
-        }
-
-        if (MapData.nearbyFriendCount() >= cachedEnemyRats.length) {
-            MovementManager.fuzzyMove(nearestEnemy);
-        }
-
-        // Attack if possible
-        if (tryBite(nearestEnemy, true)) {
-            Debug.addIndicatorString("atk:" + nearestEnemy.x + "," + nearestEnemy.y);
+        if (target != null) {
+            MovementManager.bugnavMoveTo(target, true, true);
+        } else {
+            currentState = State.EXPLORING;
         }
     }
 
+    private MapLocation getClosestEnemy(RobotInfo[] robots) {
+        MapLocation target = null;
+        MapLocation me = Robot.rc.getLocation();
+        int minDist = Integer.MAX_VALUE;
+
+        for (RobotInfo r : robots) {
+            MapLocation rloc = r.getLocation();
+            int dist = me.distanceSquaredTo(rloc);
+            if (target == null || dist < minDist) {
+                target = rloc;
+                minDist = dist;
+            }
+        }
+
+        return target;
+    }
+
     public void runCombatCat() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
-
-        // OPTIMIZATION: Use lighter-weight vision-only check first
-        MapLocation closestCatLoc = MapData.getClosestVisibleCat(myLoc);
-
-        // Only use expensive semi-persistent search if no cat in vision
-        if (closestCatLoc == null) {
-            long catEntry = MapData.getSemiClosestCat(myLoc);
-            if (catEntry != 0L) {
-                closestCatLoc = new MapLocation(MapData.semiEntryX(catEntry), MapData.semiEntryY(catEntry));
-            }
-        }
-
-        if (closestCatLoc == null) {
-            exitKiting();
-            return;
-        }
-
-        int distToCat = myLoc.distanceSquaredTo(closestCatLoc);
-
-        // Try to turn toward cat to keep it in vision
-        if (Robot.rc.canTurn()) {
-            Direction toCat = myLoc.directionTo(closestCatLoc);
-            Direction currentDir = Robot.rc.getDirection();
-
-            // Only turn if not already facing roughly toward cat
-            if (!currentDir.equals(toCat) &&
-                !currentDir.rotateLeft().equals(toCat) &&
-                !currentDir.rotateRight().equals(toCat)) {
-                Robot.rc.turn(toCat);
-                // Lightweight update - only refresh cat positions after turning
-                MapData.updateCatsOnly();
-
-                // Update cat position from fresh data
-                MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
-                if (updatedCatLoc != null) {
-                    closestCatLoc = updatedCatLoc;
-                    distToCat = myLoc.distanceSquaredTo(closestCatLoc);
-                }
-            }
-        }
-
-        // Execute kiting behavior
-        performKiting(myLoc, closestCatLoc, distToCat);
+//        MapLocation myLoc = Robot.rc.getLocation();
+//
+//        // OPTIMIZATION: Use lighter-weight vision-only check first
+//        MapLocation closestCatLoc = MapData.getClosestVisibleCat(myLoc);
+//
+//        // Only use expensive semi-persistent search if no cat in vision
+//        if (closestCatLoc == null) {
+//            long catEntry = MapData.getSemiClosestCat(myLoc);
+//            if (catEntry != 0L) {
+//                closestCatLoc = new MapLocation(MapData.semiEntryX(catEntry), MapData.semiEntryY(catEntry));
+//            }
+//        }
+//
+//        if (closestCatLoc == null) {
+//            exitKiting();
+//            return;
+//        }
+//
+//        int distToCat = myLoc.distanceSquaredTo(closestCatLoc);
+//
+//        // Try to turn toward cat to keep it in vision
+//        if (Robot.rc.canTurn()) {
+//            Direction toCat = myLoc.directionTo(closestCatLoc);
+//            Direction currentDir = Robot.rc.getDirection();
+//
+//            // Only turn if not already facing roughly toward cat
+//            if (!currentDir.equals(toCat) &&
+//                !currentDir.rotateLeft().equals(toCat) &&
+//                !currentDir.rotateRight().equals(toCat)) {
+//                Robot.rc.turn(toCat);
+//                // Lightweight update - only refresh cat positions after turning
+//                MapData.updateCatsOnly();
+//
+//                // Update cat position from fresh data
+//                MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
+//                if (updatedCatLoc != null) {
+//                    closestCatLoc = updatedCatLoc;
+//                    distToCat = myLoc.distanceSquaredTo(closestCatLoc);
+//                }
+//            }
+//        }
+//
+//        // Execute kiting behavior
+//        performKiting(myLoc, closestCatLoc, distToCat);
     }
 
     public void runCarryingRat() throws GameActionException {
@@ -536,10 +443,6 @@ public class BabyRat extends Robot {
 
     //region ============= RAT KING HELPERS =============
 
-    /**
-     * Identifies which rat king spawned this baby rat by checking which rat king
-     * is within build distance of our spawn location.
-     */
     private void identifySpawnerRatKing() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
 
@@ -570,7 +473,6 @@ public class BabyRat extends Robot {
             MapLocation myLoc = Robot.rc.getLocation();
             MapLocation closestKing = Comms.getClosestRatKing(myLoc);
             if (closestKing != null) {
-                // Find the index of the closest king
                 for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
                     Comms.TaggedRatKingLocation otherTagged = Comms.readTaggedRatKingLoc(i);
                     if (otherTagged != null && otherTagged.location().equals(closestKing)) {
@@ -583,13 +485,7 @@ public class BabyRat extends Robot {
         }
     }
 
-    /**
-     * Get the location of the rat king that spawned this baby rat.
-     *
-     * @return MapLocation of the rat king, or null if not found
-     */
     private MapLocation getRatKingLocation() {
-        // Return cached value if still valid this turn
         if (cachedRatKingLocTurn == Robot.turnCount) {
             return cachedRatKingLoc;
         }
@@ -600,7 +496,7 @@ public class BabyRat extends Robot {
         try {
             if (spawnerRatKingIndex != null) {
                 Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
-                cachedRatKingLoc = (tagged != null) ? tagged.location() : null;
+                cachedRatKingLoc = (tagged != null) ? tagged.location():null;
             }
         } catch (GameActionException e) {
             if (Debug.FAIL_FAST)
@@ -614,152 +510,136 @@ public class BabyRat extends Robot {
 
     //region ============= CAT KITING =============
 
-    /**
-     * Stay between KITE_SAFE_DISTANCE_MIN and KITE_SAFE_DISTANCE_MAX from the cat,
-     * using intelligent strategy selection for directional kiting.
-     */
-    private void performKiting(MapLocation myLoc, MapLocation catLoc, int distToCat) throws GameActionException {
-        if (!Robot.rc.isMovementReady()) {
-            // If we can't move but can turn, face the cat
-            if (Robot.rc.canTurn()) {
-                Direction toCat = myLoc.directionTo(catLoc);
-                Direction currentDir = Robot.rc.getDirection();
-                if (!currentDir.equals(toCat)) {
-                    Robot.rc.turn(toCat);
-                    // Lightweight update - only refresh cat positions
-                    MapData.updateCatsOnly();
-                }
-            }
-            return;
-        }
+//    /**
+//     * Stay between KITE_SAFE_DISTANCE_MIN and KITE_SAFE_DISTANCE_MAX from the cat,
+//     * using intelligent strategy selection for directional kiting.
+//     */
+//    private void performKiting(MapLocation myLoc, MapLocation catLoc, int distToCat) throws GameActionException {
+//        if (!Robot.rc.isMovementReady()) {
+//            // If we can't move but can turn, face the cat
+//            if (Robot.rc.canTurn()) {
+//                Direction toCat = myLoc.directionTo(catLoc);
+//                Direction currentDir = Robot.rc.getDirection();
+//                if (!currentDir.equals(toCat)) {
+//                    Robot.rc.turn(toCat);
+//                    // Lightweight update - only refresh cat positions
+//                    MapData.updateCatsOnly();
+//                }
+//            }
+//            return;
+//        }
+//
+//        // Select the best kiting strategy based on current game state
+//        currentKiteStrategy = selectKiteStrategy(myLoc, catLoc);
+//
+//        // Determine movement direction based on distance management
+//        Direction moveDir;
+//
+//        // STEP 1: Distance Management - Safety is priority
+//        if (distToCat < Constants.KITE_SAFE_DISTANCE_MIN) {
+//            // Too close! Move away urgently
+//            Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
+//            Direction strategicDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
+//
+//            // Heavily favor moving away from cat, but blend with strategy
+//            moveDir = blendDirections(awayFromCat, strategicDir);
+//        } else if (distToCat > Constants.KITE_SAFE_DISTANCE_MAX) {
+//            // Too far! Move closer to maintain engagement
+//            Direction towardCat = myLoc.directionTo(catLoc);
+//            Direction strategicDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
+//
+//            // Blend approach with strategic direction
+//            moveDir = blendDirections(towardCat, strategicDir);
+//        } else {
+//            // STEP 2: In sweet spot - use strategic direction
+//            moveDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
+//
+//            // Slight bias away from cat to maintain distance
+//            Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
+//            moveDir = blendDirections(moveDir, awayFromCat);
+//        }
+//
+//        // STEP 3: Execute movement
+//        MovementManager.fuzzyMove(moveDir);
+//
+//        // STEP 3.5: Try to squeak to attract the cat (if at safe distance)
+//        tryAttractCatWithSqueak(myLoc, catLoc, distToCat);
+//
+//        // STEP 4: Turn to keep cat in vision after moving
+//        if (Robot.rc.canTurn()) {
+//            MapLocation newLoc = Robot.rc.getLocation();
+//            Direction toCat = newLoc.directionTo(catLoc);
+//            Direction currentDir = Robot.rc.getDirection();
+//
+//            // Only turn if we're not already facing roughly toward the cat
+//            if (!currentDir.equals(toCat) &&
+//                !currentDir.rotateLeft().equals(toCat) &&
+//                !currentDir.rotateRight().equals(toCat)) {
+//                Robot.rc.turn(toCat);
+//                // Lightweight update - only refresh cat positions
+//                MapData.updateCatsOnly();
+//            }
+//        }
+//    }
 
-        // Select the best kiting strategy based on current game state
-        currentKiteStrategy = selectKiteStrategy(myLoc, catLoc);
+//    /**
+//     * Try to squeak to attract the cat while kiting.
+//     */
+//    private void tryAttractCatWithSqueak(MapLocation myLoc, MapLocation catLoc, int distToCat) throws
+//    GameActionException {
+//        if (!Robot.rc.isActionReady()) {
+//            return;
+//        }
+//
+//        if (distToCat < Constants.KITE_SQUEAK_MIN_DISTANCE || distToCat > Constants.KITE_SQUEAK_MAX_DISTANCE) {
+//        }
+//
+////        Robot.rc.squeak(1);
+//    }
 
-        // Determine movement direction based on distance management
-        Direction moveDir;
+//    /**
+//     * Exit kiting and return to appropriate state.
+//     */
+//    private void exitKiting() throws GameActionException {
+//        // If carrying cheese, return it
+//        if (Robot.rc.getRawCheese() > 0) {
+//            currentState = State.RETURNING;
+//        } else {
+//            currentState = State.EXPLORING;
+//        }
+//    }
 
-        // STEP 1: Distance Management - Safety is priority
-        if (distToCat < Constants.KITE_SAFE_DISTANCE_MIN) {
-            // Too close! Move away urgently
-            Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
-            Direction strategicDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
+//    /**
+//     * Check if this baby rat should kite a cat.
+//     *
+//     * @return true if there's a cat nearby and conditions are right for kiting
+//     */
+//    private boolean shouldKite() {
+//        MapLocation myLoc = Robot.rc.getLocation();
+//        int currentCheese = Robot.rc.getRawCheese();
+//
+//        // Don't kite if carrying too much cheese
+//        if (currentCheese > Constants.KITE_MAX_CHEESE) {
+//            return false;
+//        }
+//
+//        MapLocation closestCatLoc = MapData.getClosestVisibleCat(myLoc);
+//
+//        if (closestCatLoc == null) {
+//            return false; // No visible cats
+//        }
+//
+//        int closestCatDist = myLoc.distanceSquaredTo(closestCatLoc);
+//
+//        // If we found a close enough cat, check if we should kite it
+//        if (closestCatDist <= Constants.KITE_THREAT_DISTANCE) {
+//            // Check if we're positioned to lead cat away from king
+//            return isPositionedToKiteAway(myLoc, closestCatLoc);
+//        }
+//
+//        return false;
+//    }
 
-            // Heavily favor moving away from cat, but blend with strategy
-            moveDir = blendDirections(awayFromCat, strategicDir);
-        } else if (distToCat > Constants.KITE_SAFE_DISTANCE_MAX) {
-            // Too far! Move closer to maintain engagement
-            Direction towardCat = myLoc.directionTo(catLoc);
-            Direction strategicDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
-
-            // Blend approach with strategic direction
-            moveDir = blendDirections(towardCat, strategicDir);
-        } else {
-            // STEP 2: In sweet spot - use strategic direction
-            moveDir = getKiteDirection(currentKiteStrategy, myLoc, catLoc);
-
-            // Slight bias away from cat to maintain distance
-            Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
-            moveDir = blendDirections(moveDir, awayFromCat);
-        }
-
-        // STEP 3: Execute movement
-        MovementManager.fuzzyMove(moveDir);
-
-        // STEP 3.5: Try to squeak to attract the cat (if at safe distance)
-        tryAttractCatWithSqueak(myLoc, catLoc, distToCat);
-
-        // STEP 4: Turn to keep cat in vision after moving
-        if (Robot.rc.canTurn()) {
-            MapLocation newLoc = Robot.rc.getLocation();
-            Direction toCat = newLoc.directionTo(catLoc);
-            Direction currentDir = Robot.rc.getDirection();
-
-            // Only turn if we're not already facing roughly toward the cat
-            if (!currentDir.equals(toCat) &&
-                !currentDir.rotateLeft().equals(toCat) &&
-                !currentDir.rotateRight().equals(toCat)) {
-                Robot.rc.turn(toCat);
-                // Lightweight update - only refresh cat positions
-                MapData.updateCatsOnly();
-            }
-        }
-    }
-
-    /**
-     * Try to squeak to attract the cat while kiting.
-     */
-    private void tryAttractCatWithSqueak(MapLocation myLoc, MapLocation catLoc, int distToCat) throws GameActionException {
-        if (!Robot.rc.isActionReady()) {
-            return;
-        }
-
-        if (distToCat < Constants.KITE_SQUEAK_MIN_DISTANCE || distToCat > Constants.KITE_SQUEAK_MAX_DISTANCE) {
-        }
-
-//        Robot.rc.squeak(1);
-    }
-
-    /**
-     * Exit kiting and return to appropriate state.
-     */
-    private void exitKiting() throws GameActionException {
-        // If carrying cheese, return it
-        if (Robot.rc.getRawCheese() > 0) {
-            currentState = State.RETURNING;
-        } else {
-            currentState = State.EXPLORING;
-        }
-    }
-
-    /**
-     * Check if this baby rat should kite a cat.
-     *
-     * @return true if there's a cat nearby and conditions are right for kiting
-     */
-    private boolean shouldKite() {
-        MapLocation myLoc = Robot.rc.getLocation();
-        int currentCheese = Robot.rc.getRawCheese();
-
-        // Don't kite if carrying too much cheese
-        if (currentCheese > Constants.KITE_MAX_CHEESE) {
-            return false;
-        }
-
-        MapLocation closestCatLoc = MapData.getClosestVisibleCat(myLoc);
-
-        if (closestCatLoc == null) {
-            return false; // No visible cats
-        }
-
-        int closestCatDist = myLoc.distanceSquaredTo(closestCatLoc);
-
-        // If we found a close enough cat, check if we should kite it
-        if (closestCatDist <= Constants.KITE_THREAT_DISTANCE) {
-            // Check if we're positioned to lead cat away from king
-            return isPositionedToKiteAway(myLoc, closestCatLoc);
-        }
-
-        return false;
-    }
-
-    /**
-     * Check if we're between the cat and our rat king.
-     * Simple rule: Don't kite if we're closer to king than cat is.
-     * Uses cached rat king location to avoid expensive comms reads.
-     */
-    private boolean isPositionedToKiteAway(MapLocation myLoc, MapLocation catLoc) {
-        // Use cached rat king location (much cheaper than iterating through all 5)
-        MapLocation kingLoc = getRatKingLocation();
-        if (kingLoc != null) {
-            int myToKing = myLoc.distanceSquaredTo(kingLoc);
-            int catToKing = catLoc.distanceSquaredTo(kingLoc);
-
-            // If I'm closer to king than cat is, I'm between them - DON'T KITE
-            return myToKing >= catToKing;
-        }
-        return true;
-    }
 
     //endregion
 
@@ -769,203 +649,203 @@ public class BabyRat extends Robot {
      * Select the best kiting strategy based on current game state.
      * OPTIMIZED: Cache kingLoc to avoid multiple comms reads.
      */
-    private KiteStrategy selectKiteStrategy(MapLocation myLoc, MapLocation catLoc) {
-        // Cache king location (avoid multiple comms reads)
-        MapLocation kingLoc = getRatKingLocation();
-
-        // Priority 1: If rat king is very close and threatened, protect it
-        if (kingLoc != null) {
-            int catToKing = catLoc.distanceSquaredTo(kingLoc);
-            if (catToKing < Constants.KITE_KING_PROTECTION_RANGE) {
-                return KiteStrategy.AWAY_FROM_KING;
-            }
-        }
-
-        // Priority 2: If we have ally cluster nearby, lead cat away from them
-        if (hasNearbyAllyClusters(myLoc)) {
-            return KiteStrategy.AWAY_FROM_ALLIES;
-        }
-
-        // Priority 3: If cat is isolated and we're near enemy territory, aggressive kite
-        MapLocation enemyKing = getEnemyRatKingLocation();
-        if (enemyKing != null) {
-            int myToEnemy = myLoc.distanceSquaredTo(enemyKing);
-            if (myToEnemy < Constants.KITE_AGGRESSIVE_RANGE) {
-                return KiteStrategy.TOWARD_ENEMY;
-            }
-        }
-
-        return KiteStrategy.PERPENDICULAR;
-    }
+//    private KiteStrategy selectKiteStrategy(MapLocation myLoc, MapLocation catLoc) {
+//        // Cache king location (avoid multiple comms reads)
+//        MapLocation kingLoc = getRatKingLocation();
+//
+//        // Priority 1: If rat king is very close and threatened, protect it
+//        if (kingLoc != null) {
+//            int catToKing = catLoc.distanceSquaredTo(kingLoc);
+//            if (catToKing < Constants.KITE_KING_PROTECTION_RANGE) {
+//                return KiteStrategy.AWAY_FROM_KING;
+//            }
+//        }
+//
+//        // Priority 2: If we have ally cluster nearby, lead cat away from them
+//        if (hasNearbyAllyClusters(myLoc)) {
+//            return KiteStrategy.AWAY_FROM_ALLIES;
+//        }
+//
+//        // Priority 3: If cat is isolated and we're near enemy territory, aggressive kite
+//        MapLocation enemyKing = getEnemyRatKingLocation();
+//        if (enemyKing != null) {
+//            int myToEnemy = myLoc.distanceSquaredTo(enemyKing);
+//            if (myToEnemy < Constants.KITE_AGGRESSIVE_RANGE) {
+//                return KiteStrategy.TOWARD_ENEMY;
+//            }
+//        }
+//
+//        return KiteStrategy.PERPENDICULAR;
+//    }
 
     /**
      * Check if there are nearby ally clusters to protect.
      */
-    private boolean hasNearbyAllyClusters(MapLocation myLoc) {
-        RobotInfo[] allies = MapData.getCachedAllyBots();
-        int nearbyCount = 0;
+//    private boolean hasNearbyAllyClusters(MapLocation myLoc) {
+//        RobotInfo[] allies = MapData.getCachedAllyBots();
+//        int nearbyCount = 0;
+//
+//        for (RobotInfo ally : allies) {
+//            if (ally.getType().isBabyRatType() &&
+//                myLoc.distanceSquaredTo(ally.getLocation()) <= Constants.KITE_ALLY_CLUSTER_RANGE) {
+//                nearbyCount++;
+//            }
+//        }
+//
+//        return nearbyCount >= Constants.KITE_ALLY_CLUSTER_THRESHOLD;
+//    }
 
-        for (RobotInfo ally : allies) {
-            if (ally.getType().isBabyRatType() &&
-                myLoc.distanceSquaredTo(ally.getLocation()) <= Constants.KITE_ALLY_CLUSTER_RANGE) {
-                nearbyCount++;
-            }
-        }
+//    /**
+//     * Get enemy rat king location if available.
+//     */
+//    private MapLocation getEnemyRatKingLocation() {
+//        // First check visible enemies
+//        RobotInfo[] enemyKings = MapData.getCachedEnemyRatKings();
+//        if (enemyKings.length > 0) {
+//            return enemyKings[0].getLocation();
+//        }
+//
+//        return null;
+//    }
 
-        return nearbyCount >= Constants.KITE_ALLY_CLUSTER_THRESHOLD;
-    }
+//    /**
+//     * Get the strategic direction to kite based on the selected strategy.
+//     */
+//    private Direction getKiteDirection(KiteStrategy strategy, MapLocation myLoc, MapLocation catLoc)
+//        throws GameActionException {
+//        return switch (strategy) {
+//            case AWAY_FROM_KING -> calcAwayFromKing(myLoc, catLoc);
+//            case TOWARD_ENEMY -> calcTowardEnemy(myLoc, catLoc);
+//            case AWAY_FROM_ALLIES -> calcAwayFromAllies(myLoc, catLoc);
+//            case PERPENDICULAR -> calcPerpendicular(myLoc, catLoc);
+//            case TOWARD_MAP_EDGE -> calcTowardMapEdge(myLoc, catLoc);
+//            case CUSTOM -> calcTowardCustomTarget(myLoc, catLoc);
+//        };
+//    }
 
-    /**
-     * Get enemy rat king location if available.
-     */
-    private MapLocation getEnemyRatKingLocation() {
-        // First check visible enemies
-        RobotInfo[] enemyKings = MapData.getCachedEnemyRatKings();
-        if (enemyKings.length > 0) {
-            return enemyKings[0].getLocation();
-        }
-
-        return null;
-    }
-
-    /**
-     * Get the strategic direction to kite based on the selected strategy.
-     */
-    private Direction getKiteDirection(KiteStrategy strategy, MapLocation myLoc, MapLocation catLoc)
-        throws GameActionException {
-        return switch (strategy) {
-            case AWAY_FROM_KING -> calcAwayFromKing(myLoc, catLoc);
-            case TOWARD_ENEMY -> calcTowardEnemy(myLoc, catLoc);
-            case AWAY_FROM_ALLIES -> calcAwayFromAllies(myLoc, catLoc);
-            case PERPENDICULAR -> calcPerpendicular(myLoc, catLoc);
-            case TOWARD_MAP_EDGE -> calcTowardMapEdge(myLoc, catLoc);
-            case CUSTOM -> calcTowardCustomTarget(myLoc, catLoc);
-        };
-    }
-
-    /**
-     * Calculate direction to kite away from our rat king.
-     */
-    private Direction calcAwayFromKing(MapLocation myLoc, MapLocation catLoc) throws GameActionException {
-        MapLocation kingLoc = getRatKingLocation();
-        if (kingLoc != null) {
-            return myLoc.directionTo(kingLoc).opposite();
-        }
-        // Fallback to perpendicular if no king info
-        return calcPerpendicular(myLoc, catLoc);
-    }
-
-    /**
-     * Calculate direction to kite toward enemy territory.
-     */
-    private Direction calcTowardEnemy(MapLocation myLoc, MapLocation catLoc) throws GameActionException {
-        MapLocation enemyKing = getEnemyRatKingLocation();
-        if (enemyKing != null) {
-            return myLoc.directionTo(enemyKing);
-        }
-        // Fallback: kite toward opposite side of map from our king
-        MapLocation ourKing = getRatKingLocation();
-        if (ourKing != null) {
-            return myLoc.directionTo(ourKing).opposite();
-        }
-        return calcPerpendicular(myLoc, catLoc);
-    }
-
-    /**
-     * Calculate direction to kite away from ally clusters.
-     */
-    private Direction calcAwayFromAllies(MapLocation myLoc, MapLocation catLoc) {
-        RobotInfo[] allies = MapData.getCachedAllyBots();
-
-        // Calculate centroid of nearby allies
-        int sumX = 0, sumY = 0, count = 0;
-        for (RobotInfo ally : allies) {
-            if (ally.getType().isBabyRatType() &&
-                myLoc.distanceSquaredTo(ally.getLocation()) <= Constants.KITE_ALLY_CLUSTER_RANGE) {
-                MapLocation allyLoc = ally.getLocation();
-                sumX += allyLoc.x;
-                sumY += allyLoc.y;
-                count++;
-            }
-        }
-
-        if (count > 0) {
-            MapLocation centroid = new MapLocation(sumX / count, sumY / count);
-            return myLoc.directionTo(centroid).opposite();
-        }
-
-        // Fallback to perpendicular
-        return calcPerpendicular(myLoc, catLoc);
-    }
-
-    /**
-     * Calculate perpendicular direction (neutral kiting).
-     */
-    private Direction calcPerpendicular(MapLocation myLoc, MapLocation catLoc) {
-        Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
-        // Randomly pick left or right perpendicular
-        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft() :
-            awayFromCat.rotateRight().rotateRight();
-    }
-
-    /**
-     * Calculate direction toward map edges.
-     */
-    private Direction calcTowardMapEdge(MapLocation myLoc, MapLocation catLoc) {
-        // Find nearest edge
-        int distToLeft = myLoc.x;
-        int distToRight = Robot.W - myLoc.x - 1;
-        int distToTop = myLoc.y;
-        int distToBottom = Robot.H - myLoc.y - 1;
-
-        int minDist = Math.min(Math.min(distToLeft, distToRight), Math.min(distToTop, distToBottom));
-
-        if (minDist == distToLeft) return Direction.WEST;
-        if (minDist == distToRight) return Direction.EAST;
-        if (minDist == distToTop) return Direction.SOUTH;
-        return Direction.NORTH;
-    }
-
-    /**
-     * Calculate direction toward custom target.
-     */
-    private Direction calcTowardCustomTarget(MapLocation myLoc, MapLocation catLoc) {
-        if (customKiteTarget != null) {
-            return myLoc.directionTo(customKiteTarget);
-        }
-        // Fallback
-        return calcPerpendicular(myLoc, catLoc);
-    }
-
-    /**
-     * Blend two directions to find a compromise direction.
-     */
-    private Direction blendDirections(Direction dir1, Direction dir2) {
-        if (dir1.equals(dir2)) {
-            return dir1;
-        }
-
-        // Calculate the difference in ordinals
-        int ord1 = dir1.ordinal();
-        int ord2 = dir2.ordinal();
-
-        // Find the direction between them
-        int diff = (ord2 - ord1 + 8) % 8;
-
-        if (diff <= 2) {
-            // Close together, rotate dir1 toward dir2
-            return dir1.rotateRight();
-        } else if (diff >= 6) {
-            // Close together on the other side
-            return dir1.rotateLeft();
-        } else if (diff == 4) {
-            // Opposite directions, pick one randomly
-            return Robot.RNG.nextBoolean() ? dir1.rotateRight() : dir1.rotateLeft();
-        } else {
-            // Blend toward the closer one
-            return diff < 4 ? dir1.rotateRight() : dir1.rotateLeft();
-        }
-    }
+//    /**
+//     * Calculate direction to kite away from our rat king.
+//     */
+//    private Direction calcAwayFromKing(MapLocation myLoc, MapLocation catLoc) throws GameActionException {
+//        MapLocation kingLoc = getRatKingLocation();
+//        if (kingLoc != null) {
+//            return myLoc.directionTo(kingLoc).opposite();
+//        }
+//        // Fallback to perpendicular if no king info
+//        return calcPerpendicular(myLoc, catLoc);
+//    }
+//
+//    /**
+//     * Calculate direction to kite toward enemy territory.
+//     */
+//    private Direction calcTowardEnemy(MapLocation myLoc, MapLocation catLoc) throws GameActionException {
+//        MapLocation enemyKing = getEnemyRatKingLocation();
+//        if (enemyKing != null) {
+//            return myLoc.directionTo(enemyKing);
+//        }
+//        // Fallback: kite toward opposite side of map from our king
+//        MapLocation ourKing = getRatKingLocation();
+//        if (ourKing != null) {
+//            return myLoc.directionTo(ourKing).opposite();
+//        }
+//        return calcPerpendicular(myLoc, catLoc);
+//    }
+//
+//    /**
+//     * Calculate direction to kite away from ally clusters.
+//     */
+//    private Direction calcAwayFromAllies(MapLocation myLoc, MapLocation catLoc) {
+//        RobotInfo[] allies = MapData.getCachedAllyBots();
+//
+//        // Calculate centroid of nearby allies
+//        int sumX = 0, sumY = 0, count = 0;
+//        for (RobotInfo ally : allies) {
+//            if (ally.getType().isBabyRatType() &&
+//                myLoc.distanceSquaredTo(ally.getLocation()) <= Constants.KITE_ALLY_CLUSTER_RANGE) {
+//                MapLocation allyLoc = ally.getLocation();
+//                sumX += allyLoc.x;
+//                sumY += allyLoc.y;
+//                count++;
+//            }
+//        }
+//
+//        if (count > 0) {
+//            MapLocation centroid = new MapLocation(sumX / count, sumY / count);
+//            return myLoc.directionTo(centroid).opposite();
+//        }
+//
+//        // Fallback to perpendicular
+//        return calcPerpendicular(myLoc, catLoc);
+//    }
+//
+//    /**
+//     * Calculate perpendicular direction (neutral kiting).
+//     */
+//    private Direction calcPerpendicular(MapLocation myLoc, MapLocation catLoc) {
+//        Direction awayFromCat = myLoc.directionTo(catLoc).opposite();
+//        // Randomly pick left or right perpendicular
+//        return Robot.RNG.nextBoolean() ? awayFromCat.rotateLeft().rotateLeft():
+//            awayFromCat.rotateRight().rotateRight();
+//    }
+//
+//    /**
+//     * Calculate direction toward map edges.
+//     */
+//    private Direction calcTowardMapEdge(MapLocation myLoc, MapLocation catLoc) {
+//        // Find nearest edge
+//        int distToLeft = myLoc.x;
+//        int distToRight = Robot.W - myLoc.x - 1;
+//        int distToTop = myLoc.y;
+//        int distToBottom = Robot.H - myLoc.y - 1;
+//
+//        int minDist = Math.min(Math.min(distToLeft, distToRight), Math.min(distToTop, distToBottom));
+//
+//        if (minDist == distToLeft) return Direction.WEST;
+//        if (minDist == distToRight) return Direction.EAST;
+//        if (minDist == distToTop) return Direction.SOUTH;
+//        return Direction.NORTH;
+//    }
+//
+//    /**
+//     * Calculate direction toward custom target.
+//     */
+//    private Direction calcTowardCustomTarget(MapLocation myLoc, MapLocation catLoc) {
+//        if (customKiteTarget != null) {
+//            return myLoc.directionTo(customKiteTarget);
+//        }
+//        // Fallback
+//        return calcPerpendicular(myLoc, catLoc);
+//    }
+//
+//    /**
+//     * Blend two directions to find a compromise direction.
+//     */
+//    private Direction blendDirections(Direction dir1, Direction dir2) {
+//        if (dir1.equals(dir2)) {
+//            return dir1;
+//        }
+//
+//        // Calculate the difference in ordinals
+//        int ord1 = dir1.ordinal();
+//        int ord2 = dir2.ordinal();
+//
+//        // Find the direction between them
+//        int diff = (ord2 - ord1 + 8) % 8;
+//
+//        if (diff <= 2) {
+//            // Close together, rotate dir1 toward dir2
+//            return dir1.rotateRight();
+//        } else if (diff >= 6) {
+//            // Close together on the other side
+//            return dir1.rotateLeft();
+//        } else if (diff == 4) {
+//            // Opposite directions, pick one randomly
+//            return Robot.RNG.nextBoolean() ? dir1.rotateRight():dir1.rotateLeft();
+//        } else {
+//            // Blend toward the closer one
+//            return diff < 4 ? dir1.rotateRight():dir1.rotateLeft();
+//        }
+//    }
 
     /**
      * Determines the best direction to turn for scanning while moving.

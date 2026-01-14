@@ -142,7 +142,7 @@ public class RatKing extends Robot {
                 continue;
             }
 
-            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
             int previousAlive = otherRatKingPreviousAlive[i];
 
             // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
@@ -235,29 +235,30 @@ public class RatKing extends Robot {
      */
     public void runExploring() throws GameActionException {
         MapLocation myLoc = rc.getLocation();
-
-        // figure out the closest cheese mine to go to
-        // mapdata should have it, since it gets cheese mines from our vision, as well as if any are in the shared array
-        MapLocation closestCheeseMine = MapData.getClosestCheeseMine(myLoc);
-        if (closestCheeseMine != null) {
-            mineLocation = closestCheeseMine;
-        }
-
-        // If we have a mine location, adjust our distance to it
-        if (mineLocation != null) {
-            int currentDist = Util.chebyshevDistanceTo(myLoc, mineLocation);
-
-            if (currentDist == TARGET_DISTANCE_FROM_MINE) {
-                // We're at the right distance, mob
-                return;
-            }
-
-            // Calculate a position at the correct distance and move towards it
-            MapLocation targetPos = calculatePositionAtDistance(mineLocation, myLoc, TARGET_DISTANCE_FROM_MINE);
-            if (targetPos != null && !myLoc.equals(targetPos)) {
-                MovementManager.bugnavMoveTo(targetPos, true, false);
-            }
-        }
+//
+//        // figure out the closest cheese mine to go to
+//        // mapdata should have it, since it gets cheese mines from our vision, as well as if any are in the shared
+//        array
+//        MapLocation closestCheeseMine = MapData.getClosestCheeseMine(myLoc);
+//        if (closestCheeseMine != null) {
+//            mineLocation = closestCheeseMine;
+//        }
+//
+//        // If we have a mine location, adjust our distance to it
+//        if (mineLocation != null) {
+//            int currentDist = Util.chebyshevDistanceTo(myLoc, mineLocation);
+//
+//            if (currentDist == TARGET_DISTANCE_FROM_MINE) {
+//                // We're at the right distance, mob
+//                return;
+//            }
+//
+//            // Calculate a position at the correct distance and move towards it
+//            MapLocation targetPos = calculatePositionAtDistance(mineLocation, myLoc, TARGET_DISTANCE_FROM_MINE);
+//            if (targetPos != null && !myLoc.equals(targetPos)) {
+//                MovementManager.bugnavMoveTo(targetPos, true, false);
+//            }
+//        }
 
 //        // No cheesemine found yet, explore
 //        if (exploreLoc == null || rc.canSenseLocation(exploreLoc)) {
