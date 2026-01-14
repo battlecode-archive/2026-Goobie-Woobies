@@ -41,8 +41,8 @@ public class BabyRat extends Robot {
     private int cachedRatKingLocTurn = -1;
 
     // Semi-persistent packed query cache (to avoid re-scanning in the same turn)
-    private long[] cachedSemiEnemyRats = null;
-    private int cachedSemiEnemyRatsRound = -1;
+    private final long[] cachedSemiEnemyRats = null;
+    private final int cachedSemiEnemyRatsRound = -1;
 
     // Scanning state - for looking around while moving
     private boolean shouldReturnToMovementDirection = false;
@@ -160,17 +160,17 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // if we know of a "stale" sighting of enemy rat, lets try to combat their ahh
-        if (Robot.rc.getRoundNum() > 2) {
-            MapLocation myLoc = Robot.rc.getLocation();
-            cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
-            cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
-            if (cachedSemiEnemyRats.length > 0) {
-                currentState = State.COMBAT_RAT;
-                Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-                return;
-            }
-        }
+//        // if we know of a "stale" sighting of enemy rat, lets try to combat their ahh too
+//        if (Robot.rc.getRoundNum() > 2) {
+//            MapLocation myLoc = Robot.rc.getLocation();
+//            cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
+//            cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
+//            if (cachedSemiEnemyRats.length > 0) {
+//                currentState = State.COMBAT_RAT;
+//                Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+//                return;
+//            }
+//        }
 
         // PRIORITY 6: Look for cheese
         if (MapData.hasCheese()) {
