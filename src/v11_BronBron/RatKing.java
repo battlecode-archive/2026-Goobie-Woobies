@@ -1,0 +1,356 @@
+package v11_BronBron;
+
+import battlecode.common.*;
+import v11_BronBron.Movement.MovementManager;
+import v11_BronBron.UnitModules.*;
+
+/**
+ * Rat king unit implementation.
+ */
+public class RatKing extends Robot {
+    public enum State {
+        EXPLORING
+    }
+
+    State currentState;
+
+    // amount of rats we want alive, limits spawning
+    public static int maxRatsToHave = 12;
+
+    // EXPLORING
+    private MapLocation exploreLoc;
+    private MapLocation mineLocation; // Current target cheesemine
+    private static final int TARGET_DISTANCE_FROM_MINE = 5; // Chebyshev distance to maintain from mine
+
+    // COMMS
+    // Store previous alive bit states to detect if other rat kings flipped their bit
+    private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+    private static int flippedAliveBitThisTurn = -1;
+
+
+    /**
+     * Constructs a new RatKing.
+     *
+     * @param rc The RobotController for this robot
+     * @throws GameActionException if initialization fails
+     */
+    public RatKing(RobotController rc) throws GameActionException {
+        super(rc);
+        currentState = State.EXPLORING;
+    }
+
+    /**
+     * Called before each turn for rat king specific logic.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    void beforeTurn() throws GameActionException {
+        // Debug.println("RatKing start beforeturn: " + Clock.getBytecodeNum());
+
+        if ((turnCount == 0) && !SymmetryManager.isSymmetryDetermined()) {
+            SymmetryManager.setBase(rc.getLocation());
+        }
+
+        // Debug.println("RatKing beforeturn: " + Clock.getBytecodeNum());
+
+        flippedAliveBitThisTurn = Comms.writeRatKingLocAndFlipAlive(-1);
+        checkOtherRatKingsForDeath();
+
+        // Debug.println("RatKing beforeturn after bitflip: " + Clock.getBytecodeNum());
+
+        // Sync symmetry from global array before processing squeaks (if not already determined)
+        Comms.syncSymmetryFromGlobalArray();
+
+        // Process all squeaks (updates SymmetryManager and MapData)
+        Comms.processAllSqueaks();
+
+        // After processing squeaks, check if we need to write symmetry to shared array
+        Comms.writeSymmetryToSharedArrayIfKnown();
+
+        // Debug.println("RatKing beforeturn after process squeaks: " + Clock.getBytecodeNum());
+    }
+
+    /**
+     * Main turn logic for rat king.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    public void turn() throws GameActionException {
+        // CRITICAL: Pick up nearby cheese to avoid starvation!
+        // Rat King consumes 3 cheese per round or loses 10 HP
+        pickUpNearbyCheese();
+
+        // Handle enemies attacking us
+        handleCombat();
+
+        switch (decideTurnStartingState()) {
+            case EXPLORING -> runExploring();
+        }
+    }
+
+    /**
+     * Called after each turn for rat king specific logic.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    void afterTurn() throws GameActionException {
+        // Debug.println("RatKing afterturn: " + Clock.getBytecodeNum());
+
+        if (rc.isActionReady() && estimatedMaxRats < maxRatsToHave) {
+            if (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2) {
+                BuildManager.tryBuildCloseToSymmTarget();
+            } else {
+                BuildManager.tryBuildRatAround();
+            }
+        }
+
+        // Debug.println("RatKing afterturn after building: " + Clock.getBytecodeNum());
+
+        if (rc.isActionReady()) {
+            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
+            for (RobotInfo enemy : nearbyEnemies) {
+                tryBite(enemy, false);
+            }
+        }
+
+        Comms.writeRatKingLocAndFlipAlive(flippedAliveBitThisTurn);
+
+        // Use spare bytecode to gradually initialize tagged location slots
+        // This prevents sync issues where 0-initialized slots look like valid data
+        int spareBytecode = Clock.getBytecodesLeft() - 500;
+        if (spareBytecode > 1000) {
+            Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
+        }
+
+        SymmetryManager.checkSym();
+    }
+
+    /**
+     * Checks all other rat kings to see if they've died.
+     * If a rat king didn't flip their alive bit, clear their slot.
+     */
+    private void checkOtherRatKingsForDeath() throws GameActionException {
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (i == Comms.ratKingIndex) continue;
+
+            Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
+            if (tagged == null) {
+                otherRatKingPreviousAlive[i] = -1;
+                continue;
+            }
+
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
+            int previousAlive = otherRatKingPreviousAlive[i];
+
+            // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
+            if (previousAlive != -1 && currentAlive == previousAlive && Robot.turnCount > 0) {
+                Comms.clearRatKingSlot(i);
+                otherRatKingPreviousAlive[i] = -1;
+            } else {
+                // Bit flipped or first time seeing it, update previous state
+                otherRatKingPreviousAlive[i] = currentAlive;
+            }
+        }
+    }
+
+    /**
+     * Handle combat with nearby enemies.
+     * Strategy: Hold position near cheese mine, only flee if about to die.
+     * Rat King is too slow (movement CD 40) to effectively flee from baby rats (CD 10).
+     */
+    private void handleCombat() throws GameActionException {
+        int myHealth = rc.getHealth();
+
+        // Only flee if critically low and about to die (< 50 HP)
+        // Don't flee just because enemies are nearby - position is more important
+        if (myHealth < 50) {
+            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
+
+            if (nearbyEnemies.length > 0) {
+                MapLocation myLoc = rc.getLocation();
+
+                // Find closest enemy
+                MapLocation closestThreat = nearbyEnemies[0].getLocation();
+                int closestDist = Util.chebyshevDistanceTo(myLoc, closestThreat);
+
+                for (int i = 1; i < nearbyEnemies.length; i++) {
+                    int dist = Util.chebyshevDistanceTo(myLoc, nearbyEnemies[i].getLocation());
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closestThreat = nearbyEnemies[i].getLocation();
+                    }
+                }
+
+                // Emergency flee
+                Direction awayDir = myLoc.directionTo(closestThreat).opposite();
+                MovementManager.fuzzyMove(awayDir);
+            }
+        }
+
+        // Otherwise: hold position, keep spawning rats (handled in afterTurn)
+        // Baby rats are faster and better at combat than the king
+    }
+
+    /**
+     * Picks up all cheese within the rat king's vision.
+     * Since pickUpCheese has no cooldown, we can grab everything in one turn!
+     */
+    private void pickUpNearbyCheese() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+
+        // Scan all tiles in vision for cheese
+        for (MapInfo info : MapData.getMapInfos()) {
+            if (info.getCheeseAmount() > 0) {
+                MapLocation cheeseLoc = info.getMapLocation();
+
+                // Rat King is 3x3, so check if cheese is within pickup range
+                int dx = Math.abs(cheeseLoc.x - myLoc.x);
+                int dy = Math.abs(cheeseLoc.y - myLoc.y);
+
+                // Can pick up if within reach (adjacent to our 3x3 body)
+                if (dx <= 2 && dy <= 2) {
+                    // Pick up ALL cheese at this location (no cooldown!)
+                    while (rc.canPickUpCheese(cheeseLoc)) {
+                        rc.pickUpCheese(cheeseLoc);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Decide whether to stay in current state, or switch to a different state.
+     */
+    private State decideTurnStartingState() {
+        return currentState;
+    }
+
+    //region STATE METHODS
+
+    /**
+     * Exploring state: Find a cheesemine, move to Chebyshev distance 5 from it, then sit there.
+     */
+    public void runExploring() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+//
+//        // figure out the closest cheese mine to go to
+//        // mapdata should have it, since it gets cheese mines from our vision, as well as if any are in the shared
+//        array
+//        MapLocation closestCheeseMine = MapData.getClosestCheeseMine(myLoc);
+//        if (closestCheeseMine != null) {
+//            mineLocation = closestCheeseMine;
+//        }
+//
+//        // If we have a mine location, adjust our distance to it
+//        if (mineLocation != null) {
+//            int currentDist = Util.chebyshevDistanceTo(myLoc, mineLocation);
+//
+//            if (currentDist == TARGET_DISTANCE_FROM_MINE) {
+//                // We're at the right distance, mob
+//                return;
+//            }
+//
+//            // Calculate a position at the correct distance and move towards it
+//            MapLocation targetPos = calculatePositionAtDistance(mineLocation, myLoc, TARGET_DISTANCE_FROM_MINE);
+//            if (targetPos != null && !myLoc.equals(targetPos)) {
+//                MovementManager.bugnavMoveTo(targetPos, true, false);
+//            }
+//        }
+
+//        // No cheesemine found yet, explore
+//        if (exploreLoc == null || rc.canSenseLocation(exploreLoc)) {
+//            exploreLoc = chooseNewExploreTarget(myLoc);
+//        }
+//        MovementManager.bugnavMoveTo(exploreLoc, true, false);
+    }
+
+    /**
+     * Calculates a position at the specified Chebyshev distance from the mine.
+     * The position is chosen in the direction from the mine toward the rat king's current location.
+     *
+     * @param mineLoc        The location of the cheesemine
+     * @param myLoc          The rat king's current location
+     * @param targetDistance The target Chebyshev distance
+     * @return A MapLocation at the target distance from the mine, or null if invalid
+     */
+    private MapLocation calculatePositionAtDistance(MapLocation mineLoc, MapLocation myLoc, int targetDistance) {
+        // Calculate direction from mine to current position
+        int dx = myLoc.x - mineLoc.x;
+        int dy = myLoc.y - mineLoc.y;
+
+        int targetX, targetY;
+
+        if (dx == 0 && dy == 0) {
+            // We're on the mine, pick a direction (north)
+            targetX = mineLoc.x;
+            targetY = mineLoc.y + targetDistance;
+        } else {
+            // Normalize direction: scale so max(|dx|, |dy|) = targetDistance
+            int maxAbs = Math.max(Math.abs(dx), Math.abs(dy));
+
+            if (maxAbs > 0) {
+                // Calculate normalized direction preserving the ratio
+                targetX = (dx * targetDistance + maxAbs / 2) / maxAbs; // Round to nearest
+                targetY = (dy * targetDistance + maxAbs / 2) / maxAbs;
+
+                // Ensure Chebyshev distance is exactly targetDistance
+                int targetMaxAbs = Math.max(Math.abs(targetX), Math.abs(targetY));
+                if (targetMaxAbs != targetDistance) {
+                    // Adjust to exactly targetDistance
+                    if (Math.abs(targetX) > Math.abs(targetY)) {
+                        targetX = Integer.signum(targetX) * targetDistance;
+                        targetY = 0;
+                    } else if (Math.abs(targetY) > Math.abs(targetX)) {
+                        targetY = Integer.signum(targetY) * targetDistance;
+                        targetX = 0;
+                    } else {
+                        // Equal, make it diagonal
+                        targetX = Integer.signum(targetX) * targetDistance;
+                        targetY = Integer.signum(targetY) * targetDistance;
+                    }
+                }
+
+                targetX += mineLoc.x;
+                targetY += mineLoc.y;
+            } else {
+                // Fallback (shouldn't happen)
+                targetX = mineLoc.x;
+                targetY = mineLoc.y + targetDistance;
+            }
+        }
+
+        MapLocation target = new MapLocation(targetX, targetY);
+
+        // Ensure target is on the map
+        if (!rc.onTheMap(target)) {
+            // If target is off map, try to find a valid position at target distance
+            // Try all 8 directions
+            Direction[] allDirs = new Direction[]{
+                Direction.NORTH, Direction.NORTHEAST, Direction.EAST, Direction.SOUTHEAST,
+                Direction.SOUTH, Direction.SOUTHWEST, Direction.WEST, Direction.NORTHWEST
+            };
+
+            for (Direction dir : allDirs) {
+                MapLocation candidate = mineLoc;
+                for (int i = 0; i < targetDistance; i++) {
+                    candidate = candidate.add(dir);
+                }
+                if (rc.onTheMap(candidate) && Util.chebyshevDistanceTo(mineLoc, candidate) == targetDistance) {
+                    return candidate;
+                }
+            }
+            // Fallback: clamp to map bounds
+            return new MapLocation(
+                Math.max(0, Math.min(Robot.W - 1, targetX)),
+                Math.max(0, Math.min(Robot.H - 1, targetY))
+            );
+        }
+
+        return target;
+    }
+
+    //endregion
+}
