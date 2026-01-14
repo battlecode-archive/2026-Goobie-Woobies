@@ -144,70 +144,40 @@ public class RatKing extends Robot {
 
     /**
      * Handle combat with nearby enemies.
-     * Attacks enemies in range, or runs away if low on health.
+     * Strategy: Hold position near cheese mine, only flee if about to die.
+     * Rat King is too slow (movement CD 40) to effectively flee from baby rats (CD 10).
      */
     private void handleCombat() throws GameActionException {
-        MapLocation myLoc = rc.getLocation();
         int myHealth = rc.getHealth();
 
-        // Get nearby enemies
-        RobotInfo[] cats = MapData.getCachedCats();
-        RobotInfo[] enemyRats = MapData.getEnemyBots();
+        // Only flee if critically low and about to die (< 50 HP)
+        // Don't flee just because enemies are nearby - position is more important
+        if (myHealth < 50) {
+            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
 
-        // Count total threats
-        int totalThreats = cats.length + enemyRats.length;
+            if (nearbyEnemies.length > 0) {
+                MapLocation myLoc = rc.getLocation();
 
-        // Decide if we should run away (low health or overwhelmed)
-        boolean shouldFlee = myHealth < 50 || totalThreats > 5;
+                // Find closest enemy
+                MapLocation closestThreat = nearbyEnemies[0].getLocation();
+                int closestDist = Util.chebyshevDistanceTo(myLoc, closestThreat);
 
-        if (shouldFlee && totalThreats > 0) {
-            // Run away from nearest threat
-            MapLocation threatLoc = null;
-            int closestDist = Integer.MAX_VALUE;
-
-            for (RobotInfo cat : cats) {
-                int dist = Util.chebyshevDistanceTo(myLoc, cat.getLocation());
-                if (dist < closestDist) {
-                    closestDist = dist;
-                    threatLoc = cat.getLocation();
+                for (int i = 1; i < nearbyEnemies.length; i++) {
+                    int dist = Util.chebyshevDistanceTo(myLoc, nearbyEnemies[i].getLocation());
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closestThreat = nearbyEnemies[i].getLocation();
+                    }
                 }
-            }
 
-            for (RobotInfo rat : enemyRats) {
-                int dist = Util.chebyshevDistanceTo(myLoc, rat.getLocation());
-                if (dist < closestDist) {
-                    closestDist = dist;
-                    threatLoc = rat.getLocation();
-                }
-            }
-
-            if (threatLoc != null) {
-                // Move away from threat
-                Direction awayDir = myLoc.directionTo(threatLoc).opposite();
+                // Emergency flee
+                Direction awayDir = myLoc.directionTo(closestThreat).opposite();
                 MovementManager.fuzzyMove(awayDir);
-                Debug.addIndicatorString("FLEE!");
-                return;
             }
         }
 
-        // Attack enemies in range (rat king can attack all adjacent locations)
-        if (rc.isActionReady()) {
-            // Prioritize cats over rats
-            for (RobotInfo cat : cats) {
-                if (tryBite(cat, false)) {
-                    Debug.addIndicatorString("Attack cat!");
-                    return;
-                }
-            }
-
-            // Attack enemy rats
-            for (RobotInfo rat : enemyRats) {
-                if (tryBite(rat, false)) {
-                    Debug.addIndicatorString("Attack rat!");
-                    return;
-                }
-            }
-        }
+        // Otherwise: hold position, keep spawning rats (handled in afterTurn)
+        // Baby rats are faster and better at combat than the king
     }
 
     /**
