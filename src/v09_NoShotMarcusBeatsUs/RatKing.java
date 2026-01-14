@@ -83,6 +83,13 @@ public class RatKing extends Robot {
 
         // Debug.println("RatKing afterturn after building: " + Clock.getBytecodeNum());
 
+        if (rc.isActionReady()) {
+            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
+            for (RobotInfo enemy : nearbyEnemies) {
+                tryBite(enemy, false);
+            }
+        }
+
         Comms.writeRatKingLocAndFlipAlive(flippedAliveBitThisTurn);
 
         // Use spare bytecode to gradually initialize tagged location slots
