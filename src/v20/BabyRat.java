@@ -10,6 +10,7 @@ import battlecode.common.UnitType;
 public class BabyRat extends Robot {
     MapLocation symTarget;
     MapLocation lastSeenEnemyRatKing;
+    boolean returning = false;
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -29,8 +30,12 @@ public class BabyRat extends Robot {
     void runTurn() throws GameActionException {
         move();
         MapLocation cheese = CheeseManager.findNearestCheese();
-        if (cheese != null)
+        if (cheese != null) {
             CheeseManager.tryGrabCheese(cheese);
+            if (rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN)
+                returning = true;
+        }
+
         TrapManager.placeRatTrap();
         tryToTransfer();
         tryDig();
@@ -56,6 +61,7 @@ public class BabyRat extends Robot {
             return;
 
         rc.transferCheese(ratKingLoc, amount);
+        returning = false;
     }
 
     void tryDig() throws GameActionException {
@@ -70,7 +76,7 @@ public class BabyRat extends Robot {
     MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
 
-        if (rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN)
+        if (returning)
             return rkManager.getClosestRatKing(rc.getLocation());
 
         target = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
