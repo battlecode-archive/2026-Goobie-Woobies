@@ -850,3 +850,7 @@ Costs 500 bytecodes.
 Unhandled exceptions can paralyze robots.
 
 Must defensively re-check state after yields.
+
+Attack
+Any rat may bite any enemy rat, rat king, or cat that is at one of the 8 adjacent locations and is within its
+vision radius. This does 10 damage to the bitten robot if no cheese is consumed

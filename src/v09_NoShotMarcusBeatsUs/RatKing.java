@@ -82,6 +82,9 @@ public class RatKing extends Robot {
         // Rat King consumes 3 cheese per round or loses 10 HP
         pickUpNearbyCheese();
 
+        // Handle enemies attacking us
+        handleCombat();
+
         switch (decideTurnStartingState()) {
             case EXPLORING -> runExploring();
         }
@@ -144,6 +147,44 @@ public class RatKing extends Robot {
                 otherRatKingPreviousAlive[i] = currentAlive;
             }
         }
+    }
+
+    /**
+     * Handle combat with nearby enemies.
+     * Strategy: Hold position near cheese mine, only flee if about to die.
+     * Rat King is too slow (movement CD 40) to effectively flee from baby rats (CD 10).
+     */
+    private void handleCombat() throws GameActionException {
+        int myHealth = rc.getHealth();
+
+        // Only flee if critically low and about to die (< 50 HP)
+        // Don't flee just because enemies are nearby - position is more important
+        if (myHealth < 50) {
+            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
+
+            if (nearbyEnemies.length > 0) {
+                MapLocation myLoc = rc.getLocation();
+
+                // Find closest enemy
+                MapLocation closestThreat = nearbyEnemies[0].getLocation();
+                int closestDist = Util.chebyshevDistanceTo(myLoc, closestThreat);
+
+                for (int i = 1; i < nearbyEnemies.length; i++) {
+                    int dist = Util.chebyshevDistanceTo(myLoc, nearbyEnemies[i].getLocation());
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closestThreat = nearbyEnemies[i].getLocation();
+                    }
+                }
+
+                // Emergency flee
+                Direction awayDir = myLoc.directionTo(closestThreat).opposite();
+                MovementManager.fuzzyMove(awayDir);
+            }
+        }
+
+        // Otherwise: hold position, keep spawning rats (handled in afterTurn)
+        // Baby rats are faster and better at combat than the king
     }
 
     /**
