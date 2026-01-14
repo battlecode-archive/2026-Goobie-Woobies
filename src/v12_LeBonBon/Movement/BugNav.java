@@ -67,8 +67,8 @@ public class BugNav {
 
         // Pop directions off of the stack
         while (bugStackIndex != 0 && (canMoveOrDig(bugStack[bugStackIndex - 1]))
-                || (bugStackIndex > 1 && canMoveOrDig(bugStack[bugStackIndex - 2]))
-                && !rc.getLocation().add(bugStack[bugStackIndex - 2]).equals(lastLocation)) {
+            || (bugStackIndex > 1 && canMoveOrDig(bugStack[bugStackIndex - 2]))
+            && !rc.getLocation().add(bugStack[bugStackIndex - 2]).equals(lastLocation)) {
             bugStackIndex--;
         }
 
@@ -123,7 +123,7 @@ public class BugNav {
                 return;
             }
 
-            bugStack[bugStackIndex] = RIGHT ? dirToTarget.rotateLeft():dirToTarget.rotateRight();
+            bugStack[bugStackIndex] = RIGHT ? dirToTarget.rotateLeft() : dirToTarget.rotateRight();
             bugStackIndex++;
         }
 
@@ -232,7 +232,7 @@ public class BugNav {
 
         if (rc.canMove(dir)) {
             // if we can turn to face movement dir, do that
-            if (allowTurning && Robot.rc.canTurn(dir)) {
+            if (allowTurning && Robot.rc.getDirection() != dir && Robot.rc.canTurn(dir)) {
                 Robot.rc.turn(dir);
             }
             rc.move(dir);

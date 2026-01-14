@@ -73,7 +73,8 @@ public abstract class Robot {
 //            Debug.println("Ratking general before turn start start: " + Clock.getBytecodeNum());
 //        }
 
-        MapData.updateTurn(); // like 5k bytecode for ratkings rn
+        if (rc.getType().isBabyRatType() || (rc.getType().isRatKingType() && turnCount >= 3))
+            MapData.updateTurn(); // insane bytecode usage for rat kings
 
 //        if (rc.getType().isRatKingType()) {
 //            Debug.println("Ratking general before turn start: " + Clock.getBytecodeNum());

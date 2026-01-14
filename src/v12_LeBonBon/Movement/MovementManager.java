@@ -4,6 +4,7 @@ import battlecode.common.Direction;
 import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 import v12_LeBonBon.Robot;
+import v12_LeBonBon.UnitModules.MapData;
 
 /**
  * Central interface for all movement algorithms.
@@ -12,6 +13,9 @@ import v12_LeBonBon.Robot;
 public class MovementManager {
     static BugNav bugNav;
     static boolean clockwisePriority = true;
+
+    // tracking turning while moving to see more map
+    static boolean lastTurnWasLeft = false;
 
     /**
      * Initializes MovementManager.
@@ -31,6 +35,18 @@ public class MovementManager {
      */
     public static void bugnavMoveTo(MapLocation target, boolean allowTurning, boolean allowRemoveDirt) throws GameActionException {
         bugNav.moveTo(target, allowTurning, allowRemoveDirt);
+
+        // try to rotate to see more map if we have turn cooldown
+        if (Robot.rc.isTurningReady()) {
+            Direction facingDir = Robot.rc.getDirection();
+            if (lastTurnWasLeft) {
+                Robot.rc.turn(facingDir.rotateLeft().rotateLeft());
+            } else {
+                Robot.rc.turn(facingDir.rotateRight().rotateRight());
+            }
+
+            lastTurnWasLeft = !lastTurnWasLeft;
+        }
     }
 
     /**

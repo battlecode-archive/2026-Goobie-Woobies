@@ -59,16 +59,18 @@ public class RatKing extends Robot {
 
         // Debug.println("RatKing beforeturn after bitflip: " + Clock.getBytecodeNum());
 
-        // Sync symmetry from global array before processing squeaks (if not already determined)
-        Comms.syncSymmetryFromGlobalArray();
+        if (turnCount >= 3) {
+            // Sync symmetry from global array before processing squeaks (if not already determined)
+            Comms.syncSymmetryFromGlobalArray();
 
-        // Process all squeaks (updates SymmetryManager and MapData)
-        Comms.processAllSqueaks();
+            // Process all squeaks (updates SymmetryManager and MapData)
+            Comms.processAllSqueaks();
 
-        // After processing squeaks, check if we need to write symmetry to shared array
-        Comms.writeSymmetryToSharedArrayIfKnown();
+            // After processing squeaks, check if we need to write symmetry to shared array
+            Comms.writeSymmetryToSharedArrayIfKnown();
 
-        // Debug.println("RatKing beforeturn after process squeaks: " + Clock.getBytecodeNum());
+            // Debug.println("RatKing beforeturn after process squeaks: " + Clock.getBytecodeNum());
+        }
     }
 
     /**
@@ -142,7 +144,7 @@ public class RatKing extends Robot {
                 continue;
             }
 
-            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
+            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
             int previousAlive = otherRatKingPreviousAlive[i];
 
             // If bit didn't flip (same as previous) and we've seen it before, rat king is dead
