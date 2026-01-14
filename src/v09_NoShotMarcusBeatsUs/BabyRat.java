@@ -45,6 +45,10 @@ public class BabyRat extends Robot {
 
     State currentState;
 
+    // Exploring
+//     if our explore target is a symm getTarget(), once we explore this, report findings back to king
+//    public boolean hasSymmTarget = false;
+
     // Cheese-related state
     private boolean rotatingForCheese = false;
     private int rotationsForCheese = 0;
@@ -87,6 +91,12 @@ public class BabyRat extends Robot {
             if (!SymmetryManager.isSymmetryDetermined())
                 SymmetryManager.setBase(Comms.getClosestRatKing(rc.getLocation()));
         }
+
+        // Sync symmetry from global array before processing squeaks (if not already determined)
+        Comms.syncSymmetryFromGlobalArray();
+
+        // Process all squeaks (updates SymmetryManager and MapData)
+        Comms.processAllSqueaks();
         checkSpawnRatKingAlive();
 
         if (turnCount > 1) {
@@ -113,10 +123,11 @@ public class BabyRat extends Robot {
     void afterTurn() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
 
-        // Try to squeak buffered mine locations to nearby rat king
-        // Squeaking is separate from action cooldown - can do once per turn
-        Comms.trySqueakBufferedLocsToKing();
-//        rc.squeak();
+//        Debug.println("\tGANG SLIME");
+
+        // Squeak all buffered info at end of turn (only once per turn)
+        // Priority: squeak to rat king buffer > general tagged locs buffer, and always symmetry info
+        Comms.squeakBufferedInfoAtEndOfTurn();
 
 //        // Place rat traps near enemy rats (only when we have good cheese reserves!)
 //        if (Robot.rc.isActionReady() && Robot.rc.getAllCheese() >= 50) { // Require 50 cheese minimum
@@ -185,14 +196,21 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 2: Check if we're carrying another rat
+        // PRIORITY 2: If symm is not known, and we know symm, return to ratking to tell gang
+        if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown()) {
+            currentState = State.RETURNING;
+            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            return;
+        }
+
+        // PRIORITY 3: Check if we're carrying another rat
         if (Robot.rc.getCarrying() != null) {
             currentState = State.CARRYING_RAT;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
             return;
         }
 
-        // PRIORITY 3: Check for visible cats first (cheap check using cached data)
+        // PRIORITY 4: Check for visible cats first (cheap check using cached data)
         RobotInfo[] cats = MapData.getCachedCats();
         if (cats.length > 0 && currentState != State.COMBAT_CAT && shouldKite()) {
             currentState = State.COMBAT_CAT;
@@ -200,7 +218,7 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 4: Check for visible enemy rats first (cheap)
+        // PRIORITY 5: Check for visible enemy rats first (cheap)
         RobotInfo[] enemyRats = MapData.getCachedEnemyBabyRats();
         if (enemyRats.length > 0) {
             currentState = State.COMBAT_RAT;
@@ -239,7 +257,12 @@ public class BabyRat extends Robot {
 
         MapLocation myLoc = Robot.rc.getLocation();
 
-        if (exploreTarget == null || myLoc.isWithinDistanceSquared(exploreTarget, 4)) {
+//        if (exploreTarget == null || myLoc.isWithinDistanceSquared(exploreTarget, 4)) {
+//            exploreTarget = chooseNewExploreTarget(myLoc);
+//        }
+
+        if (exploreTarget == null || MapData.hasSeen(exploreTarget)) {
+
             exploreTarget = chooseNewExploreTarget(myLoc);
         }
 

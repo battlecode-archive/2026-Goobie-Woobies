@@ -8,13 +8,14 @@ import v09_NoShotMarcusBeatsUs.Debug;
 
 public class SymmetryManager {
 
-    public static final int H = 1, V = 2, R = 4;
-    static final int HC = (~H) & 7, VC = (~V) & 7, RC = (~R) & 7;
+    public static final int H = 0b001, V = 0b010, R = 0b100;
+    static final int HC = (~H) & 0b111, VC = (~V) & 0b111, RC = (~R) & 0b111;
 
     static MapLocation base = null;
     static MapLocation bR, bH, bV;
 
     static int discardedSyms = 0;
+    private static boolean hasPrintedSymmetryDetermined = false;
 
     static MapLocation L;
     static int symX, symY;
@@ -70,7 +71,14 @@ public class SymmetryManager {
      * Returns true if a symmetry has been determined (only one remains).
      */
     public static boolean isSymmetryDetermined() {
-        return getSym() != 0;
+        boolean determined = getSym() != 0;
+        // Debug the first time symmetry is determined
+        if (determined && !hasPrintedSymmetryDetermined) {
+            String symType = getSymString();
+            Debug.println("SYMMETRY DETERMINED FOR FIRST TIME: " + symType);
+            hasPrintedSymmetryDetermined = true;
+        }
+        return determined;
     }
 
     /**
@@ -120,8 +128,7 @@ public class SymmetryManager {
         }
 
         if (previousDiscarded != discardedSyms && getSym() != 0) {
-            String symType = getSymString();
-            Debug.println("YIPPEEEEE DETERMINED SYMMETRY = " + symType);
+            // Symmetry determined - debug will be printed by isSymmetryDetermined() when first called
         }
     }
 
