@@ -36,7 +36,7 @@ public class BabyRat extends Robot {
 
     //region ============= FIELDS =============
 
-    State currentState;
+    public static State currentState;
 
     // Per-turn caches to avoid repeated computations
     private MapLocation cachedRatKingLoc = null;

@@ -3,6 +3,8 @@ package v12_LeBonBon.Movement;
 import battlecode.common.Direction;
 import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
+import v12_LeBonBon.BabyRat;
+import v12_LeBonBon.Debug;
 import v12_LeBonBon.Robot;
 import v12_LeBonBon.UnitModules.MapData;
 
@@ -37,13 +39,14 @@ public class MovementManager {
         bugNav.moveTo(target, allowTurning, allowRemoveDirt);
 
         // try to rotate to see more map if we have turn cooldown
-        if (Robot.rc.isTurningReady()) {
+        if (Robot.rc.getType().isBabyRatType() && BabyRat.currentState != BabyRat.State.COMBAT_RAT && Robot.rc.isTurningReady()) {
             Direction facingDir = Robot.rc.getDirection();
             if (lastTurnWasLeft) {
                 Robot.rc.turn(facingDir.rotateLeft().rotateLeft());
             } else {
                 Robot.rc.turn(facingDir.rotateRight().rotateRight());
             }
+            Debug.addIndicatorString(" TURN ");
 
             lastTurnWasLeft = !lastTurnWasLeft;
         }
