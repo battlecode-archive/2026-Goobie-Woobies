@@ -39,7 +39,8 @@ public class Comms {
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_INFO_BITS;
     // bit offset where rat king section ends (5 rat kings * 13 bits + 3 reserved = 68)
     private static final int RAT_KING_SECTION_END =
-        GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS + SYMMETRY_BITS;
+        GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
+    private static final int SYMMETRY_SECTION_END = RAT_KING_SECTION_END + SYMMETRY_BITS;
 
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
@@ -54,7 +55,7 @@ public class Comms {
     // how many bits a tagged location will take up
     private static final int TAGGED_LOCATION_BITS = LOCATION_BITS + TAG_BITS;
     // how many tagged locs we can store!!!
-    private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - RAT_KING_SECTION_END) / TAGGED_LOCATION_BITS;
+    private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - SYMMETRY_SECTION_END) / TAGGED_LOCATION_BITS;
 
     // Null tagged location value: (NULL_LOCATION_INT << TAG_BITS) | 0
     private static final int NULL_TAGGED_LOCATION_INT = (Util.NULL_LOCATION_INT << TAG_BITS);
@@ -66,10 +67,22 @@ public class Comms {
     public static int ratKingIndex = 0;
     public static FastIntSet reportedMineLocs = new FastIntSet();
 
-    // Buffer of mine locations pending to be sent to rat king
-    // Baby rats add to this when they see mines, and send when near a king
-    private static final int[] pendingMineLocsForKing = new int[30];
-    private static int pendingMineCount = 0;
+    // Buffer for discovered POI locations (cheese mines, etc.) to send to rat king
+    // Only emptied when in range of a rat king
+    private static final FastIntSet discoveredPOILocsForKing = new FastIntSet();
+
+    // Buffer for discovered POI locations (cheese mines, etc.) to squeak generally
+    // Emptied at end of turn when not in range of rat king
+    private static final FastIntSet discoveredPOILocs = new FastIntSet();
+
+    // Boolean flags for symmetry info
+    // Set to true when we learn new symmetry disqualification
+    private static boolean hasNewSymmetryToRelay = false; // Squeaked ASAP when not in range of king
+    private static boolean hasNewSymmetryForKing = false;  // Only squeaked when in range of king
+
+    // Track last symmetry info we squeaked (3 bits: R, V, H)
+    // Used to detect if we learned new disqualifications
+    private static int lastSqueakedSymmetry = 0;
 
     // Track progress of initializing tagged location slots to null (first rat king only)
     // -1 means initialization complete, >= 0 means next slot to clear
@@ -90,8 +103,6 @@ public class Comms {
     }
 
     private static void assignRatKingIndex() throws GameActionException {
-        assert Robot.rc.getType().isRatKingType();
-
         int currentRound = Robot.rc.getRoundNum();
 
         // on round 1, all slots are uninitialized, so choose first index and set others to null
@@ -168,14 +179,341 @@ public class Comms {
 
     //region ============== SQUEAK HANDLING ==============
 
+    /**
+     * Centralized squeak method. This is the ONLY place that should call Robot.rc.squeak().
+     * All squeaking logic should go through this method.
+     *
+     * @param data The data to squeak (typically a packed int)
+     * @return true if the squeak was successful, false otherwise
+     */
+    public static boolean trySqueak(int data) throws GameActionException {
+        return Robot.rc.squeak(data);
+    }
+
+    /**
+     * Packs two tagged location ints and symmetry info into one 32-bit int for squeaking.
+     * Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-28: symmetry] [bits 29-31: unused]
+     *
+     * @param loc1         First tagged location int
+     * @param loc2         Second tagged location int
+     * @param symmetryBits 3-bit symmetry info (bits 0-2: R, V, H disqualified)
+     * @return Packed 32-bit int ready to squeak
+     */
+    private static int packDualTaggedLocationsWithSymmetry(int loc1, int loc2, int symmetryBits) {
+        int packed = (loc1 & 0x1FFF) | ((loc2 & 0x1FFF) << 13);
+        packed |= (symmetryBits & 0x7) << 26;
+        return packed;
+    }
+
+    /**
+     * Extracts symmetry bits from a packed squeak.
+     *
+     * @param packedSqueak The packed 32-bit squeak
+     * @return 3-bit symmetry info (bits 0-2: R, V, H disqualified)
+     */
+    private static int extractSymmetryBits(int packedSqueak) {
+        return (packedSqueak >> 26) & 0x7;
+    }
+
+    /**
+     * Adds a discovered POI location to the general buffer (for squeaking to all).
+     * This buffer is emptied at end of turn when not in range of rat king.
+     */
+    public static void addDiscoveredPOILoc(int taggedLocInt) {
+        discoveredPOILocs.add(taggedLocInt);
+    }
+
+    /**
+     * Gets up to 2 items from a FastIntSet and removes them.
+     * FastIntSet stores items as characters in a StringBuilder, so we read from keys directly.
+     *
+     * @param set The FastIntSet to get items from
+     * @return Array with up to 2 items [loc1, loc2], or null if set is empty
+     */
+    private static int[] getAndRemoveUpTo2(FastIntSet set) {
+        if (set.size() == 0) {
+            return null;
+        }
+
+        // Read items from StringBuilder (stored as characters)
+        StringBuilder keys = set.keys;
+        int loc1 = keys.charAt(0);
+        int loc2 = (keys.length() > 1) ? keys.charAt(1) : NULL_TAGGED_LOCATION_INT;
+
+        set.remove(loc1);
+        if (loc2 != NULL_TAGGED_LOCATION_INT) {
+            set.remove(loc2);
+        }
+
+        return new int[]{loc1, loc2};
+    }
+
+    /**
+     * Checks if we are in range of any rat king.
+     */
+    private static boolean isRatKingInRange() throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
+        int myX = myLoc.x, myY = myLoc.y;
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            int bitOffset = i * RAT_KING_LOCATION_BITS;
+            int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
+            int encodedLoc = combined >> RAT_KING_INFO_BITS;
+
+            int kx = (encodedLoc >> 6) & 0x3F;
+            int ky = encodedLoc & 0x3F;
+            if (kx >= 60 || ky >= 60) continue;
+
+            int dx = kx - myX, dy = ky - myY;
+            if (dx * dx + dy * dy <= SQUEAK_TO_KING_RANGE_SQ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Gets the symmetry bits to include in a squeak.
+     * Returns 0 if global symmetry is known, otherwise returns current local disqualifications.
+     */
+    private static int getSymmetryBitsForSqueak() throws GameActionException {
+        if (isSymmetryGloballyKnown()) {
+            return 0; // Don't squeak symmetry if it's already globally known
+        }
+        return getCurrentSymmetryBits();
+    }
+
+    /**
+     * Called at end of turn by baby rats to squeak buffered information.
+     * Determines what to squeak based on the situation, then makes a single squeak attempt.
+     *
+     * @return true if a squeak was made
+     */
+    public static boolean squeakBufferedInfoAtEndOfTurn() throws GameActionException {
+        boolean kingInRange = isRatKingInRange();
+        int symmetryBits = getSymmetryBitsForSqueak();
+        boolean hasSymmetryInfo = symmetryBits != 0;
+
+        // Determine what locations to squeak
+        int loc1 = NULL_TAGGED_LOCATION_INT;
+        int loc2 = NULL_TAGGED_LOCATION_INT;
+        boolean shouldSqueak = false;
+        boolean shouldUpdateSymmetry = false;
+        boolean shouldClearRelaySymmFlag = false;
+        boolean shouldClearKingSymmFlag = false;
+
+        if (kingInRange) {
+            // In range of rat king: use king buffer
+            // If buffer has stuff, squeak that
+            if (discoveredPOILocsForKing.size() > 0) {
+                int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
+                if (locs != null) {
+                    loc1 = locs[0];
+                    loc2 = locs[1];
+                    shouldSqueak = true;
+                    shouldUpdateSymmetry = hasSymmetryInfo;
+                    shouldClearKingSymmFlag = true;
+                }
+            }
+            // If have new symm info for king, ensure we squeak it (with null locs if no buffer items)
+            if (hasSymmetryInfo && hasNewSymmetryForKing) {
+                shouldSqueak = true;
+                shouldUpdateSymmetry = true;
+                shouldClearKingSymmFlag = true;
+            }
+        } else {
+            // NOT in range of rat king: use normal buffer
+            // If buffer has stuff, squeak that
+            if (discoveredPOILocs.size() > 0) {
+                int[] locs = getAndRemoveUpTo2(discoveredPOILocs);
+                if (locs != null) {
+                    loc1 = locs[0];
+                    loc2 = locs[1];
+                    shouldSqueak = true;
+                    shouldUpdateSymmetry = hasSymmetryInfo;
+                    shouldClearRelaySymmFlag = true;
+                }
+            }
+            // If have new symm info to relay, ensure we squeak it (with null locs if no buffer items)
+            if (hasSymmetryInfo && hasNewSymmetryToRelay) {
+                shouldSqueak = true;
+                shouldUpdateSymmetry = true;
+                shouldClearRelaySymmFlag = true;
+            }
+        }
+
+        // No new locs to squeak, and no new symm info to squeak
+        if (!shouldSqueak) {
+            return false;
+        }
+
+        int packed = packDualTaggedLocationsWithSymmetry(loc1, loc2, symmetryBits);
+        if (trySqueak(packed)) {
+            // Update state after successful squeak
+            if (shouldUpdateSymmetry) {
+                lastSqueakedSymmetry = symmetryBits;
+            }
+            if (shouldClearRelaySymmFlag) {
+                hasNewSymmetryToRelay = false;
+            }
+            if (shouldClearKingSymmFlag) {
+                hasNewSymmetryForKing = false;
+            }
+            return true;
+        } else {
+            // Put back locations if squeak failed
+            if (kingInRange) {
+                if (loc1 != NULL_TAGGED_LOCATION_INT) {
+                    discoveredPOILocsForKing.add(loc1);
+                }
+                if (loc2 != NULL_TAGGED_LOCATION_INT) {
+                    discoveredPOILocsForKing.add(loc2);
+                }
+            } else {
+                if (loc1 != NULL_TAGGED_LOCATION_INT) {
+                    discoveredPOILocs.add(loc1);
+                }
+                if (loc2 != NULL_TAGGED_LOCATION_INT) {
+                    discoveredPOILocs.add(loc2);
+                }
+            }
+            return false;
+        }
+    }
+
+    /**
+     * Processes all squeaks. Used by both baby rats and rat kings.
+     * Checks each squeak against processedSqueaks set to avoid duplicates.
+     * Processes symmetry info first, then tagged locations.
+     */
     public static void processAllSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
         for (int i = squeaks.length; --i >= 0; ) {
+            // We can read our own squeaks...
+            if (squeaks[i].getSenderID() == Robot.ID) {
+                continue;
+            }
+
             int content = squeaks[i].getBytes();
+            // Check if we've already processed this squeak
             if (!processedSqueaks.contains(content)) {
                 processedSqueaks.add(content);
                 processDualLocationSqueak(content);
             }
+        }
+    }
+
+    /**
+     * Processes a dual-location squeak. Checks symmetry bits first, then processes locations.
+     * A squeak is processed if it has either tagged locations OR symmetry info.
+     * Only skipped if both are null/empty.
+     *
+     * @param packedSqueak The packed 32-bit squeak containing up to 2 locations and symmetry info
+     */
+    public static void processDualLocationSqueak(int packedSqueak) throws GameActionException {
+        // Extract symmetry bits first (bits 26-28)
+        int symmetryBits = extractSymmetryBits(packedSqueak);
+
+        // Extract location bits
+        int taggedLoc1 = packedSqueak & 0x1FFF;
+        int taggedLoc2 = (packedSqueak >> 13) & 0x1FFF;
+
+        // Check if squeak has any useful info
+        boolean hasLoc1 = taggedLoc1 != NULL_TAGGED_LOCATION_INT && (taggedLoc1 >> TAG_BITS) < 0xFFC;
+        boolean hasLoc2 = taggedLoc2 != NULL_TAGGED_LOCATION_INT && (taggedLoc2 >> TAG_BITS) < 0xFFC;
+        boolean hasSymmetry = symmetryBits != 0;
+
+        // Skip if squeak has no useful info
+        if (!hasLoc1 && !hasLoc2 && !hasSymmetry) {
+            return;
+        }
+
+        // Process symmetry info first
+        if (hasSymmetry) {
+            processSymmetryInfo(symmetryBits);
+        }
+
+        // Process locations
+        if (hasLoc1) {
+            processTaggedLocInt(taggedLoc1);
+        }
+        if (hasLoc2) {
+            processTaggedLocInt(taggedLoc2);
+        }
+    }
+
+    /**
+     * Processes symmetry information from a squeak and updates SymmetryManager.
+     * For baby rats, marks flags if we learned new disqualifications that should be relayed.
+     *
+     * @param symmetryBits 3-bit symmetry info (bits 0-2: R, V, H disqualified)
+     */
+    private static void processSymmetryInfo(int symmetryBits) throws GameActionException {
+        int previousSymmetry = getCurrentSymmetryBits();
+
+        // Apply symmetry disqualifications to SymmetryManager
+        // Bit 0 (bit 26 in packed): Rotational disqualified
+        if ((symmetryBits & 0x1) != 0) {
+            SymmetryManager.discardR();
+        }
+        // Bit 1 (bit 27 in packed): Vertical disqualified
+        if ((symmetryBits & 0x2) != 0) {
+            SymmetryManager.discardV();
+        }
+        // Bit 2 (bit 28 in packed): Horizontal disqualified
+        if ((symmetryBits & 0x4) != 0) {
+            SymmetryManager.discardH();
+        }
+
+        // Check if we learned new disqualifications
+        int currentSymmetry = getCurrentSymmetryBits();
+        if (currentSymmetry != previousSymmetry && !Robot.rc.getType().isRatKingType()) {
+            // We learned new symm, make sure it gets relayed and sent to king
+            hasNewSymmetryToRelay = true;
+            hasNewSymmetryForKing = true;
+        }
+    }
+
+    /**
+     * Gets the current symmetry disqualification bits from SymmetryManager.
+     *
+     * @return 3-bit value (bits 0-2: R, V, H disqualified)
+     */
+    private static int getCurrentSymmetryBits() {
+        int discarded = SymmetryManager.getDiscardedSyms();
+        int result = 0;
+        if ((discarded & SymmetryManager.R) != 0) result |= 0x1; // Rotational
+        if ((discarded & SymmetryManager.V) != 0) result |= 0x2; // Vertical
+        if ((discarded & SymmetryManager.H) != 0) result |= 0x4; // Horizontal
+        return result;
+    }
+
+    /**
+     * Processes a single tagged location int from a squeak.
+     */
+    private static void processTaggedLocInt(int taggedLocInt) throws GameActionException {
+        int locationInt = taggedLocInt >> TAG_BITS;
+
+        if (locationInt >= 0xFFC) return;
+
+        int x = (locationInt >> 6) & 0x3F;
+        int y = locationInt & 0x3F;
+        if (x >= 60 || y >= 60) return;
+
+        int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
+
+        if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
+            MapLocation mapLoc = new MapLocation(x, y);
+
+            Debug.println("Squeak told me bout this chese mine: " + mapLoc);
+
+//            if (!MapData.hasCheeseMine(mapLoc)) {
+//                MapData.addCheeseMine(mapLoc);
+//                addTaggedLoc(mapLoc, LocationType.CHEESE_MINE);
+//            }
+            MapData.addCheeseMine(mapLoc);
+            if (Robot.rc.getType().isRatKingType())
+                addTaggedLocToSharedArray(mapLoc, LocationType.CHEESE_MINE);
         }
     }
 
@@ -184,12 +522,18 @@ public class Comms {
     //region ============= RAT KING LOCATIONS (bits 0-64) =============
 
     public static void writeTaggedRatKingLoc(int index, MapLocation loc, RatKingLocInfo info) throws GameActionException {
+        // Runtime check - only rat kings should write rat king locations
+        if (!Robot.rc.getType().isRatKingType()) {
+            Debug.println("ERROR: Baby rat tried to write rat king location!");
+            return;
+        }
+
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS) return;
 
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         int encodedLoc = Util.locationToInt(loc);
         // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
-        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1:0;
+        int infoValue = (info == RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
 
         int combined = (encodedLoc << RAT_KING_INFO_BITS) | infoValue;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, combined);
@@ -208,7 +552,7 @@ public class Comms {
         if (loc == null) return null; // Empty slot
 
         // For single enum value: 1 = ALIVE_INDICATOR, 0 = null/not set
-        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR:null;
+        RatKingLocInfo info = (infoValue == 1) ? RatKingLocInfo.ALIVE_INDICATOR : null;
         return new TaggedRatKingLocation(loc, info);
     }
 
@@ -216,6 +560,12 @@ public class Comms {
      * Writes this rat king's location and flips the alive bit.
      */
     public static int writeRatKingLocAndFlipAlive(int prevAliveBit) throws GameActionException {
+        // Runtime check - only rat kings should write rat king locations
+        if (!Robot.rc.getType().isRatKingType()) {
+            Debug.println("ERROR: Baby rat tried to write rat king location and flip alive bit!");
+            return -1;
+        }
+
         MapLocation myLoc = Robot.rc.getLocation();
         int bitOffset = ratKingIndex * RAT_KING_LOCATION_BITS;
         int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
@@ -279,7 +629,7 @@ public class Comms {
         MapLocation[] locs = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             TaggedRatKingLocation tagged = readTaggedRatKingLoc(i);
-            locs[i] = (tagged != null) ? tagged.location():null;
+            locs[i] = (tagged != null) ? tagged.location() : null;
         }
         return locs;
     }
@@ -318,128 +668,20 @@ public class Comms {
 
     //region ========== CHEESE MINE LOCATIONS ==============
 
+    /**
+     * Adds a mine location to both buffers (for rat king and general).
+     * Rat king buffer only empties when in range, general buffer empties at end of turn.
+     */
     public static void addMineToPendingBuffer(MapLocation mineLoc) {
         int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
 
-        for (int i = pendingMineCount; --i >= 0; ) {
-            if (pendingMineLocsForKing[i] == intLoc) {
-                return;
-            }
-        }
+        // Add to rat king buffer (FastIntSet handles duplicates automatically)
+        discoveredPOILocsForKing.add(intLoc);
 
-        if (pendingMineCount < pendingMineLocsForKing.length) {
-            pendingMineLocsForKing[pendingMineCount++] = intLoc;
-        }
-
+        // Also add to general buffer if not already reported
         if (!reportedMineLocs.contains(intLoc)) {
-            if (Robot.rc.squeak(packDualTaggedLocations(intLoc, NULL_TAGGED_LOCATION_INT))) {
-                reportedMineLocs.add(intLoc);
-            }
-        }
-    }
-
-    /**
-     * Packs two tagged location ints into one 32-bit int for dual-location squeaking.
-     * Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-31: unused]
-     */
-    private static int packDualTaggedLocations(int loc1, int loc2) {
-        return (loc1 & 0x1FFF) | ((loc2 & 0x1FFF) << 13);
-    }
-
-    /**
-     * Called each turn by baby rat to try squeaking buffered mine locations to a nearby rat king.
-     * Sends up to 2 locations per squeak for efficiency.
-     *
-     * @return true if any locations were squeaked
-     */
-    public static boolean trySqueakBufferedLocsToKing() throws GameActionException {
-        if (pendingMineCount == 0) {
-            return false;
-        }
-
-        MapLocation myLoc = Robot.rc.getLocation();
-        int myX = myLoc.x, myY = myLoc.y;
-        boolean kingInRange = false;
-
-        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            int bitOffset = i * RAT_KING_LOCATION_BITS;
-            int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
-            int encodedLoc = combined >> RAT_KING_INFO_BITS;
-
-            int kx = (encodedLoc >> 6) & 0x3F;
-            int ky = encodedLoc & 0x3F;
-            if (kx >= 60 || ky >= 60) continue;
-
-            int dx = kx - myX, dy = ky - myY;
-            if (dx * dx + dy * dy <= SQUEAK_TO_KING_RANGE_SQ) {
-                kingInRange = true;
-                break;
-            }
-        }
-
-        if (!kingInRange) {
-            return false;
-        }
-
-        // Get up to 2 locations from buffer
-        int loc1 = pendingMineLocsForKing[--pendingMineCount];
-        int loc2 = NULL_TAGGED_LOCATION_INT;
-        if (pendingMineCount > 0) {
-            loc2 = pendingMineLocsForKing[--pendingMineCount];
-        }
-
-        // Pack and squeak
-        int packed = packDualTaggedLocations(loc1, loc2);
-        if (Robot.rc.squeak(packed)) {
-            return true;
-        } else {
-            pendingMineLocsForKing[pendingMineCount++] = loc1;
-            if (loc2 != NULL_TAGGED_LOCATION_INT) {
-                pendingMineLocsForKing[pendingMineCount++] = loc2;
-            }
-            return false;
-        }
-    }
-
-    /**
-     * Processes a dual-location squeak for rat kings.
-     * Extracts both locations and processes each one efficiently.
-     * Bytecode optimized: inline unpacking, no array allocation, direct MapData checks.
-     *
-     * @param packedSqueak The packed 32-bit squeak containing up to 2 locations
-     */
-    public static void processDualLocationSqueak(int packedSqueak) throws GameActionException {
-        int taggedLoc1 = packedSqueak & 0x1FFF;
-        int taggedLoc2 = (packedSqueak >> 13) & 0x1FFF;
-
-        processTaggedLocInt(taggedLoc1);
-        processTaggedLocInt(taggedLoc2);
-    }
-
-    /**
-     * Processes a single tagged location int from a squeak.
-     * Bytecode optimized: inline decoding, direct MapData deduplication.
-     */
-    private static void processTaggedLocInt(int taggedLocInt) throws GameActionException {
-        int locationInt = taggedLocInt >> TAG_BITS;
-
-        if (locationInt >= 0xFFC) return;
-
-        int x = (locationInt >> 6) & 0x3F;
-        int y = locationInt & 0x3F;
-        if (x >= 60 || y >= 60) return;
-
-        int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
-
-        if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
-            MapLocation mapLoc = new MapLocation(x, y);
-
-            Debug.println("Squeak told me bout this chese mine: " + mapLoc);
-
-            if (!MapData.hasCheeseMine(mapLoc)) {
-                MapData.addCheeseMine(mapLoc);
-                addTaggedLoc(mapLoc, LocationType.CHEESE_MINE);
-            }
+            addDiscoveredPOILoc(intLoc);
+            reportedMineLocs.add(intLoc);
         }
     }
 
@@ -533,12 +775,15 @@ public class Comms {
         return -1;
     }
 
-    public static int addTaggedLoc(MapLocation loc, LocationType type) throws GameActionException {
+    /**
+     * Add a tagged loc into the shared array
+     *
+     */
+    public static void addTaggedLocToSharedArray(MapLocation loc, LocationType type) throws GameActionException {
         int slot = findEmptyTaggedSlot();
-        if (slot >= 0) {
+        if (slot != -1) {
             writeTaggedLoc(slot, loc, type);
         }
-        return slot;
     }
 
     public static MapLocation getFirstLocOfType(LocationType type) throws GameActionException {
@@ -658,6 +903,95 @@ public class Comms {
 
         return result;
     }
+
+    //endregion
+
+    //region ============= SYMMETRY =============
+
+    /**
+     * Checks the shared array to see if the symmetry has been written to it.
+     * Symmetry is globally known when exactly 2 bits are set (2 disqualified = 1 determined).
+     *
+     * @return true if symmetry has been determined and written to shared array
+     */
+    public static boolean isSymmetryGloballyKnown() throws GameActionException {
+        int symminfo = readBits(RAT_KING_SECTION_END, SYMMETRY_BITS);
+        // Check if exactly 2 bits are set (meaning 2 symmetries disqualified, 1 determined)
+        return symminfo == 0b011 || symminfo == 0b101 || symminfo == 0b110;
+    }
+
+    /**
+     * Checks global shared array for symmetry info and updates SymmetryManager if symmetry is known globally.
+     * Should be called each turn before updating SymmetryManager if symmetry isn't already determined.
+     */
+    public static void syncSymmetryFromGlobalArray() throws GameActionException {
+        // Only sync if symmetry isn't already determined locally
+        if (SymmetryManager.isSymmetryDetermined()) {
+            return;
+        }
+
+        if (isSymmetryGloballyKnown()) {
+            // Read the symmetry bits from shared array
+            int symminfo = readBits(RAT_KING_SECTION_END, SYMMETRY_BITS);
+
+            // Update SymmetryManager with the disqualified symmetries
+            // Bit 0 = Rotational disqualified, Bit 1 = Vertical disqualified, Bit 2 = Horizontal disqualified
+            if ((symminfo & 0x1) != 0) {
+                SymmetryManager.discardR();
+            }
+            if ((symminfo & 0x2) != 0) {
+                SymmetryManager.discardV();
+            }
+            if ((symminfo & 0x4) != 0) {
+                SymmetryManager.discardH();
+            }
+        }
+    }
+
+    /**
+     * For rat kings: checks if symmetry is determined locally but not in shared array, and writes it if needed.
+     * Should be called after processing squeaks and syncing from global array.
+     */
+    public static void writeSymmetryToSharedArrayIfKnown() throws GameActionException {
+        if (!Robot.rc.getType().isRatKingType()) {
+            return;
+        }
+
+        // Check if symmetry is determined locally
+        if (SymmetryManager.isSymmetryDetermined()) {
+            // Check if it's already in shared array
+            if (!isSymmetryGloballyKnown()) {
+                // Write it to shared array!!!!!!!!
+                int discardedSyms = SymmetryManager.getDiscardedSyms();
+                writeSymmToSharedArray(discardedSyms);
+            }
+        }
+    }
+
+    /**
+     * Writes the symmetry disqualifications into the shared array (once determined by rat king).
+     * Writes which symmetries are disqualified (3 bits: R, V, H).
+     *
+     * @param discardedSyms Bitmask of discarded symmetries (uses SymmetryManager constants: R, V, H)
+     */
+    public static void writeSymmToSharedArray(int discardedSyms) throws GameActionException {
+        // Runtime check (assertions may be disabled)
+        if (!Robot.rc.getType().isRatKingType()) {
+            Debug.println("ERROR: Baby rat tried to write symmetry to shared array!");
+            return;
+        }
+
+        // Convert SymmetryManager format (R=0b100, V=0b010, H=0b001) to 3-bit format (bits 0-2: R, V, H)
+        int symmetryBits = 0;
+        if ((discardedSyms & SymmetryManager.R) != 0) symmetryBits |= 0b001; // Rotational
+        if ((discardedSyms & SymmetryManager.V) != 0) symmetryBits |= 0b010; // Vertical
+        if ((discardedSyms & SymmetryManager.H) != 0) symmetryBits |= 0b100; // Horizontal
+
+        writeBits(RAT_KING_SECTION_END, SYMMETRY_BITS, symmetryBits);
+
+        Debug.println("RAT KING WROTE SYMMETRY TO SHARED ARRAY: " + SymmetryManager.getSymString());
+    }
+
 
     //endregion
 

@@ -34,6 +34,7 @@ public abstract class Robot {
     }
 
     public static RobotController rc;
+    public static int ID;
     public static int turnCount = 0;
     public static int H, W;
     public static Team team;
@@ -53,6 +54,7 @@ public abstract class Robot {
 
     Robot(RobotController rc) throws GameActionException {
         Robot.rc = rc;
+        ID = rc.getID();
         H = rc.getMapHeight();
         W = rc.getMapWidth();
         team = rc.getTeam();

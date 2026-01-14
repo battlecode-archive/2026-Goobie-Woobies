@@ -59,9 +59,32 @@ public class RatKing extends Robot {
 
         // Debug.println("RatKing beforeturn after bitflip: " + Clock.getBytecodeNum());
 
+        // Sync symmetry from global array before processing squeaks (if not already determined)
+        Comms.syncSymmetryFromGlobalArray();
+
+        // Process all squeaks (updates SymmetryManager and MapData)
         Comms.processAllSqueaks();
 
+        // After processing squeaks, check if we need to write symmetry to shared array
+        Comms.writeSymmetryToSharedArrayIfKnown();
+
         // Debug.println("RatKing beforeturn after process squeaks: " + Clock.getBytecodeNum());
+    }
+
+    /**
+     * Main turn logic for rat king.
+     *
+     * @throws GameActionException if an action fails
+     */
+    @Override
+    public void turn() throws GameActionException {
+        // CRITICAL: Pick up nearby cheese to avoid starvation!
+        // Rat King consumes 3 cheese per round or loses 10 HP
+        pickUpNearbyCheese();
+
+        switch (decideTurnStartingState()) {
+            case EXPLORING -> runExploring();
+        }
     }
 
     /**
@@ -120,22 +143,6 @@ public class RatKing extends Robot {
                 // Bit flipped or first time seeing it, update previous state
                 otherRatKingPreviousAlive[i] = currentAlive;
             }
-        }
-    }
-
-    /**
-     * Main turn logic for rat king.
-     *
-     * @throws GameActionException if an action fails
-     */
-    @Override
-    public void turn() throws GameActionException {
-        // CRITICAL: Pick up nearby cheese to avoid starvation!
-        // Rat King consumes 3 cheese per round or loses 10 HP
-        pickUpNearbyCheese();
-
-        switch (decideTurnStartingState()) {
-            case EXPLORING -> runExploring();
         }
     }
 

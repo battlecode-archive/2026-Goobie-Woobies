@@ -12,6 +12,7 @@ public class CheeseManager {
     /**
      * Tries to grab ALL cheese at the specified location.
      * Since pickUpCheese has no cooldown, we loop until all cheese is collected!
+     *
      * @param loc The location to grab cheese from
      * @return The total amount of cheese grabbed
      */
@@ -29,6 +30,7 @@ public class CheeseManager {
 
     /**
      * Finds the nearest cheese mine within vision range.
+     *
      * @return The location of the nearest cheese mine, or null if none found
      */
     public static MapLocation findNearestCheeseMine() {
@@ -52,9 +54,10 @@ public class CheeseManager {
     /**
      * Finds the nearest cheese within vision range.
      * Also handles mine discovery: buffers for rat king reporting and squeaks to nearby units.
+     *
      * @return The location of the nearest cheese, or null if none found
      */
-    public static MapLocation findNearestCheese() {
+    public static MapLocation findNearestCheese() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation nearest = null;
         int minDist = Integer.MAX_VALUE;
@@ -63,7 +66,7 @@ public class CheeseManager {
             if (info.hasCheeseMine()) {
                 MapLocation mineLoc = info.getMapLocation();
                 registerCheeseMine(mineLoc); // Track discovered mines for cache
-                
+
                 // Add to pending buffer (also squeaks immediately for nearby rats)
                 Comms.addMineToPendingBuffer(mineLoc);
             }
@@ -115,9 +118,9 @@ public class CheeseManager {
 
                 // Cheese on enemy side gets big bonus (cheese denial!)
                 boolean onEnemySide = (enemyOnRightSide && loc.x > Robot.centerLoc.x) ||
-                                     (!enemyOnRightSide && loc.x < Robot.centerLoc.x) ||
-                                     (enemyOnTopSide && loc.y > Robot.centerLoc.y) ||
-                                     (!enemyOnTopSide && loc.y < Robot.centerLoc.y);
+                    (!enemyOnRightSide && loc.x < Robot.centerLoc.x) ||
+                    (enemyOnTopSide && loc.y > Robot.centerLoc.y) ||
+                    (!enemyOnTopSide && loc.y < Robot.centerLoc.y);
                 if (onEnemySide) {
                     score += 500; // Big bonus for denying opponent cheese
                 }
@@ -157,6 +160,7 @@ public class CheeseManager {
 
     /**
      * Finds all known cheese mine locations.
+     *
      * @return Array of MapLocations with cheese mines (only includes discovered mines)
      */
     public static MapLocation[] getAllCheeseMines() {

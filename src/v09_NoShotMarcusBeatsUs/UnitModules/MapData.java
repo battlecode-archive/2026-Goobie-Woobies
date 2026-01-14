@@ -4,6 +4,7 @@ import battlecode.common.*;
 import v09_NoShotMarcusBeatsUs.Constants;
 import v09_NoShotMarcusBeatsUs.Debug;
 import v09_NoShotMarcusBeatsUs.Fast.FastIntSet;
+import v09_NoShotMarcusBeatsUs.Fast.FastIterableLocSet;
 import v09_NoShotMarcusBeatsUs.Robot;
 
 /**
@@ -87,8 +88,11 @@ public class MapData {
     static RobotInfo[] cachedCats;
     static FastIntSet nearbyFriends;
 
-    // Cached Direction array to avoid Direction.values() creating new array each call
-    private static final Direction[] DIRECTIONS = Direction.values();
+    
+    // Cache of known cheese mines - avoids O(W*H) scan
+    // Uses FastIterableLocSet for efficient iteration over MapLocations
+    private static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(50);
+    private static boolean knownCheeseMinesNeedsUpdate = false;
 
     //endregion
 
@@ -345,10 +349,6 @@ public class MapData {
         return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
     }
 
-    // Cache of known cheese mines - avoids O(W*H) scan
-    private static final MapLocation[] knownCheeseMines = new MapLocation[20];
-    private static int knownCheeseMineCount = 0;
-
     public static boolean hasCheeseMine(MapLocation loc) {
         return (persistentMap[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
     }
@@ -366,11 +366,18 @@ public class MapData {
     private static void addCheeseMineToCache(MapLocation loc) {
         int x = loc.x;
         int y = loc.y;
+        
+        // Bounds check to prevent ArrayIndexOutOfBoundsException
+        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
+            Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + persistentMap.length + "x" + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
+            return;
+        }
+        
         if ((persistentMap[x][y] & CHEESE_MINE_BIT) == 0) {
             persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
-            if (knownCheeseMineCount < knownCheeseMines.length) {
-                knownCheeseMines[knownCheeseMineCount++] = loc;
-            }
+            // Add to FastIterableLocSet cache
+            knownCheeseMines.add(loc);
+            knownCheeseMinesNeedsUpdate = true; // Mark that array needs updating
         }
     }
 
@@ -379,13 +386,22 @@ public class MapData {
      * Uses Chebyshev distance for consistency with RatKing behavior.
      */
     public static MapLocation getClosestCheeseMine(MapLocation from) {
-        if (knownCheeseMineCount == 0) return null;
+        if (knownCheeseMines.size == 0) return null;
+
+        // Update the iterable array if we've added new locations
+        if (knownCheeseMinesNeedsUpdate) {
+            knownCheeseMines.updateIterable();
+            knownCheeseMinesNeedsUpdate = false;
+        }
 
         MapLocation closest = null;
         int minDist = Integer.MAX_VALUE;
 
-        for (int i = 0; i < knownCheeseMineCount; i++) {
-            MapLocation mineLoc = knownCheeseMines[i];
+        // Iterate through the MapLocation array (fast, no decoding needed)
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null) continue; // Skip null entries
+            
             int dist = Util.chebyshevDistanceTo(from, mineLoc);
             if (dist < minDist) {
                 minDist = dist;
@@ -431,7 +447,8 @@ public class MapData {
             int x = (encodedLoc >> 6) & 0x3F;
             int y = encodedLoc & 0x3F;
 
-            if (x >= 60 || y >= 60) continue; // null/invalid
+            // Validate coordinates are within map bounds
+            if (x >= 60 || y >= 60 || x >= Robot.W || y >= Robot.H) continue; // null/invalid
 
             MapLocation loc = new MapLocation(x, y);
             if (typeOrdinal == 1) { // CHEESE_MINE ordinal
