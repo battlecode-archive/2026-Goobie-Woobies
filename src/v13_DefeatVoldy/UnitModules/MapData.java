@@ -96,6 +96,10 @@ public class MapData {
     // cheese mines that get blacklisted, so we don't keep trying to explore to them
     private static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
 
+    // Cheese mines on "our side" vs "enemy side" of symmetry line
+    private static final FastIterableLocSet friendlySidedCheeseMines = new FastIterableLocSet(100);
+    private static final FastIterableLocSet enemySidedCheeseMines = new FastIterableLocSet(100);
+
     // Cache of known cheese locations (semi-persistent data)
     // Uses 2D array for O(1) lookup/update, FastIterableLocSet for efficient iteration
     // Packed long format in cheeseCache[x][y]: [0-10]: round (11 bits), [11-18]: cheese/5 (8 bits)
@@ -255,10 +259,43 @@ public class MapData {
             if (mi.hasCheeseMine()) {
                 if (!hasCheeseMine(mloc)) {
                     addCheeseMineToCache(mloc);
+
+                    MapLocation symLoc = null;
+                    // add symmetric loc too if we know symmetry locally
+                    if (SymmetryManager.isSymmetryDetermined()) {
+                        symLoc = SymmetryManager.getSymmetric(mloc);
+                        if (symLoc != null && !hasCheeseMine(symLoc)) {
+                            addCheeseMineToCache(symLoc);
+                        }
+                    }
+
+                    // Populate friendly/enemy sided structures if symmetry is known globally
+                    if (SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown() && Comms.isCheeseMinesRewritten()) {
+                        Comms.addToSidedCheeseMines(mloc);
+                        if (symLoc != null) {
+                            Comms.addToSidedCheeseMines(symLoc);
+                        }
+                    }
+
                     Comms.addMineToPendingBuffer(mloc);
+                    Comms.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
 
                     if (Robot.rc.getType().isRatKingType()) {
-                        Comms.writeCheeseMineToSharedArray(mloc);
+                        if (SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown() && !Comms.isCheeseMinesRewritten()) {
+                            symLoc = SymmetryManager.getSymmetric(mloc);
+                            if (symLoc != null) {
+                                if (!Comms.isLocationInSharedArray(mloc)) {
+                                    Comms.writeCheeseMineToSharedArray(mloc);
+                                }
+                                if (!Comms.isLocationInSharedArray(symLoc)) {
+                                    Comms.writeCheeseMineToSharedArray(symLoc);
+                                }
+                            } else {
+                                Comms.writeCheeseMineToSharedArray(mloc);
+                            }
+                        } else {
+                            Comms.writeCheeseMineToSharedArray(mloc);
+                        }
                     }
                 }
             }
@@ -389,6 +426,9 @@ public class MapData {
             // Add to FastIterableLocSet cache
             knownCheeseMines.add(loc);
             knownCheeseMinesNeedsUpdate = true; // Mark that array needs updating
+            
+            // Debug: trace where cheese mines are added
+            Debug.println("DEBUG: Added cheese mine to cache: " + loc + " (from vision: " + hasSeen(loc) + ")");
         }
     }
 
@@ -443,6 +483,12 @@ public class MapData {
             MapLocation mineLoc = knownCheeseMines.locs[i];
             if (mineLoc == null) continue;
 
+            // DEBUG: Verify this location actually has a cheese mine
+            if (!hasCheeseMine(mineLoc)) {
+                Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
+                continue;
+            }
+
             Integer blacklistUntilRound = exploreBlacklistCheeseMines.get(mineLoc);
             if (blacklistUntilRound != null) {
                 if (currentRound >= blacklistUntilRound) {
@@ -459,6 +505,13 @@ public class MapData {
             }
         }
 
+        if (closest != null) {
+            // DEBUG: Verify the returned location
+            if (!hasCheeseMine(closest)) {
+                Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest + " but hasCheeseMine() returns false!");
+            }
+        }
+
         return closest;
     }
 
@@ -466,6 +519,32 @@ public class MapData {
         int currentRound = Robot.rc.getRoundNum();
         int blacklistUntilRound = currentRound + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
         exploreBlacklistCheeseMines.put(loc, blacklistUntilRound);
+    }
+
+    /**
+     * Adds a cheese mine to the friendly-sided structure.
+     */
+    public static void addFriendlySidedCheeseMine(MapLocation loc) {
+        if (loc != null) {
+            friendlySidedCheeseMines.add(loc);
+        }
+    }
+
+    /**
+     * Adds a cheese mine to the enemy-sided structure.
+     */
+    public static void addEnemySidedCheeseMine(MapLocation loc) {
+        if (loc != null) {
+            enemySidedCheeseMines.add(loc);
+        }
+    }
+
+    /**
+     * Clears both friendly and enemy sided cheese mine structures.
+     */
+    public static void clearSidedCheeseMines() {
+        friendlySidedCheeseMines.clear();
+        enemySidedCheeseMines.clear();
     }
 
     /**

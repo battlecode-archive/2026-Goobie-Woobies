@@ -85,6 +85,9 @@ public class RatKing extends Robot {
             // After processing squeaks, check if we need to write symmetry to shared array
             Comms.writeSymmetryToSharedArrayIfKnown();
 
+            // Print rewritten cheese mines if needed (on turn after rewriting completes)
+            Comms.printRewrittenCheeseMinesIfNeeded();
+
             // Debug.println("RatKing beforeturn after process squeaks: " + Clock.getBytecodeNum());
         }
     }
@@ -200,7 +203,13 @@ public class RatKing extends Robot {
         // This prevents sync issues where 0-initialized slots look like valid data
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
-            Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
+            if (Comms.isTaggedLocsInitialized()) {
+                if (Comms.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown() && !Comms.isCheeseMinesRewritten()) {
+                    Comms.rewriteCheeseMinesWithSpareBytecode(spareBytecode);
+                }
+            } else {
+                Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
+            }
         }
 
         SymmetryManager.checkSym();
