@@ -7,6 +7,8 @@ import v13_DefeatVoldy.Fast.FastIntSet;
 import v13_DefeatVoldy.Fast.FastIterableLocSet;
 import v13_DefeatVoldy.Robot;
 
+import java.util.HashMap;
+
 /**
  * Centralized map data storage.
  * <p>
@@ -87,11 +89,12 @@ public class MapData {
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
 
-
     // Cache of known cheese mines - avoids O(W*H) scan
     // Uses FastIterableLocSet for efficient iteration over MapLocations
-    private static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(50);
+    private static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(100);
     private static boolean knownCheeseMinesNeedsUpdate = false;
+    // cheese mines that get blacklisted, so we don't keep trying to explore to them
+    private static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
 
     // Cache of known cheese locations (semi-persistent data)
     // Uses 2D array for O(1) lookup/update, FastIterableLocSet for efficient iteration
@@ -258,6 +261,7 @@ public class MapData {
                         Comms.writeCheeseMineToSharedArray(mloc);
                     }
                 }
+                blacklistCheeseMineForExploration(mloc);
             }
 
             // Update cheese cache: add if present, invalidate if not present but was in cache
@@ -418,6 +422,51 @@ public class MapData {
         }
 
         return closest;
+    }
+
+    /**
+     * Gets the closest non-blacklisted cheese mine for exploration.
+     * Automatically removes expired blacklist entries.
+     */
+    public static MapLocation getClosestNonBlacklistedCheeseMine(MapLocation from) {
+        if (knownCheeseMines.size == 0) return null;
+
+        if (knownCheeseMinesNeedsUpdate) {
+            knownCheeseMines.updateIterable();
+            knownCheeseMinesNeedsUpdate = false;
+        }
+
+        int currentRound = Robot.rc.getRoundNum();
+        MapLocation closest = null;
+        int minDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null) continue;
+
+            Integer blacklistUntilRound = exploreBlacklistCheeseMines.get(mineLoc);
+            if (blacklistUntilRound != null) {
+                if (currentRound >= blacklistUntilRound) {
+                    exploreBlacklistCheeseMines.remove(mineLoc);
+                } else {
+                    continue;
+                }
+            }
+
+            int dist = from.distanceSquaredTo(mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        return closest;
+    }
+
+    public static void blacklistCheeseMineForExploration(MapLocation loc) {
+        int currentRound = Robot.rc.getRoundNum();
+        int blacklistUntilRound = currentRound + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+        exploreBlacklistCheeseMines.put(loc, blacklistUntilRound);
     }
 
     /**

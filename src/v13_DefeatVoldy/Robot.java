@@ -147,17 +147,19 @@ public abstract class Robot {
     protected MapLocation chooseNewExploreTarget(MapLocation myLoc) throws GameActionException {
         if (turnCount == 0) {
             if (rc.getRoundNum() < 5) {
+                // first 3 baby rats use special symmetry getTarget() explore loc
                 return chooseSparseExploreTarget(myLoc);
             } else {
                 return chooseTurn1ExploreTarget(myLoc);
             }
         } else {
-            if (rc.getType().isRatKingType() || !useDenseExploration) {
-                // rat kings shouldn't dense explore, cuz that's for circling a rat king
-                return chooseSparseExploreTarget(myLoc);
-            } else {
-                return chooseDenseExploreTarget(myLoc, null);
-            }
+//            if (rc.getType().isRatKingType() || !useDenseExploration) {
+//                // rat kings shouldn't dense explore, cuz that's for circling a rat king
+//                return chooseSparseExploreTarget(myLoc);
+//            } else {
+//                return chooseDenseExploreTarget(myLoc, null);
+//            }
+            return chooseSparseExploreTarget(myLoc);
         }
     }
 
@@ -178,30 +180,20 @@ public abstract class Robot {
         if (rc.getRoundNum() < 5) {
             MapLocation symmetryTarget = SymmetryManager.getTarget();
             if (symmetryTarget != null) {
-                Debug.addIndicatorString("exp sym: " + symmetryTarget + " ");
+                Debug.addIndicatorString("explore sym: " + symmetryTarget + " ");
                 return symmetryTarget;
             }
         }
 
-        // Fall back to random exploration if no symmetry targets available
-        Random rng = getSeededRNG();
-        MapLocation target = null;
-        int attempts = 0;
-        final int MAX_ATTEMPTS = 50;
-
-        while (attempts < MAX_ATTEMPTS) {
-            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
-            if (myLoc.distanceSquaredTo(target) >= Constants.EXPLORE_MIN_DISTANCE_SQ) {
-                Debug.addIndicatorString("exp s: " + target + " ");
-                return target;
-            }
-            attempts++;
+        MapLocation closestCheeseMine = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+        if (closestCheeseMine != null) {
+            Debug.addIndicatorString("explore cm: " + closestCheeseMine + " ");
+            Debug.println("explore cheese mine: " + closestCheeseMine);
+            return closestCheeseMine;
         }
 
-        if (target == null) {
-            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
-        }
-        Debug.addIndicatorString("exp s: " + target + " ");
+        MapLocation target = new MapLocation(RNG.nextInt(Robot.W), RNG.nextInt(Robot.H));
+        Debug.addIndicatorString("explore rng: " + target + " ");
         return target;
     }
 

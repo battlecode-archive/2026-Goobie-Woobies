@@ -35,6 +35,7 @@ public class BabyRat extends Robot {
     //region ============= FIELDS =============
 
     public static State currentState;
+    private static State previousState = null;
 
     // Per-turn caches to avoid repeated computations
     private MapLocation cachedRatKingLoc = null;
@@ -43,10 +44,6 @@ public class BabyRat extends Robot {
     // Semi-persistent packed query cache (to avoid re-scanning in the same turn)
     private final long[] cachedSemiEnemyRats = null;
     private final int cachedSemiEnemyRatsRound = -1;
-
-    // Scanning state - for looking around while moving
-    private final boolean shouldReturnToMovementDirection = false;
-    private final Direction movementDirectionBeforeScan = null;
 
     //endregion
 
@@ -83,8 +80,8 @@ public class BabyRat extends Robot {
 
     @Override
     public void turn() throws GameActionException {
+        Debug.addIndicatorString(String.format("S:%s", currentState.name));
         decideTurnStartingState();
-        Debug.addIndicatorString(String.format("Starting:%s", currentState.name));
         switch (currentState) {
             case EXPLORING -> runExploring();
             case CHEESING -> runCheesing();
@@ -94,6 +91,7 @@ public class BabyRat extends Robot {
             case CARRIED_OR_THROWN -> runCarriedOrThrow();
             case RETURNING -> runReturning();
         }
+        previousState = currentState;
     }
 
     @Override
@@ -222,9 +220,12 @@ public class BabyRat extends Robot {
             return;
         }
 
-        if (exploreTarget == null || MapData.hasSeen(exploreTarget)) {
+        boolean isTransitioningToExploring = (previousState != State.EXPLORING);
+        if (isTransitioningToExploring || exploreTarget == null || MapData.hasSeen(exploreTarget)) {
             exploreTarget = chooseNewExploreTarget(myLoc);
         }
+
+        Debug.addIndicatorString("|EXP: " + exploreTarget + "|");
 
         MovementManager.bugnavMoveTo(exploreTarget, true, true);
     }

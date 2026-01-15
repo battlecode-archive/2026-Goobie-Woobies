@@ -723,7 +723,7 @@ public class Comms {
         writeBits(bitOffset, TAGGED_LOCATION_BITS, encodedLoc);
         taggedLocReadingPointer++;
 
-        Debug.println("taggedLocReadingPointer: " + taggedLocReadingPointer);
+//        Debug.println("taggedLocReadingPointer: " + taggedLocReadingPointer);
     }
 
     /**
