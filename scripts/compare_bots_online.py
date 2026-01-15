@@ -138,28 +138,32 @@ def send_scrimmage_requests(access_token, teams_to_test):
     print(f"Selected maps for scrimmages: {selected_maps}")
 
     for team in teams_to_test:
-        # for player_order in ["+", "-"]:
-        #     payload = {"is_ranked": False, "requested_to": team["id"], "player_order": player_order, "map_names": selected_maps}
-        #     try:
-        #         response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
-        #         if response.status_code == 201:
-        #             print(f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}).")
-        #         else:
-        #             print(f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}). Status Code: {response.status_code}")
-        #     except requests.exceptions.RequestException as e:
-        #         print(f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {player_order}): {e}")
-        payload = {"is_ranked": False, "requested_to": team["id"], "player_order": "?", "map_names": selected_maps}
-        try:
-            response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
-            if response.status_code == 201:
+        for player_order in ["+", "-"]:
+            payload = {"is_ranked": False, "requested_to": team["id"], "player_order": player_order,
+                       "map_names": selected_maps}
+            try:
+                response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
+                if response.status_code == 201:
+                    print(
+                        f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}).")
+                else:
+                    print(
+                        f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}). Status Code: {response.status_code}")
+            except requests.exceptions.RequestException as e:
                 print(
-                    f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}) (Rating: {team['rating']})")
-            else:
-                print(
-                    f"Failed to request scrimmage against {team['name']} (ID: {team['id']}). Status Code: {response.status_code}")
-        except requests.exceptions.RequestException as e:
-            print(
-                f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}): {e}")
+                    f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {player_order}): {e}")
+        # payload = {"is_ranked": False, "requested_to": team["id"], "player_order": "?", "map_names": selected_maps}
+        # try:
+        #     response = requests.post(SCRIMMAGE_URL, json=payload, headers=headers)
+        #     if response.status_code == 201:
+        #         print(
+        #             f"Successfully requested scrimmage against {team['name']} (ID: {team['id']}) (Rating: {team['rating']})")
+        #     else:
+        #         print(
+        #             f"Failed to request scrimmage against {team['name']} (ID: {team['id']}). Status Code: {response.status_code}")
+        # except requests.exceptions.RequestException as e:
+        #     print(
+        #         f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}): {e}")
 
 
 def main():
