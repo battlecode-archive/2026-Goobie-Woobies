@@ -15,7 +15,7 @@ public class RatKing extends Robot {
     State currentState;
 
     // amount of rats we want alive, limits spawning
-    public static int maxRatsToHave = 12;
+    public static int maxRatsToHave = 16;
 
     // EXPLORING
     private MapLocation exploreLoc;
@@ -32,6 +32,14 @@ public class RatKing extends Robot {
     private static final int HIGH_RAT_COST_STOP_SPAWNING = 40;
     private static final int IMMINENT_ENEMY_COUNT_TO_OVERRIDE = 1;
 
+
+    // Aggressive defense spam mode: if we see multiple enemies and economy is healthy,
+    // spam spawning + traps toward them.
+    private static final int DEFENSE_SPAM_MIN_ENEMIES = 2;
+    private static final int DEFENSE_SPAM_MIN_GLOBAL_CHEESE = 350;
+
+    // When defending, try to place traps using action too (in addition to bites).
+    private static final int MAX_DEFENSE_SPAM_TRAP_ATTEMPTS = 3;
 
     /**
      * Constructs a new RatKing.
@@ -124,6 +132,10 @@ public class RatKing extends Robot {
             BuildManager.setPreferredRatSpawnDir(null);
         }
 
+        int globalCheese = rc.getGlobalCheese();
+        boolean defenseSpam = (nearbyEnemiesForSpawn.length >= DEFENSE_SPAM_MIN_ENEMIES)
+            && (globalCheese > DEFENSE_SPAM_MIN_GLOBAL_CHEESE);
+
         boolean imminentEnemies = false;
         if (nearbyEnemiesForSpawn.length >= IMMINENT_ENEMY_COUNT_TO_OVERRIDE) {
             MapLocation myLoc = rc.getLocation();
@@ -136,21 +148,56 @@ public class RatKing extends Robot {
             }
         }
 
-        int globalCheese = rc.getGlobalCheese();
         int currentRatCost = rc.getCurrentRatCost();
         boolean shouldThrottleSpawning = (globalCheese <= LOW_GLOBAL_CHEESE_STOP_SPAWNING)
             && (currentRatCost >= HIGH_RAT_COST_STOP_SPAWNING)
-            && !imminentEnemies;
+            && !imminentEnemies
+            && !defenseSpam; // never throttle when we're actively defending
 
-        if (shouldThrottleSpawning) {
+        if (defenseSpam) {
+            Debug.addIndicatorString("|DEF_SPAM enemies=" + nearbyEnemiesForSpawn.length + " gc=" + globalCheese + "|");
+        } else if (shouldThrottleSpawning) {
             Debug.addIndicatorString("|THROTTLE_SPAWN gc=" + globalCheese + " cost=" + currentRatCost + "|");
         }
 
-        if (!shouldThrottleSpawning && rc.isActionReady() && estimatedMaxRats < maxRatsToHave) {
-            if (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2) {
+        // In defense spam mode, we want to spend our action on spawning if possible.
+        // Also, we bypass maxRatsToHave (that's the point of the emergency flood).
+        boolean canSpawnThisTurn = !shouldThrottleSpawning
+            && rc.isActionReady()
+            && (defenseSpam || estimatedMaxRats < maxRatsToHave);
+
+        if (canSpawnThisTurn) {
+            // In defense spam mode, always spawn toward the known preferred direction (set above).
+            // Otherwise keep the early-round symmetry spawn behavior.
+            if (!defenseSpam && (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2)) {
                 BuildManager.tryBuildCloseToSymmTarget();
             } else {
                 BuildManager.tryBuildRatAround();
+            }
+        }
+
+        // If we're in defense spam mode and we couldn't/didn't spawn, try to place traps toward the closest enemy.
+        // (Spawning is higher priority; traps are secondary.)
+        if (defenseSpam && rc.isActionReady()) {
+            MapLocation myLoc = rc.getLocation();
+            MapLocation closest = nearbyEnemiesForSpawn[0].getLocation();
+            int closestDist = Util.chebyshevDistanceTo(myLoc, closest);
+            for (int i = 1; i < nearbyEnemiesForSpawn.length; i++) {
+                MapLocation eLoc = nearbyEnemiesForSpawn[i].getLocation();
+                int d = Util.chebyshevDistanceTo(myLoc, eLoc);
+                if (d < closestDist) {
+                    closestDist = d;
+                    closest = eLoc;
+                }
+            }
+
+            Direction toEnemy = myLoc.directionTo(closest);
+            for (int i = 0; i < MAX_DEFENSE_SPAM_TRAP_ATTEMPTS && rc.isActionReady(); i++) {
+                if (BuildManager.fuzzyBuild(myLoc, toEnemy, Buildable.RAT_TRAP) != null) {
+                    Debug.addIndicatorString("|DEF_TRAP " + toEnemy + "|");
+                    break;
+                }
+                toEnemy = (i % 2 == 0) ? toEnemy.rotateLeft() : toEnemy.rotateRight();
             }
         }
 
