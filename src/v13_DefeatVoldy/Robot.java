@@ -153,13 +153,12 @@ public abstract class Robot {
                 return chooseTurn1ExploreTarget(myLoc);
             }
         } else {
-//            if (rc.getType().isRatKingType() || !useDenseExploration) {
-//                // rat kings shouldn't dense explore, cuz that's for circling a rat king
-//                return chooseSparseExploreTarget(myLoc);
-//            } else {
-//                return chooseDenseExploreTarget(myLoc, null);
-//            }
-            return chooseSparseExploreTarget(myLoc);
+            if (rc.getType().isRatKingType() || !useDenseExploration) {
+                // rat kings shouldn't dense explore, cuz that's for circling a rat king
+                return chooseSparseExploreTarget(myLoc);
+            } else {
+                return chooseDenseExploreTarget(myLoc, null);
+            }
         }
     }
 
@@ -192,7 +191,25 @@ public abstract class Robot {
             return closestCheeseMine;
         }
 
-        MapLocation target = new MapLocation(RNG.nextInt(Robot.W), RNG.nextInt(Robot.H));
+        // Fall back to random exploration if no symmetry/mine targets available.
+        // Use a per-robot seeded RNG and enforce minimum distance so we don't just jitter locally.
+        Random rng = getSeededRNG();
+        MapLocation target = null;
+        int attempts = 0;
+        final int MAX_ATTEMPTS = 50;
+
+        while (attempts < MAX_ATTEMPTS) {
+            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
+            if (myLoc.distanceSquaredTo(target) >= Constants.EXPLORE_MIN_DISTANCE_SQ) {
+                Debug.addIndicatorString("explore rng: " + target + " ");
+                return target;
+            }
+            attempts++;
+        }
+
+        if (target == null) {
+            target = new MapLocation(rng.nextInt(Robot.W), rng.nextInt(Robot.H));
+        }
         Debug.addIndicatorString("explore rng: " + target + " ");
         return target;
     }
