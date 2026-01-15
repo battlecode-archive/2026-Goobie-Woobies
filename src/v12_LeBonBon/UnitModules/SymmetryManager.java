@@ -75,8 +75,10 @@ public class SymmetryManager {
         // Debug the first time symmetry is determined
         if (determined && !hasPrintedSymmetryDetermined) {
             String symType = getSymString();
-//            Debug.println("SYMMETRY DETERMINED FOR FIRST TIME: " + symType);
+            Debug.println("SYMMETRY DETERMINED FOR FIRST TIME: " + symType);
             hasPrintedSymmetryDetermined = true;
+            Comms.hasNewSymmetryToRelay = true;
+            Comms.hasNewSymmetryForKing = true;
         }
         return determined;
     }

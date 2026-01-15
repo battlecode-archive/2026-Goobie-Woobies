@@ -131,6 +131,8 @@ public class BabyRat extends Robot {
 
         // if we were returning, decide at the very end of our turn if we have returned/been in return range long enough
         if (currentState == State.RETURNING && isWithinClosestRatKingVision) {
+            Debug.addIndicatorString("dPOILocsKing: " + discoveredPOILocsForKing.size());
+
             // once in range of king, only reason we should stay in range is:
             //  - if we have locs we still wanna squeak
             if (discoveredPOILocsForKing.size() == 0) {
@@ -155,7 +157,7 @@ public class BabyRat extends Robot {
         //  specific symm
         if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown()) {
             currentState = State.RETURNING;
-            Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+            Debug.addIndicatorString(Debug.INFO, "SYMM->" + currentState);
             return;
         }
 

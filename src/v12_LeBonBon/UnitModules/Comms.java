@@ -76,8 +76,8 @@ public class Comms {
 
     // Boolean flags for symmetry info
     // Set to true when we learn new symmetry disqualification
-    private static boolean hasNewSymmetryToRelay = false; // Squeaked ASAP when not in range of king
-    private static boolean hasNewSymmetryForKing = false;  // Only squeaked when in range of king
+    public static boolean hasNewSymmetryToRelay = false; // Squeaked ASAP when not in range of king
+    public static boolean hasNewSymmetryForKing = false;  // Only squeaked when in range of king
 
     // Track last symmetry info we squeaked (3 bits: R, V, H)
     // Used to detect if we learned new disqualifications
@@ -277,10 +277,8 @@ public class Comms {
     /**
      * Called at end of turn by baby rats to squeak buffered information.
      * Determines what to squeak based on the situation, then makes a single squeak attempt.
-     *
-     * @return true if a squeak was made
      */
-    public static boolean squeakBufferedInfoAtEndOfTurn(boolean isRatKingInRange) throws GameActionException {
+    public static void squeakBufferedInfoAtEndOfTurn(boolean isRatKingInRange) throws GameActionException {
         int symmetryBits = getSymmetryBitsForSqueak();
         boolean hasSymmetryInfo = symmetryBits != 0;
 
@@ -307,6 +305,7 @@ public class Comms {
             }
             // If have new symm info for king, ensure we squeak it (with null locs if no buffer items)
             if (hasSymmetryInfo && hasNewSymmetryForKing) {
+                Debug.addIndicatorString(" SQUEAK SYMMK KING ");
                 shouldSqueak = true;
                 shouldUpdateSymmetry = true;
                 shouldClearKingSymmFlag = true;
@@ -334,7 +333,7 @@ public class Comms {
 
         // No new locs to squeak, and no new symm info to squeak
         if (!shouldSqueak) {
-            return false;
+            return;
         }
 
         int packed = packDualTaggedLocationsWithSymmetry(loc1, loc2, symmetryBits);
@@ -349,7 +348,6 @@ public class Comms {
             if (shouldClearKingSymmFlag) {
                 hasNewSymmetryForKing = false;
             }
-            return true;
         } else {
             // Put back locations if squeak failed
             if (isRatKingInRange) {
@@ -367,7 +365,6 @@ public class Comms {
                     discoveredPOILocs.add(loc2);
                 }
             }
-            return false;
         }
     }
 
@@ -458,6 +455,8 @@ public class Comms {
         // Check if we learned new disqualifications
         int currentSymmetry = getCurrentSymmetryBits();
         if (currentSymmetry != previousSymmetry && !Robot.rc.getType().isRatKingType()) {
+            Debug.addIndicatorString(" NEW SYMM INFO ");
+
             // We learned new symm, make sure it gets relayed and sent to king
             hasNewSymmetryToRelay = true;
             hasNewSymmetryForKing = true;
