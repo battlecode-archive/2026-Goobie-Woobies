@@ -81,6 +81,7 @@ public abstract class Robot {
 //        }
 
         if (turnCount > 3) {
+            Comms.checkForRewriteAndResetPointer();
             Comms.readCheeseMinesFromSharedArray();
         }
 
@@ -97,6 +98,12 @@ public abstract class Robot {
     }
 
     public void generalAfterTurn() throws GameActionException {
+        // Re-read cheese mines after rewrite with spare bytecode
+        int spareBytecode = Clock.getBytecodesLeft() - 500;
+        if (spareBytecode > 1000 && Comms.isCheeseMinesRewritten()) {
+            Comms.rereadCheeseMinesAfterRewriteWithSpareBytecode(spareBytecode);
+        }
+
         Debug.addIndicatorString("c: " + rc.getRawCheese() + "|" + rc.getGlobalCheese());
         Debug.flush();
     }
@@ -187,8 +194,17 @@ public abstract class Robot {
 
         MapLocation closestCheeseMine = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
         if (closestCheeseMine != null) {
-            Debug.addIndicatorString("explore cm: " + closestCheeseMine + " ");
-            Debug.println("explore cheese mine: " + closestCheeseMine);
+            // DEBUG: Verify the selected location actually has a cheese mine
+            if (!MapData.hasCheeseMine(closestCheeseMine)) {
+                Debug.println("ERROR: Selected cheese mine location " + closestCheeseMine + " but hasCheeseMine() returns false!");
+                if (Debug.FAIL_FAST) {
+                    throw new IllegalStateException("Selected cheese mine location " + closestCheeseMine);
+                }
+            }
+//            Debug.addIndicatorString("explore cm: " + closestCheeseMine + " ");
+//            Debug.println("explore: cheese mine: " + closestCheeseMine);
+            // Blacklist when selected as explore target to prevent multiple rats from selecting same location
+            MapData.blacklistCheeseMineForExploration(closestCheeseMine);
             return closestCheeseMine;
         }
 

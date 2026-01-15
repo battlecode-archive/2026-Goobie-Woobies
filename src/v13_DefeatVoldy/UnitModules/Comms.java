@@ -3,7 +3,6 @@ package v13_DefeatVoldy.UnitModules;
 import battlecode.common.*;
 import v13_DefeatVoldy.Debug;
 import v13_DefeatVoldy.Fast.FastIntSet;
-import v13_DefeatVoldy.Fast.FastIterableLocSet;
 import v13_DefeatVoldy.Robot;
 
 /**
@@ -15,7 +14,8 @@ import v13_DefeatVoldy.Robot;
  * Memory Layout:
  * [0-64]   : 5 Rat King locations (12 bits location + RAT_KING_INFO_BITS info each = 65 bits)
  * [65-67]  : Symmetry (3 bits) (one bit per symmetry type disqualified)
- * [68-639] : Tagged locations (12 bits location each + tag bits (0 rn))
+ * [68]     : Cheese mines rewritten flag (1 bit)
+ * [69-639] : Tagged locations (12 bits location each + tag bits (0 rn))
  * <p>
  */
 public class Comms {
@@ -27,6 +27,8 @@ public class Comms {
     // symmetry bits
     // 3 bits: one for each symmetry type (rotational, vertical, horizontal) being disqualified
     private static final int SYMMETRY_BITS = 3;
+    // rewritten flag: 1 bit indicating cheese mines have been rewritten to only include one loc per symmetric pair
+    private static final int REWRITTEN_FLAG_BITS = 1;
 
     // types of info stored with rat king locations. Num entries determines how many bits used
     public enum RatKingLocInfo {
@@ -41,6 +43,7 @@ public class Comms {
     private static final int RAT_KING_SECTION_END =
         GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
     private static final int SYMMETRY_SECTION_END = RAT_KING_SECTION_END + SYMMETRY_BITS;
+    private static final int REWRITTEN_FLAG_SECTION_END = SYMMETRY_SECTION_END + REWRITTEN_FLAG_BITS;
 
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
@@ -51,11 +54,12 @@ public class Comms {
 
     // how many things we have for tag_bits, is how many location types there are (2 things == 1 bit needed, 3 things
     // == 2 bits needed, etc.)
-    private static final int TAG_BITS = Util.bitsNeeded(LocationType.values().length);
+    // If LocationType is empty, we don't need any tag bits
+    private static final int TAG_BITS = LocationType.values().length == 0 ? 0 : Util.bitsNeeded(LocationType.values().length);
     // how many bits a tagged location will take up (now just LOCATION_BITS since we only store cheese mines)
     private static final int TAGGED_LOCATION_BITS = LOCATION_BITS + TAG_BITS;
     // how many tagged locs we can store!!!
-    private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - SYMMETRY_SECTION_END) / TAGGED_LOCATION_BITS;
+    private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - REWRITTEN_FLAG_SECTION_END) / TAGGED_LOCATION_BITS;
 
     // Null tagged location value: (NULL_LOCATION_INT << TAG_BITS) | 0
     private static final int NULL_TAGGED_LOCATION_INT = (Util.NULL_LOCATION_INT << TAG_BITS);
@@ -90,6 +94,22 @@ public class Comms {
 
     // Pointer to top of stack for tagged locations (points to next empty slot)
     private static int taggedLocReadingPointer = 0;
+
+    // Local tracking of what's in the shared array (avoids expensive reads)
+    private static final FastIntSet locationsInSharedArray = new FastIntSet();
+
+    // Rewriting mode: when true, first rat king is rewriting shared array (stops reading from it)
+    private static boolean isRewritingSharedArray = false;
+    // Two-pointer approach: readPointer reads existing locs, writePointer writes kept locs
+    private static int rewritingReadPointer = 0;
+    private static int rewritingWritePointer = 0;
+    // Flag to print debug info on next turn after rewriting completes
+    private static boolean shouldPrintRewrittenCheeseMines = false;
+
+    // Flag to track if we need to re-read from start after rewrite
+    private static boolean needsRereadAfterRewrite = false;
+    // Cached result of isCheeseMinesRewritten (once true, stays true forever)
+    private static Boolean cachedIsCheeseMinesRewritten = null;
 
 
     public static void init() throws GameActionException {
@@ -469,27 +489,73 @@ public class Comms {
      * Processes a single tagged location int from a squeak.
      */
     private static void processTaggedLocInt(int taggedLocInt) throws GameActionException {
+        // DEBUG: Log the raw tagged location int
+        boolean isRatKing = Robot.rc.getType().isRatKingType();
+        if (isRatKing) {
+            Debug.println("RAT KING: Processing squeak location: taggedLocInt=" + taggedLocInt + " TAG_BITS=" + TAG_BITS);
+        }
+        
         int locationInt = taggedLocInt >> TAG_BITS;
 
-        if (locationInt >= 0xFFC) return;
+        if (locationInt >= 0xFFC) {
+            if (isRatKing) {
+                Debug.println("RAT KING: Skipping invalid location int: " + locationInt);
+            }
+            return;
+        }
 
         int x = (locationInt >> 6) & 0x3F;
         int y = locationInt & 0x3F;
-        if (x >= 60 || y >= 60) return;
-
-        // int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
-
-        // if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
-        //     MapLocation mapLoc = new MapLocation(x, y);
-        //     if (Robot.rc.getType().isRatKingType())
-        //         addTaggedLocToSharedArray(mapLoc, LocationType.CHEESE_MINE);
-        // }
+        if (x >= 60 || y >= 60) {
+            if (isRatKing) {
+                Debug.println("RAT KING: Skipping out of bounds location: x=" + x + " y=" + y);
+            }
+            return;
+        }
 
         MapLocation mapLoc = new MapLocation(x, y);
+        if (isRatKing) {
+            Debug.println("RAT KING: Decoded location from squeak: " + mapLoc + " (from taggedLocInt=" + taggedLocInt + ", locationInt=" + locationInt + ")");
+        }
+        
         if (!MapData.hasCheeseMine(mapLoc)) {
             MapData.addCheeseMineToCache(mapLoc);
-            if (Robot.rc.getType().isRatKingType())
+
+            if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown()) {
+                MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
+                if (symLoc != null && !MapData.hasCheeseMine(symLoc)) {
+                    MapData.addCheeseMineToCache(symLoc);
+                }
+
+                if (isCheeseMinesRewritten()) {
+                    addToSidedCheeseMines(mapLoc);
+                    if (symLoc != null) {
+                        addToSidedCheeseMines(symLoc);
+                    }
+                }
+            }
+        }
+
+        if (isRatKing) {
+            Debug.println("RAT KING: About to write to shared array: " + mapLoc + " (symmetryKnown=" + 
+                (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown()) + 
+                ", rewritten=" + isCheeseMinesRewritten() + ")");
+            
+            if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && !isCheeseMinesRewritten()) {
+                MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
+                if (symLoc != null) {
+                    if (!isLocationInSharedArray(mapLoc)) {
+                        writeCheeseMineToSharedArray(mapLoc);
+                    }
+                    if (!isLocationInSharedArray(symLoc)) {
+                        writeCheeseMineToSharedArray(symLoc);
+                    }
+                } else {
+                    writeCheeseMineToSharedArray(mapLoc);
+                }
+            } else {
                 writeCheeseMineToSharedArray(mapLoc);
+            }
         }
     }
 
@@ -654,8 +720,9 @@ public class Comms {
      * Rat king buffer only empties when in range, general buffer empties at end of turn.
      */
     public static void addMineToPendingBuffer(MapLocation mineLoc) {
-        // int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
-        int intLoc = Util.locationToInt(mineLoc);
+        // Store as tagged location: (location << TAG_BITS) | type
+        // Since LocationType is empty, we just shift by TAG_BITS to match the expected format
+        int intLoc = Util.locationToInt(mineLoc) << TAG_BITS;
 
         discoveredPOILocsForKing.add(intLoc);
         discoveredPOILocs.add(intLoc);
@@ -674,7 +741,7 @@ public class Comms {
     public static TaggedLocation readTaggedLoc(int index) throws GameActionException {
         if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return null;
 
-        int bitOffset = SYMMETRY_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        int bitOffset = REWRITTEN_FLAG_SECTION_END + (index * TAGGED_LOCATION_BITS);
         int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
 
         MapLocation loc = Util.intToLocation(encodedLoc);
@@ -691,7 +758,7 @@ public class Comms {
     public static int readTaggedLocRaw(int index) throws GameActionException {
         if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return -1;
 
-        int bitOffset = SYMMETRY_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        int bitOffset = REWRITTEN_FLAG_SECTION_END + (index * TAGGED_LOCATION_BITS);
         int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
 
         if (encodedLoc >= 0xFFC) return -1;
@@ -707,37 +774,369 @@ public class Comms {
     public static void clearTaggedLoc(int index) throws GameActionException {
         if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return;
 
-        int bitOffset = SYMMETRY_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        int bitOffset = REWRITTEN_FLAG_SECTION_END + (index * TAGGED_LOCATION_BITS);
         writeBits(bitOffset, TAGGED_LOCATION_BITS, Util.NULL_LOCATION_INT);
     }
 
     /**
+     * Chooses which location of a symmetric pair to keep.
+     * Prefers location on "our side" of symmetry line, else lower x, tie lower y.
+     */
+    /**
+     * Checks if a location is on "our side" of the symmetry line.
+     */
+    public static boolean isOnOurSide(MapLocation loc) {
+        int sym = SymmetryManager.getSym();
+        if (sym == SymmetryManager.H) {
+            int midX = Robot.W / 2;
+            return loc.x < midX;
+        } else if (sym == SymmetryManager.V) {
+            int midY = Robot.H / 2;
+            return loc.y < midY;
+        } else if (sym == SymmetryManager.R) {
+            int midX = Robot.W / 2;
+            int midY = Robot.H / 2;
+            return (loc.x < midX) || (loc.x == midX && loc.y < midY);
+        }
+        return true;
+    }
+
+    /**
+     * Checks if a location is exactly on the symmetry line.
+     * If true, the location should be added to both friendly and enemy sided sets.
+     */
+    private static boolean isOnSymmetryLine(MapLocation loc) {
+        int sym = SymmetryManager.getSym();
+        if (sym == SymmetryManager.H) {
+            int midX = Robot.W / 2;
+            return loc.x == midX;
+        } else if (sym == SymmetryManager.V) {
+            int midY = Robot.H / 2;
+            return loc.y == midY;
+        } else if (sym == SymmetryManager.R) {
+            int midX = Robot.W / 2;
+            int midY = Robot.H / 2;
+            return loc.x == midX && loc.y == midY;
+        }
+        return false;
+    }
+
+    /**
+     * Adds a location to the appropriate sided cheese mine set(s).
+     * If the location is on the symmetry line, adds to both sets.
+     */
+    public static void addToSidedCheeseMines(MapLocation loc) {
+        if (loc == null) return;
+        if (isOnSymmetryLine(loc)) {
+            // On symmetry line: add to both sets
+            MapData.addFriendlySidedCheeseMine(loc);
+            MapData.addEnemySidedCheeseMine(loc);
+        } else if (isOnOurSide(loc)) {
+            MapData.addFriendlySidedCheeseMine(loc);
+        } else {
+            MapData.addEnemySidedCheeseMine(loc);
+        }
+    }
+
+    private static MapLocation chooseLocFromPair(MapLocation loc1, MapLocation loc2) {
+        if (loc1 == null) return loc2;
+        if (loc2 == null) return loc1;
+
+        int sym = SymmetryManager.getSym();
+        if (sym == SymmetryManager.H) {
+            int midX = Robot.W / 2;
+            boolean loc1OnOurSide = loc1.x < midX;
+            boolean loc2OnOurSide = loc2.x < midX;
+            if (loc1OnOurSide && !loc2OnOurSide) return loc1;
+            if (!loc1OnOurSide && loc2OnOurSide) return loc2;
+        } else if (sym == SymmetryManager.V) {
+            int midY = Robot.H / 2;
+            boolean loc1OnOurSide = loc1.y < midY;
+            boolean loc2OnOurSide = loc2.y < midY;
+            if (loc1OnOurSide && !loc2OnOurSide) return loc1;
+            if (!loc1OnOurSide && loc2OnOurSide) return loc2;
+        } else if (sym == SymmetryManager.R) {
+            int midX = Robot.W / 2;
+            int midY = Robot.H / 2;
+            boolean loc1OnOurSide = (loc1.x < midX) || (loc1.x == midX && loc1.y < midY);
+            boolean loc2OnOurSide = (loc2.x < midX) || (loc2.x == midX && loc2.y < midY);
+            if (loc1OnOurSide && !loc2OnOurSide) return loc1;
+            if (!loc1OnOurSide && loc2OnOurSide) return loc2;
+        }
+
+        if (loc1.x < loc2.x) return loc1;
+        if (loc1.x > loc2.x) return loc2;
+        if (loc1.y < loc2.y) return loc1;
+        return loc2;
+    }
+
+    /**
+     * Checks if a location is already in the shared array (using local tracking).
+     */
+    public static boolean isLocationInSharedArray(MapLocation loc) {
+        return locationsInSharedArray.contains(Util.locationToInt(loc));
+    }
+
+    /**
+     * Checks if we have any cheese mines in the pending buffer that aren't in the shared array.
+     * Used by baby rats to decide if they should return to tell the rat king.
+     */
+    public static boolean hasNewCheeseMinesNotInSharedArray() throws GameActionException {
+        if (discoveredPOILocsForKing.size() == 0) {
+            return false;
+        }
+
+        // Check if any location in the buffer isn't in the shared array
+        // We only need to check a few to determine if we should return
+        StringBuilder keys = discoveredPOILocsForKing.keys;
+        int checkCount = Math.min(keys.length(), 5); // Check up to 5 locations to save bytecode
+        
+        for (int i = 0; i < checkCount; i++) {
+            int taggedLocInt = keys.charAt(i);
+            int locationInt = taggedLocInt >> TAG_BITS;
+            
+            if (locationInt >= 0xFFC) continue;
+            
+            int x = (locationInt >> 6) & 0x3F;
+            int y = locationInt & 0x3F;
+            if (x >= 60 || y >= 60) continue;
+            
+            MapLocation loc = new MapLocation(x, y);
+            if (!isLocationInSharedArray(loc)) {
+                return true; // Found at least one location not in shared array
+            }
+        }
+        
+        return false; // All checked locations are in shared array
+    }
+
+    /**
+     * Removes locations from discoveredPOILocsForKing that are now in the shared array.
+     * Uses local cache (locationsInSharedArray) to avoid expensive shared array reads.
+     * Returns the new size of the buffer after cleanup.
+     */
+    public static int removePOILocsAlreadyInSharedArray() throws GameActionException {
+        if (discoveredPOILocsForKing.size() == 0) {
+            return 0;
+        }
+
+        // Iterate through buffer and remove locations that are in shared array
+        // We iterate backwards to avoid index issues when removing
+        StringBuilder keys = discoveredPOILocsForKing.keys;
+        int removedCount = 0;
+        
+        for (int i = keys.length() - 1; i >= 0; i--) {
+            int taggedLocInt = keys.charAt(i);
+            int locationInt = taggedLocInt >> TAG_BITS;
+            
+            if (locationInt >= 0xFFC) {
+                // Invalid location, remove it
+                discoveredPOILocsForKing.remove(taggedLocInt);
+                removedCount++;
+                continue;
+            }
+            
+            int x = (locationInt >> 6) & 0x3F;
+            int y = locationInt & 0x3F;
+            if (x >= 60 || y >= 60) {
+                // Out of bounds, remove it
+                discoveredPOILocsForKing.remove(taggedLocInt);
+                removedCount++;
+                continue;
+            }
+            
+            MapLocation loc = new MapLocation(x, y);
+            if (isLocationInSharedArray(loc)) {
+                // Location is now in shared array, remove it from buffer
+                discoveredPOILocsForKing.remove(taggedLocInt);
+                removedCount++;
+            }
+        }
+        
+        return discoveredPOILocsForKing.size();
+    }
+
+    /**
      * Writes a cheese mine location at the current pointer position.
+     * If symmetry is known and rewritten flag is set, writes only one loc of the symmetric pair.
+     * Otherwise, writes the loc if not already in array.
      * Updates the pointer to point to the next empty slot.
      */
     public static void writeCheeseMineToSharedArray(MapLocation loc) throws GameActionException {
         if (taggedLocReadingPointer >= MAX_TAGGED_LOCATIONS) return;
 
-        int bitOffset = SYMMETRY_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+        boolean rewritten = isCheeseMinesRewritten();
+        boolean isRatKing = Robot.rc.getType().isRatKingType();
+
+        // AFTER rewrite: if symmetry is known and rewritten, write only one loc of symmetric pair
+        if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && rewritten) {
+            MapLocation symLoc = SymmetryManager.getSymmetric(loc);
+            if (symLoc != null) {
+                MapLocation locToWrite = chooseLocFromPair(loc, symLoc);
+                if (isLocationInSharedArray(locToWrite)) {
+                    if (isRatKing) {
+                        Debug.println("RAT KING: Skipping write (already in array) AFTER rewrite: " + locToWrite);
+                    }
+                    return;
+                }
+                int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+                int encodedLoc = Util.locationToInt(locToWrite);
+                writeBits(bitOffset, TAGGED_LOCATION_BITS, encodedLoc);
+                locationsInSharedArray.add(encodedLoc);
+
+                if (isRatKing) {
+                    Debug.println("RAT KING: Wrote cheese mine to shared array AFTER rewrite: loc=" + locToWrite + 
+                        " encoded=" + encodedLoc + " pointer=" + taggedLocReadingPointer + 
+                        " (from pair: " + loc + ", " + symLoc + ")");
+                }
+
+                addToSidedCheeseMines(locToWrite);
+                addToSidedCheeseMines(symLoc);
+
+                taggedLocReadingPointer++;
+                return;
+            }
+        }
+
+        // BEFORE rewrite OR no symmetric pair: write the location normally
+        if (isLocationInSharedArray(loc)) {
+            if (isRatKing) {
+                String phase = rewritten ? "AFTER" : "BEFORE";
+                Debug.println("RAT KING: Skipping write (already in array) " + phase + " rewrite: " + loc);
+            }
+            return;
+        }
+        int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
         int encodedLoc = Util.locationToInt(loc);
         writeBits(bitOffset, TAGGED_LOCATION_BITS, encodedLoc);
-        taggedLocReadingPointer++;
+        locationsInSharedArray.add(encodedLoc);
 
-//        Debug.println("taggedLocReadingPointer: " + taggedLocReadingPointer);
+        if (isRatKing) {
+            String phase = rewritten ? "AFTER" : "BEFORE";
+            Debug.println("RAT KING: Wrote cheese mine to shared array " + phase + " rewrite: loc=" + loc + 
+                " encoded=" + encodedLoc + " pointer=" + taggedLocReadingPointer);
+        }
+
+        if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && rewritten) {
+            addToSidedCheeseMines(loc);
+        }
+
+        taggedLocReadingPointer++;
+    }
+
+    /**
+     * Checks if we need to reset read pointer and re-read after rewrite.
+     * Should be called at start of turn to detect rewrite completion.
+     */
+    public static void checkForRewriteAndResetPointer() throws GameActionException {
+        if (isCheeseMinesRewritten() && !needsRereadAfterRewrite) {
+            needsRereadAfterRewrite = true;
+            taggedLocReadingPointer = 0;
+            MapData.clearSidedCheeseMines();
+        }
+    }
+
+    /**
+     * Re-reads all cheese mines from shared array starting from beginning.
+     * Used after rewrite to repopulate friendly/enemy sided structures.
+     * Uses spare bytecode to avoid hitting bytecode limits.
+     * <p>
+     * Flow: With any spare bytecode at end of turn, read from shared array starting at the start.
+     * For each loc, compute symmetric pair too. Add pair of locs into knownCheeseMines and persistentMapData.
+     * Add our side loc to friendlySidedCheeseMines, and enemy side loc to enemySidedCheeseMines.
+     *
+     * @param maxBytecode Maximum bytecode to use this turn
+     * @return true if re-reading is complete, false if needs to continue next turn
+     */
+    public static boolean rereadCheeseMinesAfterRewriteWithSpareBytecode(int maxBytecode) throws GameActionException {
+        // Only re-read if rewrite flag is set and we haven't finished yet
+        if (!needsRereadAfterRewrite || !isCheeseMinesRewritten()) {
+            return true;
+        }
+
+        // Only re-read if symmetry is determined and globally known
+        if (!SymmetryManager.isSymmetryDetermined() || !isSymmetryGloballyKnown()) {
+            return true;
+        }
+
+        int startBytecode = Clock.getBytecodeNum();
+
+        // Read from shared array starting at the start (taggedLocReadingPointer was reset to 0)
+        while (taggedLocReadingPointer < MAX_TAGGED_LOCATIONS) {
+            if (Clock.getBytecodeNum() - startBytecode > maxBytecode - 300) {
+                return false;
+            }
+
+            int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+            int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS); // TODO: maybe read more locs at once than jsut one?
+
+            // Hit null/end of valid data
+            if (encodedLoc >= 0xFFC) break;
+
+            int x = (encodedLoc >> 6) & 0x3F;
+            int y = encodedLoc & 0x3F;
+            if (x >= 60 || y >= 60) break;
+
+            locationsInSharedArray.add(encodedLoc);
+
+            MapLocation mapLoc = new MapLocation(x, y);
+            // DEBUG: Verify location from shared array during re-read
+            Debug.println("DEBUG: Re-reading cheese mine from shared array: encoded=" + encodedLoc + " -> " + mapLoc);
+            if (!MapData.hasCheeseMine(mapLoc)) {
+                MapData.addCheeseMineToCache(mapLoc);
+            }
+
+            // For each loc, compute symmetric pair too
+            MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
+            if (symLoc != null && !MapData.hasCheeseMine(symLoc)) {
+                Debug.println("DEBUG: Adding symmetric cheese mine from re-read: " + symLoc);
+                MapData.addCheeseMineToCache(symLoc);
+            }
+
+            // Add our side loc to friendlySidedCheeseMines, and enemy side loc to enemySidedCheeseMines
+            addToSidedCheeseMines(mapLoc);
+            if (symLoc != null) {
+                addToSidedCheeseMines(symLoc);
+            }
+
+            taggedLocReadingPointer++;
+        }
+
+        // Check if we finished reading all locations
+        if (taggedLocReadingPointer >= MAX_TAGGED_LOCATIONS) {
+            needsRereadAfterRewrite = false;
+            return true;
+        }
+
+        // Check if we hit the end (null marker)
+        int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+        int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
+        if (encodedLoc >= 0xFFC) {
+            needsRereadAfterRewrite = false;
+            return true;
+        }
+
+        // Still more to read, continue next turn
+        return false;
     }
 
     /**
      * Reads new cheese mine locations from the stack starting at the pointer position.
      * Continues reading and processing until no more locations are found.
      * Updates the pointer as it reads.
+     * If symmetry is known and rewritten flag is set, also adds symmetric pairs.
+     * Don't read from shared array if we're rewriting it, so save some bytecode.
      */
     public static void readCheeseMinesFromSharedArray() throws GameActionException {
-        if (!isTaggedLocsInitialized()) {
+        if (!isTaggedLocsInitialized() || isRewritingSharedArray) {
             return;
         }
 
+        boolean symmetryKnown = SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown();
+        boolean rewritten = isCheeseMinesRewritten();
+
         while (taggedLocReadingPointer < MAX_TAGGED_LOCATIONS) {
-            int bitOffset = SYMMETRY_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+            int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
             int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
 
             if (encodedLoc >= 0xFFC) break;
@@ -746,8 +1145,25 @@ public class Comms {
             int y = encodedLoc & 0x3F;
             if (x >= 60 || y >= 60) break;
 
+            locationsInSharedArray.add(encodedLoc);
+
             MapLocation mapLoc = new MapLocation(x, y);
-            MapData.addCheeseMineToCache(mapLoc);
+            if (!MapData.hasCheeseMine(mapLoc)) {
+                MapData.addCheeseMineToCache(mapLoc);
+            }
+
+            if (symmetryKnown && rewritten) {
+                MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
+                if (symLoc != null && !MapData.hasCheeseMine(symLoc)) {
+                    MapData.addCheeseMineToCache(symLoc);
+                }
+                // Add to sided cheese mines (handles symmetry line case)
+                addToSidedCheeseMines(mapLoc);
+                if (symLoc != null) {
+                    addToSidedCheeseMines(symLoc);
+                }
+            }
+
             taggedLocReadingPointer++;
         }
     }
@@ -892,6 +1308,28 @@ public class Comms {
     }
 
     /**
+     * Checks if cheese mines have been rewritten to only include one loc per symmetric pair.
+     */
+    public static boolean isCheeseMinesRewritten() throws GameActionException {
+        if (cachedIsCheeseMinesRewritten != null) {
+            return cachedIsCheeseMinesRewritten;
+        }
+        boolean result = readBits(SYMMETRY_SECTION_END, REWRITTEN_FLAG_BITS) != 0;
+        if (result) {
+            cachedIsCheeseMinesRewritten = true;
+        }
+        return result;
+    }
+
+    /**
+     * Sets the rewritten flag to indicate cheese mines have been rewritten.
+     */
+    private static void setCheeseMinesRewritten() throws GameActionException {
+        writeBits(SYMMETRY_SECTION_END, REWRITTEN_FLAG_BITS, 1);
+        cachedIsCheeseMinesRewritten = true;
+    }
+
+    /**
      * Checks global shared array for symmetry info and updates SymmetryManager if symmetry is known globally.
      * Should be called each turn before updating SymmetryManager if symmetry isn't already determined.
      */
@@ -949,7 +1387,6 @@ public class Comms {
      * @param discardedSyms Bitmask of discarded symmetries (uses SymmetryManager constants: R, V, H)
      */
     public static void writeSymmToSharedArray(int discardedSyms) throws GameActionException {
-        // Runtime check (assertions may be disabled)
         if (!Robot.rc.getType().isRatKingType()) {
             Debug.println("ERROR: Baby rat tried to write symmetry to shared array!");
             if (Debug.FAIL_FAST)
@@ -968,6 +1405,190 @@ public class Comms {
         Debug.println("RAT KING WROTE SYMMETRY TO SHARED ARRAY: " + SymmetryManager.getSymString());
     }
 
+    /**
+     * Rewrites shared array to only include one loc per symmetric pair using two-pointer in-place approach.
+     * Only called by first rat king (ratKingIndex == 0) when symmetry is determined.
+     * Uses spare bytecode to gradually process all locations. Allows concurrent reads/writes from other rats.
+     * <p>
+     * Algorithm:
+     * - Go into rewriting shared array mode (turns off reading from it to save some bytecode)
+     * - Set the read pointer to the start of the cheese mines in shared array
+     * - With any remaining bytecode at end of turn: replace all locs in shared array with only
+     * the 1 loc of each symmetric pair (prefer "our side" of symmetry line, else lower x, tie lower y)
+     *
+     * @param maxBytecode Maximum bytecode to use this turn
+     */
+    public static void rewriteCheeseMinesWithSpareBytecode(int maxBytecode) throws GameActionException {
+        // Only first rat king (index 0) can rewrite
+        if (!Robot.rc.getType().isRatKingType() || ratKingIndex != 0) {
+            return;
+        }
+
+        // Already rewritten, nothing to do
+        if (isCheeseMinesRewritten()) {
+            return;
+        }
+
+        // Only rewrite if symmetry is determined and globally known
+        if (!SymmetryManager.isSymmetryDetermined() || !isSymmetryGloballyKnown()) {
+            return;
+        }
+
+        // Initialize rewriting mode on first call
+        // Go into rewriting shared array mode
+        if (!isRewritingSharedArray) {
+            isRewritingSharedArray = true;
+            // Set the read pointer to the start of the cheese mines in shared array
+            rewritingReadPointer = 0;  // Start reading from beginning
+            rewritingWritePointer = 0;  // Start writing at beginning (YEAH, I LEETCODE.)
+            locationsInSharedArray.clear();  // Rebuild tracking set as we process
+        }
+
+        int startBytecode = Clock.getBytecodeNum();
+        FastIntSet seenPairs = new FastIntSet();  // Track which symmetric pairs we've already done in rewriting process
+        boolean hitEnd = false;
+
+        while (rewritingReadPointer < MAX_TAGGED_LOCATIONS) {
+            if (Clock.getBytecodeNum() - startBytecode > maxBytecode - 300) {
+                return;
+            }
+
+            int readBitOffset = REWRITTEN_FLAG_SECTION_END + (rewritingReadPointer * TAGGED_LOCATION_BITS);
+            int encodedLoc = readBits(readBitOffset, TAGGED_LOCATION_BITS);
+
+            // Hit null/end of valid data
+            if (encodedLoc >= 0xFFC) {
+                hitEnd = true;
+                break;
+            }
+
+            int x = (encodedLoc >> 6) & 0x3F;
+            int y = encodedLoc & 0x3F;
+            if (x >= 60 || y >= 60) {
+                rewritingReadPointer++;
+                continue;
+            }
+
+            MapLocation loc = new MapLocation(x, y);
+            MapLocation symLoc = SymmetryManager.getSymmetric(loc);
+
+            // Compute the symmetry counterpart for this cheese mine
+            if (symLoc != null) {
+                // Check if in knownCheeseMines, if not, add into knownCheeseMines and persistentMapData
+                if (!MapData.hasCheeseMine(loc))
+                    MapData.addCheeseMineToCache(loc);
+                if (!MapData.hasCheeseMine(symLoc))
+                    MapData.addCheeseMineToCache(symLoc);
+
+                // Create canonical pair key to detect duplicates (min of both loc ints)
+                int loc1Int = Util.locationToInt(loc);
+                int loc2Int = Util.locationToInt(symLoc);
+                int pairKey = Math.min(loc1Int, loc2Int);
+
+                // If we've already seen this pair, we've already added the correct loc from it's symm pair into the array. C
+                // clear this spot, and move read pointer along
+                if (seenPairs.contains(pairKey)) {
+                    clearTaggedLoc(rewritingReadPointer);
+                    rewritingReadPointer++;
+                    continue;
+                }
+
+                // Mark this pair as seen, so not processed again in above block
+                seenPairs.add(pairKey);
+
+                // Choose which loc to keep: prefer "our side" of symmetry line, else lower x, tie lower y
+                MapLocation locToKeep = chooseLocFromPair(loc, symLoc);
+                int locToKeepInt = Util.locationToInt(locToKeep);
+
+                if (loc.equals(locToKeep)) {
+                    // Case 1: Current loc is the one we want to keep
+                    // If readPointer != writePointer, we need to move it (in-place compaction)
+                    if (rewritingReadPointer != rewritingWritePointer) {
+                        // Write kept loc to writePointer position
+                        int writeBitOffset = REWRITTEN_FLAG_SECTION_END + (rewritingWritePointer * TAGGED_LOCATION_BITS);
+                        writeBits(writeBitOffset, TAGGED_LOCATION_BITS, locToKeepInt);
+                        locationsInSharedArray.add(locToKeepInt);
+                        // If we've already written past this read position, clear the old slot
+                        if (rewritingReadPointer < rewritingWritePointer) {
+                            clearTaggedLoc(rewritingReadPointer);
+                        }
+                    } else {
+                        // Already in the right place, just track it
+                        locationsInSharedArray.add(locToKeepInt);
+                    }
+                    rewritingWritePointer++;
+                } else {
+                    // Case 2: Current loc is NOT the one to keep (it's the second of the pair)
+                    // Clear it from readPointer, write the "keep" loc to writePointer
+                    clearTaggedLoc(rewritingReadPointer);
+                    int writeBitOffset = REWRITTEN_FLAG_SECTION_END + (rewritingWritePointer * TAGGED_LOCATION_BITS);
+                    writeBits(writeBitOffset, TAGGED_LOCATION_BITS, locToKeepInt);
+                    locationsInSharedArray.add(locToKeepInt);
+                    rewritingWritePointer++;
+                }
+            } else {
+                // No symmetric counterpart (location is on symmetry line or no symmetry applies)
+                // Keep it as-is
+                if (!MapData.hasCheeseMine(loc)) {
+                    MapData.addCheeseMineToCache(loc);
+                }
+                // In-place compaction: move to writePointer if needed
+                if (rewritingReadPointer != rewritingWritePointer) {
+                    int writeBitOffset = REWRITTEN_FLAG_SECTION_END + (rewritingWritePointer * TAGGED_LOCATION_BITS);
+                    writeBits(writeBitOffset, TAGGED_LOCATION_BITS, encodedLoc);
+                    locationsInSharedArray.add(encodedLoc);
+                    if (rewritingReadPointer < rewritingWritePointer) {
+                        clearTaggedLoc(rewritingReadPointer);
+                    }
+                } else {
+                    locationsInSharedArray.add(encodedLoc);
+                }
+                rewritingWritePointer++;
+            }
+
+            rewritingReadPointer++;
+        }
+
+        // Rewriting complete: we've processed all locations (hit null or reached max)
+        if (hitEnd || rewritingReadPointer >= MAX_TAGGED_LOCATIONS) {
+            // Update global read pointer to new compacted end
+            taggedLocReadingPointer = rewritingWritePointer;
+            isRewritingSharedArray = false;  // Exit rewriting mode
+            setCheeseMinesRewritten();  // Set flag so others know array is rewritten
+            shouldPrintRewrittenCheeseMines = true;  // Print debug info on next turn
+        }
+
+        // Not done yet, continue next turn
+    }
+
+    /**
+     * Prints all cheese mine locations and their symmetric counterparts after rewriting.
+     * Uses locationsInSharedArray instead of reading from shared array.
+     */
+    public static void printRewrittenCheeseMinesIfNeeded() throws GameActionException {
+        if (!shouldPrintRewrittenCheeseMines || !Robot.rc.getType().isRatKingType() || ratKingIndex != 0) {
+            return;
+        }
+
+        shouldPrintRewrittenCheeseMines = false;
+        Debug.println("=== REWRITTEN CHEESE MINES ===");
+
+        StringBuilder keys = locationsInSharedArray.keys;
+        for (int i = 0; i < keys.length(); i++) {
+            int encodedLoc = keys.charAt(i);
+            MapLocation loc = Util.intToLocation(encodedLoc);
+            if (loc == null) continue;
+
+            MapLocation symLoc = SymmetryManager.getSymmetric(loc);
+            if (symLoc != null) {
+                Debug.println("Loc: " + loc + " | Sym: " + symLoc);
+            } else {
+                Debug.println("Loc: " + loc + " | Sym: (none)");
+            }
+        }
+
+        Debug.println("=== END REWRITTEN CHEESE MINES ===");
+    }
 
     //endregion
 

@@ -69,6 +69,21 @@ public class BabyRat extends Robot {
         // Sync symmetry from global array before processing squeaks (if not already determined)
         Comms.syncSymmetryFromGlobalArray();
 
+        // Early exit from RETURNING: if we're returning to tell king about POI/symmetry, but it's now in shared array/globally known
+        // (similar to how symmetry might become globally known before we report it)
+        if (currentState == State.RETURNING) {
+            int newSize = Comms.removePOILocsAlreadyInSharedArray();
+            // Exit RETURNING if no more POIs to tell about AND no symmetry info to tell
+            // Check both: flag (tracks if we have new info) AND if symmetry is globally known (someone else reported it)
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
+                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            if (newSize == 0 && !hasSymmetryToTell) {
+                // No more POIs to tell king about, and no symmetry info to tell (either flag is false or symmetry is globally known)
+                currentState = State.EXPLORING;
+                Debug.addIndicatorString("LEAVE RET");
+            }
+        }
+
         // Process all squeaks (updates SymmetryManager and MapData)
         Comms.processAllSqueaks();
         checkSpawnRatKingAlive();
@@ -148,12 +163,18 @@ public class BabyRat extends Robot {
             return;
         }
 
-        // PRIORITY 2: Return for symm telling
+        // PRIORITY 2: Return for symm telling or new cheese mine
         // TODO: decide if we should make this if we know its not one symm instead of having to know its a
         //  specific symm
         if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown()) {
             currentState = State.RETURNING;
             Debug.addIndicatorString(Debug.INFO, "SYMM->" + currentState);
+            return;
+        }
+
+        if (Comms.hasNewCheeseMinesNotInSharedArray()) {
+            currentState = State.RETURNING;
+            Debug.addIndicatorString(Debug.INFO, "CHEESE_MINE->" + currentState);
             return;
         }
 
