@@ -81,10 +81,7 @@ public abstract class Robot {
 //        }
 
         if (turnCount > 3) {
-//            Debug.println("Bytecode before sync:" + Clock.getBytecodeNum());
-            MapData.syncTaggedLocationsFromComms();
-            MapData.registerRecentSqueaks();
-//            Debug.println("Bytecode after sync:" + Clock.getBytecodeNum());
+            Comms.readCheeseMinesFromSharedArray();
         }
 
 //        if (rc.getType().isRatKingType()) {

@@ -15,7 +15,7 @@ import v13_DefeatVoldy.Robot;
  * Memory Layout:
  * [0-64]   : 5 Rat King locations (12 bits location + RAT_KING_INFO_BITS info each = 65 bits)
  * [65-67]  : Symmetry (3 bits) (one bit per symmetry type disqualified)
- * [68-639] : Tagged locations (12 bits location + TAG_BITS bits type each)
+ * [68-639] : Tagged locations (12 bits location each + tag bits (0 rn))
  * <p>
  */
 public class Comms {
@@ -45,23 +45,20 @@ public class Comms {
     // types of locs that are stored as tagged locations. Num entries here determines how many bits used for tag
     // (2 entries == 1 bit, 3-4 entries == 2 bits, etc.)
     public enum LocationType {
-        WALL,
-        CHEESE_MINE
+        // WALL,
+        // CHEESE_MINE
     }
 
     // how many things we have for tag_bits, is how many location types there are (2 things == 1 bit needed, 3 things
     // == 2 bits needed, etc.)
     private static final int TAG_BITS = Util.bitsNeeded(LocationType.values().length);
-    // how many bits a tagged location will take up
+    // how many bits a tagged location will take up (now just LOCATION_BITS since we only store cheese mines)
     private static final int TAGGED_LOCATION_BITS = LOCATION_BITS + TAG_BITS;
     // how many tagged locs we can store!!!
     private static final int MAX_TAGGED_LOCATIONS = (TOTAL_BITS - SYMMETRY_SECTION_END) / TAGGED_LOCATION_BITS;
 
     // Null tagged location value: (NULL_LOCATION_INT << TAG_BITS) | 0
     private static final int NULL_TAGGED_LOCATION_INT = (Util.NULL_LOCATION_INT << TAG_BITS);
-
-    // Range within which baby rats can squeak buffered locations to rat kings
-    public static final int SQUEAK_TO_KING_RANGE_SQ = UnitType.RAT_KING.visionConeRadiusSquared;
 
     // rat kings index in array, 0-4 (for rat kings only)
     public static int ratKingIndex = 0;
@@ -79,10 +76,6 @@ public class Comms {
     public static boolean hasNewSymmetryToRelay = false; // Squeaked ASAP when not in range of king
     public static boolean hasNewSymmetryForKing = false;  // Only squeaked when in range of king
 
-    // Track last symmetry info we squeaked (3 bits: R, V, H)
-    // Used to detect if we learned new disqualifications
-    private static int lastSqueakedSymmetry = 0;
-
     // Track progress of initializing tagged location slots to null (first rat king only)
     // -1 means initialization complete, >= 0 means next slot to clear
     private static int taggedLocInitProgress = 0;
@@ -94,6 +87,10 @@ public class Comms {
     // Track previous alive bit states for each rat king to detect if they flipped
     // -1 = never seen, 0 = bit was 0 last turn, 1 = bit was 1 last turn
     private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
+
+    // Pointer to top of stack for tagged locations (points to next empty slot)
+    private static int taggedLocReadingPointer = 0;
+
 
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
@@ -286,7 +283,6 @@ public class Comms {
         int loc1 = NULL_TAGGED_LOCATION_INT;
         int loc2 = NULL_TAGGED_LOCATION_INT;
         boolean shouldSqueak = false;
-        boolean shouldUpdateSymmetry = false;
         boolean shouldClearRelaySymmFlag = false;
         boolean shouldClearKingSymmFlag = false;
 
@@ -299,15 +295,13 @@ public class Comms {
                     loc1 = locs[0];
                     loc2 = locs[1];
                     shouldSqueak = true;
-                    shouldUpdateSymmetry = hasSymmetryInfo;
                     shouldClearKingSymmFlag = true;
                 }
             }
             // If have new symm info for king, ensure we squeak it (with null locs if no buffer items)
             if (hasSymmetryInfo && hasNewSymmetryForKing) {
-                Debug.addIndicatorString(" SQUEAK SYMMK KING ");
+                Debug.addIndicatorString(" SQUEAK SYMM 2 KING ");
                 shouldSqueak = true;
-                shouldUpdateSymmetry = true;
                 shouldClearKingSymmFlag = true;
             }
         } else {
@@ -319,14 +313,12 @@ public class Comms {
                     loc1 = locs[0];
                     loc2 = locs[1];
                     shouldSqueak = true;
-                    shouldUpdateSymmetry = hasSymmetryInfo;
                     shouldClearRelaySymmFlag = true;
                 }
             }
             // If have new symm info to relay, ensure we squeak it (with null locs if no buffer items)
             if (hasSymmetryInfo && hasNewSymmetryToRelay) {
                 shouldSqueak = true;
-                shouldUpdateSymmetry = true;
                 shouldClearRelaySymmFlag = true;
             }
         }
@@ -338,10 +330,6 @@ public class Comms {
 
         int packed = packDualTaggedLocationsWithSymmetry(loc1, loc2, symmetryBits);
         if (trySqueak(packed)) {
-            // Update state after successful squeak
-            if (shouldUpdateSymmetry) {
-                lastSqueakedSymmetry = symmetryBits;
-            }
             if (shouldClearRelaySymmFlag) {
                 hasNewSymmetryToRelay = false;
             }
@@ -489,20 +477,19 @@ public class Comms {
         int y = locationInt & 0x3F;
         if (x >= 60 || y >= 60) return;
 
-        int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
+        // int typeOrdinal = taggedLocInt & ((1 << TAG_BITS) - 1);
 
-        if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
-            MapLocation mapLoc = new MapLocation(x, y);
+        // if (typeOrdinal == LocationType.CHEESE_MINE.ordinal()) {
+        //     MapLocation mapLoc = new MapLocation(x, y);
+        //     if (Robot.rc.getType().isRatKingType())
+        //         addTaggedLocToSharedArray(mapLoc, LocationType.CHEESE_MINE);
+        // }
 
-//            Debug.println("Squeak told me bout this chese mine: " + mapLoc);
-
-//            if (!MapData.hasCheeseMine(mapLoc)) {
-//                MapData.addCheeseMine(mapLoc);
-//                addTaggedLoc(mapLoc, LocationType.CHEESE_MINE);
-//            }
-            MapData.addCheeseMine(mapLoc);
+        MapLocation mapLoc = new MapLocation(x, y);
+        if (!MapData.hasCheeseMine(mapLoc)) {
+            MapData.addCheeseMineToCache(mapLoc);
             if (Robot.rc.getType().isRatKingType())
-                addTaggedLocToSharedArray(mapLoc, LocationType.CHEESE_MINE);
+                writeCheeseMineToSharedArray(mapLoc);
         }
     }
 
@@ -667,9 +654,9 @@ public class Comms {
      * Rat king buffer only empties when in range, general buffer empties at end of turn.
      */
     public static void addMineToPendingBuffer(MapLocation mineLoc) {
-        int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
+        // int intLoc = (Util.locationToInt(mineLoc) << TAG_BITS) | LocationType.CHEESE_MINE.ordinal();
+        int intLoc = Util.locationToInt(mineLoc);
 
-        // Add to squeak buffers
         discoveredPOILocsForKing.add(intLoc);
         discoveredPOILocs.add(intLoc);
     }
@@ -677,25 +664,6 @@ public class Comms {
     //endregion
 
     //region ============= TAGGED LOCATIONS (bits 60-639) =============
-
-    /**
-     * Writes a tagged location to the specified index in the tagged section.
-     *
-     * @param index Index in tagged location array (0 to MAX_TAGGED_LOCATIONS-1)
-     * @param loc   Location to write
-     * @param type  Type tag for this location
-     */
-    public static void writeTaggedLoc(int index, MapLocation loc, LocationType type) throws GameActionException {
-        if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return;
-
-        int bitOffset = RAT_KING_SECTION_END + (index * TAGGED_LOCATION_BITS);
-        int encodedLoc = Util.locationToInt(loc);
-        int typeOrdinal = type.ordinal();
-
-        // Combine location and type: [location bits][type bits]
-        int combined = (encodedLoc << TAG_BITS) | typeOrdinal;
-        writeBits(bitOffset, TAGGED_LOCATION_BITS, combined);
-    }
 
     /**
      * Reads a tagged location from the specified index.
@@ -706,17 +674,13 @@ public class Comms {
     public static TaggedLocation readTaggedLoc(int index) throws GameActionException {
         if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return null;
 
-        int bitOffset = RAT_KING_SECTION_END + (index * TAGGED_LOCATION_BITS);
-        int combined = readBits(bitOffset, TAGGED_LOCATION_BITS);
-
-        int typeOrdinal = combined & ((1 << TAG_BITS) - 1);
-        int encodedLoc = combined >> TAG_BITS;
+        int bitOffset = SYMMETRY_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
 
         MapLocation loc = Util.intToLocation(encodedLoc);
-        if (loc == null) return null; // Slot is empty (location part is null marker)
+        if (loc == null) return null;
 
-        LocationType type = LocationType.values()[typeOrdinal];
-        return new TaggedLocation(loc, type);
+        return new TaggedLocation(loc, null);
     }
 
     /**
@@ -727,14 +691,12 @@ public class Comms {
     public static int readTaggedLocRaw(int index) throws GameActionException {
         if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return -1;
 
-        int bitOffset = RAT_KING_SECTION_END + (index * TAGGED_LOCATION_BITS);
-        int combined = readBits(bitOffset, TAGGED_LOCATION_BITS);
+        int bitOffset = SYMMETRY_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
 
-        // Check if location part is null marker
-        int encodedLoc = combined >> TAG_BITS;
-        if (encodedLoc >= 0xFFC) return -1; // 4092+ are invalid (includes NULL_LOCATION_INT = 4095)
+        if (encodedLoc >= 0xFFC) return -1;
 
-        return combined;
+        return encodedLoc;
     }
 
     /**
@@ -745,82 +707,102 @@ public class Comms {
     public static void clearTaggedLoc(int index) throws GameActionException {
         if (index < 0 || index >= MAX_TAGGED_LOCATIONS) return;
 
-        int bitOffset = RAT_KING_SECTION_END + (index * TAGGED_LOCATION_BITS);
-        // Write null location (4095) shifted, type bits don't matter
-        writeBits(bitOffset, TAGGED_LOCATION_BITS, Util.NULL_LOCATION_INT << TAG_BITS);
+        int bitOffset = SYMMETRY_SECTION_END + (index * TAGGED_LOCATION_BITS);
+        writeBits(bitOffset, TAGGED_LOCATION_BITS, Util.NULL_LOCATION_INT);
     }
 
     /**
-     * Finds an empty slot in the tagged location section.
-     *
-     * @return Index of empty slot, or -1 if full
+     * Writes a cheese mine location at the current pointer position.
+     * Updates the pointer to point to the next empty slot.
      */
-    public static int findEmptyTaggedSlot() throws GameActionException {
-        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
-            if (readTaggedLoc(i) == null) {
-                return i;
-            }
-        }
-        return -1;
+    public static void writeCheeseMineToSharedArray(MapLocation loc) throws GameActionException {
+        if (taggedLocReadingPointer >= MAX_TAGGED_LOCATIONS) return;
+
+        int bitOffset = SYMMETRY_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+        int encodedLoc = Util.locationToInt(loc);
+        writeBits(bitOffset, TAGGED_LOCATION_BITS, encodedLoc);
+        taggedLocReadingPointer++;
+
+        Debug.println("taggedLocReadingPointer: " + taggedLocReadingPointer);
     }
 
     /**
-     * Add a tagged loc into the shared array
-     *
+     * Reads new cheese mine locations from the stack starting at the pointer position.
+     * Continues reading and processing until no more locations are found.
+     * Updates the pointer as it reads.
      */
-    public static void addTaggedLocToSharedArray(MapLocation loc, LocationType type) throws GameActionException {
-        int slot = findEmptyTaggedSlot();
-        if (slot != -1) {
-            writeTaggedLoc(slot, loc, type);
+    public static void readCheeseMinesFromSharedArray() throws GameActionException {
+        if (!isTaggedLocsInitialized()) {
+            return;
+        }
+
+        while (taggedLocReadingPointer < MAX_TAGGED_LOCATIONS) {
+            int bitOffset = SYMMETRY_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
+            int encodedLoc = readBits(bitOffset, TAGGED_LOCATION_BITS);
+
+            if (encodedLoc >= 0xFFC) break;
+
+            int x = (encodedLoc >> 6) & 0x3F;
+            int y = encodedLoc & 0x3F;
+            if (x >= 60 || y >= 60) break;
+
+            MapLocation mapLoc = new MapLocation(x, y);
+            MapData.addCheeseMineToCache(mapLoc);
+            taggedLocReadingPointer++;
         }
     }
 
-    public static MapLocation getFirstLocOfType(LocationType type) throws GameActionException {
-        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
-            TaggedLocation tagged = readTaggedLoc(i);
-            if (tagged != null && tagged.type() == type) {
-                return tagged.location();
-            }
-        }
-        return null;
-    }
-
-    public static MapLocation getClosestLocOfType(MapLocation from, LocationType type) throws GameActionException {
-        MapLocation closest = null;
-        int closestDist = Integer.MAX_VALUE;
-
-        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
-            TaggedLocation tagged = readTaggedLoc(i);
-            if (tagged == null || tagged.type() != type) continue;
-
-            int dist = from.distanceSquaredTo(tagged.location());
-            if (dist < closestDist) {
-                closest = tagged.location();
-                closestDist = dist;
-            }
-        }
-
-        return closest;
-    }
-
-    public static FastIterableLocSet getAllLocsOfType(LocationType type) throws GameActionException {
-        FastIterableLocSet result = new FastIterableLocSet();
-        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
-            TaggedLocation tagged = readTaggedLoc(i);
-            if (tagged != null && tagged.type() == type) {
-                result.add(tagged.location());
-            }
-        }
-        return result;
-    }
+//    public static MapLocation getFirstLocOfType(LocationType type) throws GameActionException {
+//        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
+//            TaggedLocation tagged = readTaggedLoc(i);
+//            if (tagged != null) {
+//                return tagged.location();
+//            }
+//        }
+//        return null;
+//    }
+//
+//    public static MapLocation getClosestLocOfType(MapLocation from, LocationType type) throws GameActionException {
+//        MapLocation closest = null;
+//        int closestDist = Integer.MAX_VALUE;
+//
+//        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
+//            TaggedLocation tagged = readTaggedLoc(i);
+//            // if (tagged == null || tagged.type() != type) continue;
+//            if (tagged == null) continue;
+//
+//            int dist = from.distanceSquaredTo(tagged.location());
+//            if (dist < closestDist) {
+//                closest = tagged.location();
+//                closestDist = dist;
+//            }
+//        }
+//
+//        return closest;
+//    }
+//
+//    public static FastIterableLocSet getAllLocsOfType(LocationType type) throws GameActionException {
+//        FastIterableLocSet result = new FastIterableLocSet();
+//        for (int i = 0; i < MAX_TAGGED_LOCATIONS; i++) {
+//            TaggedLocation tagged = readTaggedLoc(i);
+//
+//            // if (tagged != null && tagged.type() == type) {
+//            if (tagged != null) {
+//                result.add(tagged.location());
+//            }
+//        }
+//        return result;
+//    }
 
     public static int taggedLocationToInt(TaggedLocation loc) {
-        return (Util.locationToInt(loc.location) << TAG_BITS) | loc.type.ordinal();
+        // return (Util.locationToInt(loc.location) << TAG_BITS) | loc.type.ordinal();
+        return Util.locationToInt(loc.location);
     }
 
     public static TaggedLocation intToTaggedLocation(int loc) {
-        return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS),
-            LocationType.values()[loc & ((1 << TAG_BITS) - 1)]);
+        // return new TaggedLocation(Util.intToLocation(loc >>> TAG_BITS),
+        //     LocationType.values()[loc & ((1 << TAG_BITS) - 1)]);
+        return new TaggedLocation(Util.intToLocation(loc), null);
     }
 
     //endregion
@@ -943,6 +925,9 @@ public class Comms {
      */
     public static void writeSymmetryToSharedArrayIfKnown() throws GameActionException {
         if (!Robot.rc.getType().isRatKingType()) {
+            Debug.println("ERROR: Baby rat tried to write symmetry to shared array!");
+            if (Debug.FAIL_FAST)
+                throw new IllegalStateException("ERROR: Baby rat tried to write symmetry to shared array!");
             return;
         }
 
@@ -967,6 +952,8 @@ public class Comms {
         // Runtime check (assertions may be disabled)
         if (!Robot.rc.getType().isRatKingType()) {
             Debug.println("ERROR: Baby rat tried to write symmetry to shared array!");
+            if (Debug.FAIL_FAST)
+                throw new IllegalStateException("ERROR: Baby rat tried to write symmetry to shared array!");
             return;
         }
 

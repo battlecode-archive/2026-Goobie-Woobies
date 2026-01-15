@@ -86,7 +86,6 @@ public class MapData {
     static RobotInfo[] cachedEnemyBabyRats;
     static RobotInfo[] cachedEnemyRatKings;
     static RobotInfo[] cachedCats;
-    static FastIntSet nearbyFriends;
 
 
     // Cache of known cheese mines - avoids O(W*H) scan
@@ -100,10 +99,10 @@ public class MapData {
     // 0 means no cheese/invalid
     // cursed ahh data structure setup idk a good one that handles all use cases
     private static long[][] cheeseCache; // [x][y] -> packed data (round | cheese/5 << 11)
-    private static FastIterableLocSet activeCheeseLocs = new FastIterableLocSet(50); // Sparse list for iteration
+    private static final FastIterableLocSet activeCheeseLocs = new FastIterableLocSet(50); // Sparse list for iteration
     private static boolean activeCheeseLocsNeedsUpdate = false;
     private static final int CHEESE_STALENESS_MAX = 10;
-    
+
     private static final int CHEESE_AMOUNT_SHIFT = 11;
     private static final long CHEESE_AMOUNT_MASK = 0xFFL; // 8 bits
 
@@ -115,7 +114,6 @@ public class MapData {
         persistentMap = new int[Robot.W][Robot.H];
         semiPersistentMap = new long[Robot.W][Robot.H];
         cheeseCache = new long[Robot.W][Robot.H]; // cheese can exist on locs with robots, so dont think i can store cheese in semi persistent map :(
-        nearbyFriends = new FastIntSet();
     }
 
     //endregion
@@ -252,8 +250,14 @@ public class MapData {
             persistentMap[x][y] |= SEEN_BIT;
 
             if (mi.hasCheeseMine()) {
-                addCheeseMineToCache(mloc);
-                Comms.addMineToPendingBuffer(mloc);
+                if (!hasCheeseMine(mloc)) {
+                    addCheeseMineToCache(mloc);
+                    Comms.addMineToPendingBuffer(mloc);
+
+                    if (Robot.rc.getType().isRatKingType()) {
+                        Comms.writeCheeseMineToSharedArray(mloc);
+                    }
+                }
             }
 
             // Update cheese cache: add if present, invalidate if not present but was in cache
@@ -356,20 +360,6 @@ public class MapData {
 
     //region ============= PERSISTENT MAP QUERIES (PUBLIC) =============
 
-    public static void registerRecentSqueaks() {
-        nearbyFriends.clear();
-        int round = Robot.rc.getRoundNum();
-        Message[] squeaks1 = Robot.rc.readSqueaks(round);
-        Message[] squeaks2 = Robot.rc.readSqueaks(round - 1);
-
-        for (Message msg : squeaks1) nearbyFriends.add(msg.getSenderID());
-        for (Message msg : squeaks2) nearbyFriends.add(msg.getSenderID());
-    }
-
-    public static int nearbyFriendCount() {
-        return nearbyFriends.size;
-    }
-
     public static boolean hasSeen(MapLocation loc) {
         return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
     }
@@ -379,16 +369,9 @@ public class MapData {
     }
 
     /**
-     * Adds cheese mine to persistent map and cache.
-     */
-    public static void addCheeseMine(MapLocation loc) {
-        addCheeseMineToCache(loc);
-    }
-
-    /**
      * Internal: adds cheese mine to cache if not already known.
      */
-    private static void addCheeseMineToCache(MapLocation loc) {
+    public static void addCheeseMineToCache(MapLocation loc) {
         int x = loc.x;
         int y = loc.y;
 
@@ -444,15 +427,15 @@ public class MapData {
     private static void addCheeseToCache(MapLocation loc, int amount, int round) {
         int x = loc.x;
         int y = loc.y;
-        
+
         // Pack round (11 bits) and cheese/5 (8 bits)
         int cheeseDiv5 = amount / 5;
         long packed = ((long) (round & 0x7FF)) | ((long) (cheeseDiv5 & 0xFF) << CHEESE_AMOUNT_SHIFT);
-        
+
         // Check if this is a new entry (was 0 before)
         boolean wasNew = (cheeseCache[x][y] == 0);
         cheeseCache[x][y] = packed;
-        
+
         // Add to sparse list if this is a new entry
         if (wasNew) {
             activeCheeseLocs.add(loc);
@@ -467,10 +450,10 @@ public class MapData {
     private static void invalidateCheeseInCache(MapLocation loc) {
         int x = loc.x;
         int y = loc.y;
-        
+
         // Mark as invalid by setting to 0
         cheeseCache[x][y] = 0L;
-        
+
         // Remove from sparse list
         activeCheeseLocs.remove(loc);
     }
@@ -483,7 +466,7 @@ public class MapData {
      */
     public static boolean hasCheese() {
         int currentRound = Robot.rc.getRoundNum();
-        
+
         // Update iterable array if needed
         if (activeCheeseLocsNeedsUpdate) {
             activeCheeseLocs.updateIterable();
@@ -495,16 +478,16 @@ public class MapData {
         for (int i = 0; i < activeCheeseLocs.size; i++) {
             MapLocation loc = activeCheeseLocs.locs[i];
             if (loc == null) continue;
-            
+
             long data = cheeseCache[loc.x][loc.y];
             if (data == 0) {
                 // Already invalidated, skip
                 continue;
             }
-            
+
             int storedRound = (int) (data & ROUND_MASK);
             int staleness = currentRound - storedRound;
-            
+
             if (staleness > CHEESE_STALENESS_MAX) {
                 // Stale - remove it
                 cheeseCache[loc.x][loc.y] = 0L;
@@ -526,7 +509,7 @@ public class MapData {
      */
     public static MapLocation getBestCheese(MapLocation from) {
         int currentRound = Robot.rc.getRoundNum();
-        
+
         // Update iterable array if needed
         if (activeCheeseLocsNeedsUpdate) {
             activeCheeseLocs.updateIterable();
@@ -540,23 +523,23 @@ public class MapData {
         for (int i = 0; i < activeCheeseLocs.size; i++) {
             MapLocation loc = activeCheeseLocs.locs[i];
             if (loc == null) continue;
-            
+
             long data = cheeseCache[loc.x][loc.y];
             if (data == 0) {
                 // Already invalidated, skip
                 continue;
             }
-            
+
             int storedRound = (int) (data & ROUND_MASK);
             int staleness = currentRound - storedRound;
-            
+
             if (staleness > CHEESE_STALENESS_MAX) {
                 // Stale - remove it
                 cheeseCache[loc.x][loc.y] = 0L;
                 activeCheeseLocs.remove(loc);
                 continue;
             }
-            
+
             // Valid entry - check distance
             int dist = from.distanceSquaredTo(loc);
             if (dist < minDist) {
@@ -568,52 +551,6 @@ public class MapData {
         return closest;
     }
 
-    // Track last synced index to avoid re-reading slots we've already processed
-    private static int lastSyncedTaggedIndex = 0;
-
-    /**
-     * Syncs tagged locations from Comms into persistent map data.
-     * Optimized: only reads new slots, early termination, inline decoding to avoid object allocation.
-     * Skips syncing if tagged locations haven't been initialized yet (to avoid reading garbage data).
-     */
-    public static void syncTaggedLocationsFromComms() throws GameActionException {
-        // Skip syncing until first rat king has finished initializing tagged loc slots
-        if (!Comms.isTaggedLocsInitialized()) {
-            return;
-        }
-
-        int maxSlots = Comms.getMaxTaggedLocations();
-        int consecutiveEmpty = 0;
-
-        for (int i = lastSyncedTaggedIndex; i < maxSlots; i++) {
-            // Inline read to avoid TaggedLocation record allocation
-            int combined = Comms.readTaggedLocRaw(i);
-            if (combined == -1) {
-                consecutiveEmpty++;
-                if (consecutiveEmpty >= 2) break;
-                continue;
-            }
-
-            consecutiveEmpty = 0;
-            lastSyncedTaggedIndex = i + 1;
-
-            // Inline decode (avoids LocationType.values() array creation)
-            int typeOrdinal = combined & 1; // TAG_BITS = 1
-            int encodedLoc = combined >> 1;
-            int x = (encodedLoc >> 6) & 0x3F;
-            int y = encodedLoc & 0x3F;
-
-            // Validate coordinates are within map bounds
-            if (x >= 60 || y >= 60 || x >= Robot.W || y >= Robot.H) continue; // null/invalid
-
-            MapLocation loc = new MapLocation(x, y);
-            if (typeOrdinal == 1) { // CHEESE_MINE ordinal
-                addCheeseMine(loc);
-            } else { // WALL ordinal = 0
-                addWall(loc);
-            }
-        }
-    }
 
     public static boolean isWall(MapLocation loc) {
         return (persistentMap[loc.x][loc.y] & WALL_BIT) != 0;
