@@ -3,10 +3,6 @@ package v13_DefeatVoldy;
 import battlecode.common.*;
 import v13_DefeatVoldy.Movement.MovementManager;
 import v13_DefeatVoldy.UnitModules.*;
-import v13_DefeatVoldy.v12_LeBonBon.UnitModules.*;
-
-import static v12_LeBonBon.UnitModules.Comms.TaggedRatKingLocation;
-import static v12_LeBonBon.UnitModules.Comms.discoveredPOILocsForKing;
 
 /**
  * Baby rat unit implementation.
@@ -133,11 +129,11 @@ public class BabyRat extends Robot {
 
         // if we were returning, decide at the very end of our turn if we have returned/been in return range long enough
         if (currentState == State.RETURNING && isWithinClosestRatKingVision) {
-            Debug.addIndicatorString("dPOILocsKing: " + discoveredPOILocsForKing.size());
+            Debug.addIndicatorString("dPOILocsKing: " + Comms.discoveredPOILocsForKing.size());
 
             // once in range of king, only reason we should stay in range is:
             //  - if we have locs we still wanna squeak
-            if (discoveredPOILocsForKing.size() == 0) {
+            if (Comms.discoveredPOILocsForKing.size() == 0) {
                 currentState = State.EXPLORING;
             }
         }
@@ -456,7 +452,7 @@ public class BabyRat extends Robot {
         MapLocation myLoc = Robot.rc.getLocation();
 
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
+            Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
             if (tagged != null) {
                 MapLocation kingLoc = tagged.location();
                 int distSq = myLoc.distanceSquaredTo(kingLoc);
@@ -476,14 +472,14 @@ public class BabyRat extends Robot {
     private void checkSpawnRatKingAlive() throws GameActionException {
         if (spawnerRatKingIndex == null) return;
 
-        TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
+        Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
         if (tagged == null) {
             // Spawn rat king is dead, find closest
             MapLocation myLoc = Robot.rc.getLocation();
             MapLocation closestKing = Comms.getClosestRatKing(myLoc);
             if (closestKing != null) {
                 for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-                    TaggedRatKingLocation otherTagged = Comms.readTaggedRatKingLoc(i);
+                    Comms.TaggedRatKingLocation otherTagged = Comms.readTaggedRatKingLoc(i);
                     if (otherTagged != null && otherTagged.location().equals(closestKing)) {
                         spawnerRatKingIndex = i;
                         Debug.addIndicatorString("switched to rk: " + spawnerRatKingIndex);
@@ -504,7 +500,7 @@ public class BabyRat extends Robot {
 
         try {
             if (spawnerRatKingIndex != null) {
-                TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
+                Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
                 cachedRatKingLoc = (tagged != null) ? tagged.location() : null;
             }
         } catch (GameActionException e) {

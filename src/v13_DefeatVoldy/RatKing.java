@@ -3,7 +3,6 @@ package v13_DefeatVoldy;
 import battlecode.common.*;
 import v13_DefeatVoldy.Movement.MovementManager;
 import v13_DefeatVoldy.UnitModules.*;
-import v13_DefeatVoldy.v12_LeBonBon.UnitModules.*;
 
 /**
  * Rat king unit implementation.
