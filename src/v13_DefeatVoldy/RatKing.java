@@ -101,6 +101,24 @@ public class RatKing extends Robot {
     void afterTurn() throws GameActionException {
         // Debug.println("RatKing afterturn: " + Clock.getBytecodeNum());
 
+        RobotInfo[] nearbyEnemiesForSpawn = rc.senseNearbyRobots(-1, opponent);
+        if (nearbyEnemiesForSpawn.length > 0) {
+            MapLocation myLoc = rc.getLocation();
+            MapLocation closest = nearbyEnemiesForSpawn[0].getLocation();
+            int closestDist = Util.chebyshevDistanceTo(myLoc, closest);
+            for (int i = 1; i < nearbyEnemiesForSpawn.length; i++) {
+                MapLocation eLoc = nearbyEnemiesForSpawn[i].getLocation();
+                int d = Util.chebyshevDistanceTo(myLoc, eLoc);
+                if (d < closestDist) {
+                    closestDist = d;
+                    closest = eLoc;
+                }
+            }
+            BuildManager.setPreferredRatSpawnDir(myLoc.directionTo(closest));
+        } else {
+            BuildManager.setPreferredRatSpawnDir(null);
+        }
+
         if (rc.isActionReady() && estimatedMaxRats < maxRatsToHave) {
             if (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2) {
                 BuildManager.tryBuildCloseToSymmTarget();

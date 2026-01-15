@@ -16,6 +16,12 @@ public class BuildManager {
     static int ratsBuiltThisCycle = 0;
     static Direction lastBuiltRatDir = null;
 
+    static Direction preferredRatSpawnDir = null;
+
+    public static void setPreferredRatSpawnDir(Direction dir) {
+        preferredRatSpawnDir = dir;
+    }
+
     /**
      * Gets an array of locations to try for fuzzy building/actions.
      * Order depends on unit type and clockwisePriority.
@@ -127,8 +133,6 @@ public class BuildManager {
             return;
         }
 
-//        Debug.println("!!!!!!Try build rat around!");
-
         MapLocation myLoc = Robot.rc.getLocation();
 
         // Check if we've used all directions this cycle
@@ -149,14 +153,16 @@ public class BuildManager {
             lastBuiltRatDir = null;
         }
 
-        // first rat in cycle should be built facing center
+        // first rat in cycle should be built facing enemy/center
         if (ratsBuiltThisCycle == 0) {
-            Direction dirToCenter = myLoc.directionTo(Robot.centerLoc);
-            if (buildRatWithSpawnDir(dirToCenter, myLoc)) {
+            Direction dirToUse = preferredRatSpawnDir;
+            if (dirToUse == null) {
+                dirToUse = myLoc.directionTo(Robot.centerLoc);
+            }
+            if (buildRatWithSpawnDir(dirToUse, myLoc)) {
                 return;
             } else {
-                // dir didn't work, so skip it!
-                usedDirThisCycle[dirToCenter.ordinal()] = true;
+                usedDirThisCycle[dirToUse.ordinal()] = true;
                 ratsBuiltThisCycle++;
             }
         }
