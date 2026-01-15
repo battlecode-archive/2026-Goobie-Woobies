@@ -27,6 +27,11 @@ public class RatKing extends Robot {
     private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
     private static int flippedAliveBitThisTurn = -1;
 
+    // Spawn throttling: stop spawning when econ is low and cost is high, unless enemies are imminent.
+    private static final int LOW_GLOBAL_CHEESE_STOP_SPAWNING = 350;
+    private static final int HIGH_RAT_COST_STOP_SPAWNING = 40;
+    private static final int IMMINENT_ENEMY_COUNT_TO_OVERRIDE = 1;
+
 
     /**
      * Constructs a new RatKing.
@@ -119,7 +124,29 @@ public class RatKing extends Robot {
             BuildManager.setPreferredRatSpawnDir(null);
         }
 
-        if (rc.isActionReady() && estimatedMaxRats < maxRatsToHave) {
+        boolean imminentEnemies = false;
+        if (nearbyEnemiesForSpawn.length >= IMMINENT_ENEMY_COUNT_TO_OVERRIDE) {
+            MapLocation myLoc = rc.getLocation();
+            int imminentRangeSq = rc.getType().visionConeRadiusSquared;
+            for (int i = 0; i < nearbyEnemiesForSpawn.length; i++) {
+                if (myLoc.distanceSquaredTo(nearbyEnemiesForSpawn[i].getLocation()) <= imminentRangeSq) {
+                    imminentEnemies = true;
+                    break;
+                }
+            }
+        }
+
+        int globalCheese = rc.getGlobalCheese();
+        int currentRatCost = rc.getCurrentRatCost();
+        boolean shouldThrottleSpawning = (globalCheese <= LOW_GLOBAL_CHEESE_STOP_SPAWNING)
+            && (currentRatCost >= HIGH_RAT_COST_STOP_SPAWNING)
+            && !imminentEnemies;
+
+        if (shouldThrottleSpawning) {
+            Debug.addIndicatorString("|THROTTLE_SPAWN gc=" + globalCheese + " cost=" + currentRatCost + "|");
+        }
+
+        if (!shouldThrottleSpawning && rc.isActionReady() && estimatedMaxRats < maxRatsToHave) {
             if (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2) {
                 BuildManager.tryBuildCloseToSymmTarget();
             } else {
