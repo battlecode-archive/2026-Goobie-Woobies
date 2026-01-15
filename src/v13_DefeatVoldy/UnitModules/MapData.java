@@ -261,7 +261,6 @@ public class MapData {
                         Comms.writeCheeseMineToSharedArray(mloc);
                     }
                 }
-                blacklistCheeseMineForExploration(mloc);
             }
 
             // Update cheese cache: add if present, invalidate if not present but was in cache
@@ -453,7 +452,7 @@ public class MapData {
                 }
             }
 
-            int dist = from.distanceSquaredTo(mineLoc);
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
             if (dist < minDist) {
                 minDist = dist;
                 closest = mineLoc;
