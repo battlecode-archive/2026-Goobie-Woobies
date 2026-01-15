@@ -426,9 +426,9 @@ public class MapData {
             // Add to FastIterableLocSet cache
             knownCheeseMines.add(loc);
             knownCheeseMinesNeedsUpdate = true; // Mark that array needs updating
-            
+
             // Debug: trace where cheese mines are added
-            Debug.println("DEBUG: Added cheese mine to cache: " + loc + " (from vision: " + hasSeen(loc) + ")");
+//            Debug.println("DEBUG: Added cheese mine to cache: " + loc + " (from vision: " + hasSeen(loc) + ")");
         }
     }
 

@@ -491,15 +491,17 @@ public class Comms {
     private static void processTaggedLocInt(int taggedLocInt) throws GameActionException {
         // DEBUG: Log the raw tagged location int
         boolean isRatKing = Robot.rc.getType().isRatKingType();
-        if (isRatKing) {
-            Debug.println("RAT KING: Processing squeak location: taggedLocInt=" + taggedLocInt + " TAG_BITS=" + TAG_BITS);
-        }
-        
+//        if (isRatKing) {
+//            Debug.println("RAT KING: Processing squeak location: taggedLocInt=" + taggedLocInt + " TAG_BITS=" + TAG_BITS);
+//        }
+
         int locationInt = taggedLocInt >> TAG_BITS;
 
         if (locationInt >= 0xFFC) {
             if (isRatKing) {
                 Debug.println("RAT KING: Skipping invalid location int: " + locationInt);
+                if (Debug.FAIL_FAST)
+                    throw new IllegalStateException("RAT KING: Skipping invalid location int: " + locationInt);
             }
             return;
         }
@@ -509,15 +511,17 @@ public class Comms {
         if (x >= 60 || y >= 60) {
             if (isRatKing) {
                 Debug.println("RAT KING: Skipping out of bounds location: x=" + x + " y=" + y);
+                if (Debug.FAIL_FAST)
+                    throw new IllegalStateException("RAT KING: Skipping invalid location int: " + locationInt);
             }
             return;
         }
 
         MapLocation mapLoc = new MapLocation(x, y);
-        if (isRatKing) {
-            Debug.println("RAT KING: Decoded location from squeak: " + mapLoc + " (from taggedLocInt=" + taggedLocInt + ", locationInt=" + locationInt + ")");
-        }
-        
+//        if (isRatKing) {
+//            Debug.println("RAT KING: Decoded location from squeak: " + mapLoc + " (from taggedLocInt=" + taggedLocInt + ", locationInt=" + locationInt + ")");
+//        }
+
         if (!MapData.hasCheeseMine(mapLoc)) {
             MapData.addCheeseMineToCache(mapLoc);
 
@@ -537,10 +541,10 @@ public class Comms {
         }
 
         if (isRatKing) {
-            Debug.println("RAT KING: About to write to shared array: " + mapLoc + " (symmetryKnown=" + 
-                (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown()) + 
+            Debug.println("RAT KING: About to write to shared array: " + mapLoc + " (symmetryKnown=" +
+                (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown()) +
                 ", rewritten=" + isCheeseMinesRewritten() + ")");
-            
+
             if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && !isCheeseMinesRewritten()) {
                 MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
                 if (symLoc != null) {
@@ -890,23 +894,23 @@ public class Comms {
         // We only need to check a few to determine if we should return
         StringBuilder keys = discoveredPOILocsForKing.keys;
         int checkCount = Math.min(keys.length(), 5); // Check up to 5 locations to save bytecode
-        
+
         for (int i = 0; i < checkCount; i++) {
             int taggedLocInt = keys.charAt(i);
             int locationInt = taggedLocInt >> TAG_BITS;
-            
+
             if (locationInt >= 0xFFC) continue;
-            
+
             int x = (locationInt >> 6) & 0x3F;
             int y = locationInt & 0x3F;
             if (x >= 60 || y >= 60) continue;
-            
+
             MapLocation loc = new MapLocation(x, y);
             if (!isLocationInSharedArray(loc)) {
                 return true; // Found at least one location not in shared array
             }
         }
-        
+
         return false; // All checked locations are in shared array
     }
 
@@ -924,18 +928,18 @@ public class Comms {
         // We iterate backwards to avoid index issues when removing
         StringBuilder keys = discoveredPOILocsForKing.keys;
         int removedCount = 0;
-        
+
         for (int i = keys.length() - 1; i >= 0; i--) {
             int taggedLocInt = keys.charAt(i);
             int locationInt = taggedLocInt >> TAG_BITS;
-            
+
             if (locationInt >= 0xFFC) {
                 // Invalid location, remove it
                 discoveredPOILocsForKing.remove(taggedLocInt);
                 removedCount++;
                 continue;
             }
-            
+
             int x = (locationInt >> 6) & 0x3F;
             int y = locationInt & 0x3F;
             if (x >= 60 || y >= 60) {
@@ -944,7 +948,7 @@ public class Comms {
                 removedCount++;
                 continue;
             }
-            
+
             MapLocation loc = new MapLocation(x, y);
             if (isLocationInSharedArray(loc)) {
                 // Location is now in shared array, remove it from buffer
@@ -952,7 +956,7 @@ public class Comms {
                 removedCount++;
             }
         }
-        
+
         return discoveredPOILocsForKing.size();
     }
 
@@ -974,9 +978,7 @@ public class Comms {
             if (symLoc != null) {
                 MapLocation locToWrite = chooseLocFromPair(loc, symLoc);
                 if (isLocationInSharedArray(locToWrite)) {
-                    if (isRatKing) {
-                        Debug.println("RAT KING: Skipping write (already in array) AFTER rewrite: " + locToWrite);
-                    }
+//                    Debug.println("RAT KING: Skipping write (already in array) AFTER rewrite: " + locToWrite);
                     return;
                 }
                 int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
@@ -984,11 +986,11 @@ public class Comms {
                 writeBits(bitOffset, TAGGED_LOCATION_BITS, encodedLoc);
                 locationsInSharedArray.add(encodedLoc);
 
-                if (isRatKing) {
-                    Debug.println("RAT KING: Wrote cheese mine to shared array AFTER rewrite: loc=" + locToWrite + 
-                        " encoded=" + encodedLoc + " pointer=" + taggedLocReadingPointer + 
-                        " (from pair: " + loc + ", " + symLoc + ")");
-                }
+//                if (isRatKing) {
+//                    Debug.println("RAT KING: Wrote cheese mine to shared array AFTER rewrite: loc=" + locToWrite +
+//                        " encoded=" + encodedLoc + " pointer=" + taggedLocReadingPointer +
+//                        " (from pair: " + loc + ", " + symLoc + ")");
+//                }
 
                 addToSidedCheeseMines(locToWrite);
                 addToSidedCheeseMines(symLoc);
@@ -1000,10 +1002,8 @@ public class Comms {
 
         // BEFORE rewrite OR no symmetric pair: write the location normally
         if (isLocationInSharedArray(loc)) {
-            if (isRatKing) {
-                String phase = rewritten ? "AFTER" : "BEFORE";
-                Debug.println("RAT KING: Skipping write (already in array) " + phase + " rewrite: " + loc);
-            }
+//            String phase = rewritten ? "AFTER" : "BEFORE";
+//            Debug.println("RAT KING: Skipping write (already in array) " + phase + " rewrite: " + loc);
             return;
         }
         int bitOffset = REWRITTEN_FLAG_SECTION_END + (taggedLocReadingPointer * TAGGED_LOCATION_BITS);
@@ -1011,11 +1011,11 @@ public class Comms {
         writeBits(bitOffset, TAGGED_LOCATION_BITS, encodedLoc);
         locationsInSharedArray.add(encodedLoc);
 
-        if (isRatKing) {
-            String phase = rewritten ? "AFTER" : "BEFORE";
-            Debug.println("RAT KING: Wrote cheese mine to shared array " + phase + " rewrite: loc=" + loc + 
-                " encoded=" + encodedLoc + " pointer=" + taggedLocReadingPointer);
-        }
+//        if (isRatKing) {
+//            String phase = rewritten ? "AFTER" : "BEFORE";
+//            Debug.println("RAT KING: Wrote cheese mine to shared array " + phase + " rewrite: loc=" + loc +
+//                " encoded=" + encodedLoc + " pointer=" + taggedLocReadingPointer);
+//        }
 
         if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && rewritten) {
             addToSidedCheeseMines(loc);
@@ -1081,7 +1081,7 @@ public class Comms {
 
             MapLocation mapLoc = new MapLocation(x, y);
             // DEBUG: Verify location from shared array during re-read
-            Debug.println("DEBUG: Re-reading cheese mine from shared array: encoded=" + encodedLoc + " -> " + mapLoc);
+//            Debug.println("DEBUG: Re-reading cheese mine from shared array: -> " + mapLoc);
             if (!MapData.hasCheeseMine(mapLoc)) {
                 MapData.addCheeseMineToCache(mapLoc);
             }
@@ -1089,7 +1089,7 @@ public class Comms {
             // For each loc, compute symmetric pair too
             MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
             if (symLoc != null && !MapData.hasCheeseMine(symLoc)) {
-                Debug.println("DEBUG: Adding symmetric cheese mine from re-read: " + symLoc);
+//                Debug.println("DEBUG: Adding symmetric cheese mine from re-read: " + symLoc);
                 MapData.addCheeseMineToCache(symLoc);
             }
 

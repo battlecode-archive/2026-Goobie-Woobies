@@ -71,14 +71,18 @@ public class BabyRat extends Robot {
 
         // Early exit from RETURNING: if we're returning to tell king about POI/symmetry, but it's now in shared array/globally known
         // (similar to how symmetry might become globally known before we report it)
+        // Also exit if we were returning for cheese but no longer have enough cheese to transfer
         if (currentState == State.RETURNING) {
             int newSize = Comms.removePOILocsAlreadyInSharedArray();
             // Exit RETURNING if no more POIs to tell about AND no symmetry info to tell
             // Check both: flag (tracks if we have new info) AND if symmetry is globally known (someone else reported it)
             boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
                 !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
-            if (newSize == 0 && !hasSymmetryToTell) {
-                // No more POIs to tell king about, and no symmetry info to tell (either flag is false or symmetry is globally known)
+            // Check if we still have cheese to transfer (if we were returning for cheese)
+            boolean hasCheeseToTransfer = rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer;
+            
+            if (newSize == 0 && !hasSymmetryToTell && !hasCheeseToTransfer) {
+                // No more POIs to tell king about, no symmetry info to tell, and no cheese to transfer
                 currentState = State.EXPLORING;
                 Debug.addIndicatorString("LEAVE RET");
             }
@@ -146,7 +150,12 @@ public class BabyRat extends Robot {
 
             // once in range of king, only reason we should stay in range is:
             //  - if we have locs we still wanna squeak
-            if (Comms.discoveredPOILocsForKing.size() == 0) {
+            //  - if we still have cheese to transfer
+            //  - if we still have symmetry info to tell
+            boolean hasCheeseToTransfer = rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer;
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
+                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            if (Comms.discoveredPOILocsForKing.size() == 0 && !hasCheeseToTransfer && !hasSymmetryToTell) {
                 currentState = State.EXPLORING;
             }
         }
@@ -166,16 +175,27 @@ public class BabyRat extends Robot {
         // PRIORITY 2: Return for symm telling or new cheese mine
         // TODO: decide if we should make this if we know its not one symm instead of having to know its a
         //  specific symm
+        // Only enter RETURNING if we actually have symmetry info to tell (hasNewSymmetryForKing flag)
+        // This prevents forcing RETURNING after we've already squeaked the symmetry
         if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown()) {
-            currentState = State.RETURNING;
-            Debug.addIndicatorString(Debug.INFO, "SYMM->" + currentState);
-            return;
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
+                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            // Only force RETURNING if we actually have symmetry to tell
+            if (hasSymmetryToTell) {
+                currentState = State.RETURNING;
+                Debug.addIndicatorString(Debug.INFO, "SYMM->" + currentState);
+                return;
+            }
         }
 
         if (Comms.hasNewCheeseMinesNotInSharedArray()) {
-            currentState = State.RETURNING;
-            Debug.addIndicatorString(Debug.INFO, "CHEESE_MINE->" + currentState);
-            return;
+            // Only force RETURNING if we have cheese mines to report, or if we're not already in RETURNING
+            // If we're already in RETURNING, check if we still have POIs (after cleanup in beforeTurn)
+            if (currentState != State.RETURNING || Comms.discoveredPOILocsForKing.size() > 0) {
+                currentState = State.RETURNING;
+                Debug.addIndicatorString(Debug.INFO, "CHEESE_MINE->" + currentState);
+                return;
+            }
         }
 
         // PRIORITY 3: Carrying Rat
@@ -186,6 +206,17 @@ public class BabyRat extends Robot {
         }
 
         // PRIORITY 4: Return cheese
+        // If we're already in RETURNING but have no cheese to transfer, exit RETURNING
+        if (currentState == State.RETURNING && rc.getRawCheese() < Constants.cheeseThresholdToGoTransfer) {
+            // Check if we have any other reason to be returning
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
+                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            if (Comms.discoveredPOILocsForKing.size() == 0 && !hasSymmetryToTell) {
+                // No reason to be returning, will fall through to other states
+                currentState = State.EXPLORING;
+            }
+        }
+        
         if (currentState != State.COMBAT_RAT && rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer) {
             currentState = State.RETURNING;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
