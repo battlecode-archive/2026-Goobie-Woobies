@@ -167,7 +167,7 @@ public class BabyRat extends Robot {
         }
 
         // PRIORITY 4: Return cheese
-        if (rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer) {
+        if (currentState != State.COMBAT_RAT && rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer) {
             currentState = State.RETURNING;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
             return;

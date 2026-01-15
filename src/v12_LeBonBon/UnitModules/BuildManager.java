@@ -152,13 +152,24 @@ public class BuildManager {
         // first rat in cycle should be built facing center
         if (ratsBuiltThisCycle == 0) {
             Direction dirToCenter = myLoc.directionTo(Robot.centerLoc);
-            if (buildRatWithSpawnDir(dirToCenter, myLoc)) return;
+            if (buildRatWithSpawnDir(dirToCenter, myLoc)) {
+                return;
+            } else {
+                // dir didn't work, so skip it!
+                usedDirThisCycle[dirToCenter.ordinal()] = true;
+                ratsBuiltThisCycle++;
+            }
         }
 
         // Try any unused direction
         for (int i = 0; i < 8; i++) {
             if (!usedDirThisCycle[i]) {
-                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) return;
+                if (buildRatWithSpawnDir(Robot.DIRECTIONS[i], myLoc)) {
+                    return;
+                } else {
+                    usedDirThisCycle[i] = true;
+                    ratsBuiltThisCycle++;
+                }
             }
         }
     }
