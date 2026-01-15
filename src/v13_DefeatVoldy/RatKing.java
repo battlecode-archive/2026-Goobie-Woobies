@@ -30,25 +30,18 @@ public class RatKing extends Robot {
     // Spawn throttling: stop spawning when econ is low and cost is high, unless enemies are imminent.
     private static final int LOW_GLOBAL_CHEESE_STOP_SPAWNING = 350;
     private static final int HIGH_RAT_COST_STOP_SPAWNING = 40;
-    private static final int IMMINENT_ENEMY_COUNT_TO_OVERRIDE = 1;
 
-
-    // Aggressive defense spam mode: if we see multiple enemies and economy is healthy,
-    // spam spawning + traps toward them.
+    // Defense mode: only matters if we see multiple enemies.
     private static final int DEFENSE_SPAM_MIN_ENEMIES = 2;
 
-    // -------- Economy safety --------
-    // Rat Kings consume 3 cheese/round EACH. If we spend down global cheese too far,
-    // the kings can start losing HP and die.
-    // These constants define a "reserve" of cheese we refuse to spend unless there's a real fight.
-    // NOTE: We intentionally share the same threshold with DEFENSE_SPAM_MIN_GLOBAL_CHEESE so
-    // "defense spam" never triggers while we're in a starvation-risk economy.
+    // Economy safety.
     private static final int ECON_GLOBAL_CHEESE_MIN_RESERVE = 300;
     private static final int DEFENSE_SPAM_MIN_GLOBAL_CHEESE = ECON_GLOBAL_CHEESE_MIN_RESERVE;
-
-    private static final int ECON_ROUNDS_OF_UPKEEP_RESERVE = 4; // reserve this many future rounds of upkeep
+    private static final int ECON_ROUNDS_OF_UPKEEP_RESERVE = 4;
     private static final int ECON_UPKEEP_PER_KING_PER_ROUND = 3;
 
+    // Trap economics (per rules): rat trap costs 20 cheese.
+    private static final int RAT_TRAP_CHEESE_COST = 20;
     private static final int MAX_DEFENSE_SPAM_TRAP_ATTEMPTS = 3;
 
     /**
@@ -122,139 +115,82 @@ public class RatKing extends Robot {
      */
     @Override
     void afterTurn() throws GameActionException {
-        // Debug.println("RatKing afterturn: " + Clock.getBytecodeNum());
+        RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
 
-        RobotInfo[] nearbyEnemiesForSpawn = rc.senseNearbyRobots(-1, opponent);
-        if (nearbyEnemiesForSpawn.length > 0) {
-            MapLocation myLoc = rc.getLocation();
-            MapLocation closest = nearbyEnemiesForSpawn[0].getLocation();
-            int closestDist = Util.chebyshevDistanceTo(myLoc, closest);
-            for (int i = 1; i < nearbyEnemiesForSpawn.length; i++) {
-                MapLocation eLoc = nearbyEnemiesForSpawn[i].getLocation();
-                int d = Util.chebyshevDistanceTo(myLoc, eLoc);
-                if (d < closestDist) {
-                    closestDist = d;
-                    closest = eLoc;
-                }
+        MapLocation myLoc = rc.getLocation();
+        MapLocation closestEnemyLoc = null;
+        int closestEnemyCheb = Integer.MAX_VALUE;
+
+        for (int i = 0; i < nearbyEnemies.length; i++) {
+            MapLocation eLoc = nearbyEnemies[i].getLocation();
+            int d = Util.chebyshevDistanceTo(myLoc, eLoc);
+            if (d < closestEnemyCheb) {
+                closestEnemyCheb = d;
+                closestEnemyLoc = eLoc;
             }
-            BuildManager.setPreferredRatSpawnDir(myLoc.directionTo(closest));
-        } else {
-            BuildManager.setPreferredRatSpawnDir(null);
         }
 
-        int globalCheese = rc.getGlobalCheese();
+        Direction toEnemy = (closestEnemyLoc != null) ? myLoc.directionTo(closestEnemyLoc) : null;
+        BuildManager.setPreferredRatSpawnDir(toEnemy);
 
-        // "Defense spam" should only trigger when we actually SEE multiple enemies.
-        // senseNearbyRobots already respects vision, so this is within king vision.
-        // Note: this is a *mode* signal; actual spending is still gated by economyCritical below.
-        boolean defenseSpam = (nearbyEnemiesForSpawn.length >= DEFENSE_SPAM_MIN_ENEMIES)
+        int globalCheese = rc.getGlobalCheese();
+        int currentRatCost = rc.getCurrentRatCost();
+
+        boolean defenseSpam = (nearbyEnemies.length >= DEFENSE_SPAM_MIN_ENEMIES)
             && (globalCheese > DEFENSE_SPAM_MIN_GLOBAL_CHEESE);
 
-        // Economy reserve gate: don't spend our last cheese on spawns/traps.
         int livingKings = Comms.livingRatKingCount();
         int upkeepReserve = livingKings * ECON_UPKEEP_PER_KING_PER_ROUND * ECON_ROUNDS_OF_UPKEEP_RESERVE;
         boolean economyCritical = globalCheese <= ECON_GLOBAL_CHEESE_MIN_RESERVE || globalCheese <= upkeepReserve;
 
-        // When we're in a fight but cheese is not amazing, rat traps are half the cost of a baby rat.
-        // Rat cost is 10 + 10*floor(ratsAlive/4), trap cost is 5.
-        boolean preferTrapOverRat = defenseSpam && (globalCheese <= LOW_GLOBAL_CHEESE_STOP_SPAWNING);
-
-        if (economyCritical && !defenseSpam) {
-            Debug.addIndicatorString("|ECON_SAVE gc=" + globalCheese + " reserve=" + upkeepReserve + " kings=" + livingKings + "|");
-        }
-
         boolean imminentEnemies = false;
-        if (nearbyEnemiesForSpawn.length >= IMMINENT_ENEMY_COUNT_TO_OVERRIDE) {
-            MapLocation myLoc = rc.getLocation();
+        if (closestEnemyLoc != null) {
             int imminentRangeSq = rc.getType().visionConeRadiusSquared;
-            for (int i = 0; i < nearbyEnemiesForSpawn.length; i++) {
-                if (myLoc.distanceSquaredTo(nearbyEnemiesForSpawn[i].getLocation()) <= imminentRangeSq) {
-                    imminentEnemies = true;
-                    break;
-                }
-            }
+            imminentEnemies = myLoc.distanceSquaredTo(closestEnemyLoc) <= imminentRangeSq;
         }
 
-        int currentRatCost = rc.getCurrentRatCost();
         boolean shouldThrottleSpawning = (globalCheese <= LOW_GLOBAL_CHEESE_STOP_SPAWNING)
             && (currentRatCost >= HIGH_RAT_COST_STOP_SPAWNING)
             && !imminentEnemies
-            && !defenseSpam; // never throttle when we're actively defending
+            && !defenseSpam;
 
         if (defenseSpam) {
-            Debug.addIndicatorString("|DEF_SPAM enemies=" + nearbyEnemiesForSpawn.length + " gc=" + globalCheese + "|");
+            Debug.addIndicatorString("|DEF e=" + nearbyEnemies.length + " gc=" + globalCheese + "|");
+        } else if (economyCritical) {
+            Debug.addIndicatorString("|ECON_SAVE gc=" + globalCheese + " reserve=" + upkeepReserve + " kings=" + livingKings + "|");
         } else if (shouldThrottleSpawning) {
             Debug.addIndicatorString("|THROTTLE_SPAWN gc=" + globalCheese + " cost=" + currentRatCost + "|");
         }
 
-        // If we're defending and cheese is getting low, try to spend the action on a trap first.
-        // This still respects economyCritical (hard safety gate).
-        if (preferTrapOverRat && !economyCritical && rc.isActionReady()) {
-            MapLocation myLoc = rc.getLocation();
-            // Use closest visible enemy as trap direction.
-            MapLocation closest = nearbyEnemiesForSpawn[0].getLocation();
-            int closestDist = Util.chebyshevDistanceTo(myLoc, closest);
-            for (int i = 1; i < nearbyEnemiesForSpawn.length; i++) {
-                MapLocation eLoc = nearbyEnemiesForSpawn[i].getLocation();
-                int d = Util.chebyshevDistanceTo(myLoc, eLoc);
-                if (d < closestDist) {
-                    closestDist = d;
-                    closest = eLoc;
-                }
-            }
-            Direction toEnemy = myLoc.directionTo(closest);
-            if (BuildManager.fuzzyBuild(myLoc, toEnemy, Buildable.RAT_TRAP) != null) {
-                Debug.addIndicatorString("|DEF_TRAP_CHEAP " + toEnemy + "|");
-            }
-        }
+        boolean trapCheaperThanRat = currentRatCost > RAT_TRAP_CHEESE_COST;
+        boolean shouldTrap = defenseSpam && trapCheaperThanRat;
 
-        // In defense spam mode, we want to spend our action on spawning if possible.
-        // We bypass maxRatsToHave in defenseSpam, BUT never bypass economyCritical.
-        boolean canSpawnThisTurn = !economyCritical
+        boolean canSpawn = !economyCritical
             && !shouldThrottleSpawning
             && rc.isActionReady()
-            && !preferTrapOverRat // if we just spent our action on a cheap trap, don't try to spawn
+            && (!shouldTrap)
             && (defenseSpam || estimatedMaxRats < maxRatsToHave);
 
-        if (canSpawnThisTurn) {
+        if (canSpawn) {
             if (!defenseSpam && (Robot.turnCount == 0 || Robot.turnCount == 1 || Robot.turnCount == 2)) {
                 BuildManager.tryBuildCloseToSymmTarget();
             } else {
                 BuildManager.tryBuildRatAround();
             }
-        }
-
-        // Trap placement is also a cheese sink, so apply the same economy gate.
-        // If we already placed a "cheap" defense trap above, this will no-op since action won't be ready.
-        if (defenseSpam && !economyCritical && rc.isActionReady()) {
-            MapLocation myLoc = rc.getLocation();
-            MapLocation closest = nearbyEnemiesForSpawn[0].getLocation();
-            int closestDist = Util.chebyshevDistanceTo(myLoc, closest);
-            for (int i = 1; i < nearbyEnemiesForSpawn.length; i++) {
-                MapLocation eLoc = nearbyEnemiesForSpawn[i].getLocation();
-                int d = Util.chebyshevDistanceTo(myLoc, eLoc);
-                if (d < closestDist) {
-                    closestDist = d;
-                    closest = eLoc;
-                }
-            }
-
-            Direction toEnemy = myLoc.directionTo(closest);
+        } else if (shouldTrap && globalCheese >= RAT_TRAP_CHEESE_COST && !economyCritical && rc.isActionReady() && toEnemy != null) {
+            Direction trapDir = toEnemy;
             for (int i = 0; i < MAX_DEFENSE_SPAM_TRAP_ATTEMPTS && rc.isActionReady(); i++) {
-                if (BuildManager.fuzzyBuild(myLoc, toEnemy, Buildable.RAT_TRAP) != null) {
-                    Debug.addIndicatorString("|DEF_TRAP " + toEnemy + "|");
+                if (BuildManager.fuzzyBuild(myLoc, trapDir, Buildable.RAT_TRAP) != null) {
+                    Debug.addIndicatorString("|TRAP|");
                     break;
                 }
-                toEnemy = (i % 2 == 0) ? toEnemy.rotateLeft() : toEnemy.rotateRight();
+                trapDir = (i % 2 == 0) ? trapDir.rotateLeft() : trapDir.rotateRight();
             }
         }
 
-        // Debug.println("RatKing afterturn after building: " + Clock.getBytecodeNum());
-
-        if (rc.isActionReady()) {
-            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(-1, opponent);
-            for (RobotInfo enemy : nearbyEnemies) {
-                tryBite(enemy, false);
+        if (rc.isActionReady() && closestEnemyLoc != null) {
+            for (int i = 0; i < nearbyEnemies.length; i++) {
+                tryBite(nearbyEnemies[i], false);
             }
         }
 
