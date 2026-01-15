@@ -246,6 +246,15 @@ public class BabyRat extends Robot {
             exploreTarget = chooseNewExploreTarget(myLoc);
         }
 
+        // If we're currently exploring toward a known cheese mine and we've gotten close enough to
+        // actually see/sense that area, blacklist it for a short cooldown so we cycle to other mines.
+        if (exploreTarget != null
+            && MapData.hasCheeseMine(exploreTarget)
+            && myLoc.distanceSquaredTo(exploreTarget) <= Robot.visionRadiusSquared) {
+            MapData.blacklistCheeseMineForExploration(exploreTarget);
+            exploreTarget = chooseNewExploreTarget(myLoc);
+        }
+
         Debug.addIndicatorString("|EXP: " + exploreTarget + "|");
 
         MovementManager.bugnavMoveTo(exploreTarget, true, true);
