@@ -55,7 +55,7 @@ public class BabyRat extends Robot {
 
         MapLocation closestRatKingLoc = Comms.getClosestRatKing(myLoc);
         boolean isWithinClosestRatKingVision = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
-                .getVisionRadiusSquared();
+            .getVisionRadiusSquared();
 
         // Squeak all buffered info at end of turn (only once per turn)
         // Priority: squeak to rat king buffer > general tagged locs buffer, and always
@@ -76,7 +76,7 @@ public class BabyRat extends Robot {
         if (round < 10 || !rc.canTurn())
             return;
 
-        int danceSpacing = 100;
+        int danceSpacing = 88;
         int dancePeriod = 8; // keep even
         int shouldDance = rc.getRoundNum() % danceSpacing;
         if (shouldDance < dancePeriod) {
