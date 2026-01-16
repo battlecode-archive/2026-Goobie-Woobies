@@ -32,7 +32,8 @@ public class Debug {
 
     /**
      * Checks if bytecode was exceeded by comparing round numbers.
-     * If round number changed during the turn, we exceeded bytecode and should resign.
+     * If round number changed during the turn, we exceeded bytecode and should
+     * resign.
      * Should be called at the end of each turn.
      */
     public static void checkBytecode() throws GameActionException {
@@ -40,9 +41,8 @@ public class Debug {
             int endRound = RobotPlayer.rc.getRoundNum();
             if (startRound != endRound) {
                 String errorMsg = String.format(
-                    "BYTECODE EXCEEDED! Robot ID: %d, Start Round: %d, End Round: %d, Turn Count: %d",
-                    RobotPlayer.rc.getID(), startRound, endRound, Robot.turnCount
-                );
+                        "BYTECODE EXCEEDED! Robot ID: %d, Start Round: %d, End Round: %d, Turn Count: %d",
+                        RobotPlayer.rc.getID(), startRound, endRound, Robot.turnCount);
                 System.out.println(errorMsg);
                 System.err.println(errorMsg);
                 RobotPlayer.rc.resign();
@@ -115,7 +115,8 @@ public class Debug {
         }
     }
 
-    public static void setIndicatorLine(boolean cond, MapLocation startLoc, MapLocation endLoc, int r, int g, int b) throws GameActionException {
+    public static void setIndicatorLine(boolean cond, MapLocation startLoc, MapLocation endLoc, int r, int g, int b)
+            throws GameActionException {
         if (VERBOSE && INDICATORS && cond && startLoc != null && endLoc != null && RobotPlayer.rc != null) {
             RobotPlayer.rc.setIndicatorLine(startLoc, endLoc, r, g, b);
         }
@@ -125,7 +126,8 @@ public class Debug {
         setIndicatorDot(INDICATORS, loc, r, g, b);
     }
 
-    public static void setIndicatorLine(MapLocation startLoc, MapLocation endLoc, int r, int g, int b) throws GameActionException {
+    public static void setIndicatorLine(MapLocation startLoc, MapLocation endLoc, int r, int g, int b)
+            throws GameActionException {
         setIndicatorLine(INDICATORS, startLoc, endLoc, r, g, b);
     }
 }

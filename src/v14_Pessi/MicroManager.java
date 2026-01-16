@@ -3,23 +3,23 @@ package v14_Pessi;
 import battlecode.common.*;
 
 public class MicroManager {
-    RobotController rc;
+    static RobotController rc;
     static int myRange;
-    boolean alwaysInRange = false;
-    MicroInfo[] microInfo;
-    Direction[] dirs = Direction.values();
-    int rangeExtended = 8;
+    static boolean alwaysInRange = false;
+    static MicroInfo[] microInfo;
+    static Direction[] dirs = Direction.values();
+    static int rangeExtended = 8;
 
-    boolean hurt() {
+    static boolean hurt() {
         return rc.getHealth() <= Constants.HURT_HP;
     }
 
-    MicroManager() {
-        this.rc = Robot.rc;
+    static void init() {
+        rc = Robot.rc;
         myRange = GameConstants.BUILD_DISTANCE_SQUARED;
     }
 
-    boolean doMicro() throws GameActionException {
+    static boolean doMicro() throws GameActionException {
         if (!rc.isMovementReady())
             return false;
 
@@ -51,7 +51,7 @@ public class MicroManager {
         return false;
     }
 
-    void computeMicroArray() throws GameActionException {
+    static void computeMicroArray() throws GameActionException {
         RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
 
         microInfo = new MicroInfo[9];
@@ -87,7 +87,7 @@ public class MicroManager {
         }
     }
 
-    class MicroInfo {
+    static class MicroInfo {
         Direction dir;
         MapLocation loc;
         int minDistToEnemy = Constants.INF;

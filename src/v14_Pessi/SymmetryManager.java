@@ -1,12 +1,10 @@
 // Stolen from https://github.com/IvanGeffner/BC25/blob/master/basic45/SymmetryManager.java
-package v14_Pessi.UnitModules;
+// MY GOAT!!!
+package v14_Pessi;
 
 import battlecode.common.Clock;
 import battlecode.common.MapInfo;
 import battlecode.common.MapLocation;
-import v14_Pessi.Debug;
-import v14_Pessi.Robot;
-
 
 public class SymmetryManager {
 
@@ -52,7 +50,8 @@ public class SymmetryManager {
     /**
      * Returns the determined symmetry type as a string for debugging.
      *
-     * @return "H" for horizontal, "V" for vertical, "R" for rotational, "?" for unknown, "NONE" for no symmetry
+     * @return "H" for horizontal, "V" for vertical, "R" for rotational, "?" for
+     *         unknown, "NONE" for no symmetry
      */
     public static String getSymString() {
         int sym = getSym();
@@ -74,10 +73,7 @@ public class SymmetryManager {
      */
     public static boolean isSymmetryDetermined() {
         boolean determined = getSym() != 0;
-        // Debug the first time symmetry is determined
         if (determined && !hasPrintedSymmetryDetermined) {
-            String symType = getSymString();
-//            Debug.println("SYMMETRY DETERMINED FOR FIRST TIME: " + symType);
             hasPrintedSymmetryDetermined = true;
             Comms.hasNewSymmetryToRelay = true;
             Comms.hasNewSymmetryForKing = true;
@@ -93,15 +89,19 @@ public class SymmetryManager {
     }
 
     public static void checkSym() {
-        if (base == null) return;
-        if (Clock.getBytecodesLeft() < 400) return;
-        if (getSym() != 0) return;
+        if (base == null)
+            return;
+        if (Clock.getBytecodesLeft() < 400)
+            return;
+        if (getSym() != 0)
+            return;
 
         int previousDiscarded = discardedSyms;
-        MapInfo[] infos = MapData.getMapInfos();
+        MapInfo[] infos = Robot.rc.senseNearbyMapInfos();
         MapLocation symLocH, symLocV, symLocR;
         for (MapInfo m : infos) {
-            if (Clock.getBytecodesLeft() < 1000) return;
+            if (Clock.getBytecodesLeft() < 1000)
+                return;
             L = m.getMapLocation();
             boolean isWall = m.isWall();
             boolean hasCheeseMine = m.hasCheeseMine();
@@ -132,7 +132,8 @@ public class SymmetryManager {
         }
 
         if (previousDiscarded != discardedSyms && getSym() != 0) {
-            // Symmetry determined - debug will be printed by isSymmetryDetermined() when first called
+            // Symmetry determined - debug will be printed by isSymmetryDetermined() when
+            // first called
         }
     }
 
@@ -153,7 +154,8 @@ public class SymmetryManager {
     }
 
     public static MapLocation getTarget() {
-        if (base == null) return null;
+        if (base == null)
+            return null;
 
         int round = Robot.rc.getRoundNum();
         boolean isKing = Robot.rc.getType().isRatKingType();
@@ -165,19 +167,22 @@ public class SymmetryManager {
         if ((isKing && Robot.turnCount == 0) || (!isKing && round == 2)) {
             // Only return if rotational symmetry hasn't been discarded
             if ((discardedSyms & R) == 0) {
-//                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " R LOC: " + bR);
+                // Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " +
+                // Robot.turnCount + " R LOC: " + bR);
                 return bR;
             }
         } else if ((isKing && Robot.turnCount == 1) || (!isKing && round == 3)) {
             // Only return if vertical symmetry hasn't been discarded
             if ((discardedSyms & V) == 0) {
-//                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " V LOC: " + bV);
+                // Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " +
+                // Robot.turnCount + " V LOC: " + bV);
                 return bV;
             }
         } else if ((isKing && Robot.turnCount == 2) || (!isKing && round == 4)) {
             // Only return if horizontal symmetry hasn't been discarded
             if ((discardedSyms & H) == 0) {
-//                Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " + Robot.turnCount + " H LOC: " + bH);
+                // Debug.println("isKing: " + isKing + " | round: " + round + " | turn: " +
+                // Robot.turnCount + " H LOC: " + bH);
                 return bH;
             }
         }

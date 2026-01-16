@@ -25,7 +25,7 @@ public class TrapManager {
             MapLocation t = me.add(dir);
             if (!Robot.rc.canPlaceRatTrap(t))
                 continue;
-            MicroManager.MicroInfo m = Robot.microManager.microInfo[dir.ordinal()];
+            MicroManager.MicroInfo m = MicroManager.microInfo[dir.ordinal()];
             if (m.minDistToEnemy > MAX_ENEMY_DISTANCE)
                 continue;
             if (isTrapAdjacentToOther(t))
