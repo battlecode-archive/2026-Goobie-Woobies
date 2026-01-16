@@ -417,7 +417,6 @@ public class Comms {
     public static void processDualLocationSqueak(int packedSqueak) throws GameActionException {
         // Extract symmetry bits first (bits 26-28)
         int symmetryBits = extractSymmetryBits(packedSqueak);
-        Debug.addIndicatorString("SYMMETRY: " + symmetryBits);
 
         // Extract location bits
         int taggedLoc1 = packedSqueak & 0x1FFF;
@@ -455,7 +454,6 @@ public class Comms {
      * @param symmetryBits 3-bit symmetry info (bits 0-2: R, V, H disqualified)
      */
     private static void processSymmetryInfo(int symmetryBits) throws GameActionException {
-        Debug.addIndicatorString("SYM IN INFO: " + symmetryBits);
         int previousSymmetry = getCurrentSymmetryBits();
 
         // Apply symmetry disqualifications to SymmetryManager
@@ -558,9 +556,10 @@ public class Comms {
         }
 
         if (isRatKing) {
-            Debug.println("RAT KING: About to write to shared array: " + mapLoc + " (symmetryKnown=" +
-                    (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown()) +
-                    ", rewritten=" + isCheeseMinesRewritten() + ")");
+            // Debug.println("RAT KING: About to write to shared array: " + mapLoc + "
+            // (symmetryKnown=" +
+            // (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown()) +
+            // ", rewritten=" + isCheeseMinesRewritten() + ")");
 
             if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && !isCheeseMinesRewritten()) {
                 MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);

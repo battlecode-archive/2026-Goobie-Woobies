@@ -12,8 +12,6 @@ public class BabyRat extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        Debug.addIndicatorString("Sym: " + SymmetryManager.getSym());
-
         if (Robot.turnCount == 0) {
             if (!SymmetryManager.isSymmetryDetermined())
                 SymmetryManager.setBase(Comms.getClosestRatKing(rc.getLocation()));
@@ -31,6 +29,8 @@ public class BabyRat extends Robot {
         // Process all squeaks (updates SymmetryManager and MapData)
         Comms.processAllSqueaks();
         checkSpawnRatKingAlive();
+
+        MapData.updateClosestMine();
 
         if (turnCount > 1) {
             SymmetryManager.checkSym();
@@ -95,6 +95,9 @@ public class BabyRat extends Robot {
 
         if (target == null)
             target = CheeseManager.findNearestCheese();
+
+        if (target == null)
+            target = MapData.closestMine;
 
         if (target == null)
             target = lastSeenEnemyRatKing;

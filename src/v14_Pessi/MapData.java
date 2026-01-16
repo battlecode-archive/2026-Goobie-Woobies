@@ -226,4 +226,55 @@ public class MapData {
     public static boolean isPassable(MapLocation loc) {
         return !isWall(loc);
     }
+
+    // ----------
+
+    static MapLocation closestMine = null;
+    static int closestMineDist = Constants.INF;
+
+    static void updateClosestMine() throws GameActionException {
+        checkCurrentMine();
+
+        if (closestMine != null)
+            return;
+
+        MapLocation me = Robot.rc.getLocation();
+        closestMine = null;
+        closestMineDist = Constants.INF;
+
+        int now = Robot.rc.getRoundNum();
+
+        knownCheeseMines.updateIterable();
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation loc = knownCheeseMines.locs[i];
+            if (loc == null)
+                continue;
+
+            Integer until = exploreBlacklistCheeseMines.get(loc);
+            if (until != null) {
+                if (until > now)
+                    continue;
+                exploreBlacklistCheeseMines.remove(loc);
+            }
+
+            int d = me.distanceSquaredTo(loc);
+            if (closestMine == null || d < closestMineDist) {
+                closestMine = loc;
+                closestMineDist = d;
+            }
+        }
+    }
+
+    static void checkCurrentMine() throws GameActionException {
+        if (closestMine == null)
+            return;
+        if (Robot.rc.canSenseLocation(closestMine)
+                && Robot.rc.getLocation().distanceSquaredTo(closestMine) <= GameConstants.BUILD_DISTANCE_SQUARED) {
+
+            exploreBlacklistCheeseMines.put(closestMine,
+                    Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
+
+            closestMine = null;
+        }
+    }
 }

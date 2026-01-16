@@ -5,6 +5,7 @@ import battlecode.common.*;
 public class RatKing extends Robot {
     private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
     private static int flippedAliveBitThisTurn = -1;
+    boolean hasMicro = false;
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
@@ -31,6 +32,10 @@ public class RatKing extends Robot {
             // After processing squeaks, check if we need to write symmetry to shared array
             Comms.writeSymmetryToSharedArrayIfKnown();
         }
+
+        MicroManager.computeMicroArray();
+        hasMicro = MicroManager.doMicro();
+        Debug.addIndicatorString("HasMicro: " + hasMicro);
     }
 
     @Override
@@ -42,6 +47,7 @@ public class RatKing extends Robot {
         tryBuild();
         trySpawn();
         AttackManager.attack();
+        move();
     }
 
     @Override
@@ -65,8 +71,26 @@ public class RatKing extends Robot {
         SymmetryManager.checkSym();
     }
 
+    void move() throws GameActionException {
+        if (hasMicro || !rc.isMovementReady())
+            return;
+        MapLocation target = getTarget();
+        Debug.addIndicatorString("Target: " + target);
+        MovementManager.move(rc.getLocation().directionTo(target));
+    }
+
+    MapLocation getTarget() throws GameActionException {
+        MapLocation target = null;
+
+        if (target == null)
+            target = Robot.centerLoc;
+
+        return target;
+    }
+
     void trySpawn() throws GameActionException {
-        if (estimatedMaxRats > Constants.MAX_RAT_SPAWNS)
+        int maxRats = rc.getGlobalCheese() > 2000 ? Constants.MAX_RAT_SPAWNS_2 : Constants.MAX_RAT_SPAWNS;
+        if (estimatedMaxRats > maxRats)
             return;
         SpawnManager.spawn();
     }
@@ -129,7 +153,6 @@ public class RatKing extends Robot {
 
         MapLocation bestAns = null;
         int enemyRats = 0;
-        int myRats = 0;
         int bestDist = 0;
         for (RobotInfo r : enemies) {
             if (r.getType() != UnitType.BABY_RAT)
@@ -142,11 +165,15 @@ public class RatKing extends Robot {
             }
         }
 
-        RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
-        myRats = allies.length;
-        if (myRats < enemyRats + 1 || myRats < 3)
+        if (enemyRats > 1)
             return bestAns;
         return null;
+        // RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared,
+        // Robot.team);
+        // myRats = allies.length;
+        // if (myRats < enemyRats + 1 || myRats < 3)
+        // return bestAns;
+        // return null;
     }
 
     // private void pickUpNearbyCheese() throws GameActionException {
