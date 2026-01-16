@@ -39,6 +39,7 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
+        dance();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         AttackManager.attack();
@@ -68,6 +69,25 @@ public class BabyRat extends Robot {
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
         Pathfinding.moveTo(target);
+    }
+
+    void dance() throws GameActionException {
+        int round = rc.getRoundNum();
+        if (round < 10 || !rc.canTurn())
+            return;
+
+        int danceSpacing = 100;
+        int dancePeriod = 8; // keep even
+        int shouldDance = rc.getRoundNum() % danceSpacing;
+        if (shouldDance < dancePeriod) {
+            if (shouldDance < dancePeriod / 2) {
+                rc.turn(Direction.WEST);
+            } else {
+                rc.turn(Direction.EAST);
+            }
+            if (rc.canMove(Direction.CENTER))
+                rc.move(Direction.CENTER);
+        }
     }
 
     void tryToTransfer() throws GameActionException {
@@ -109,9 +129,7 @@ public class BabyRat extends Robot {
     boolean needsToReturn() throws GameActionException {
         if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown())
             return true;
-        if (rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN)
-            return true;
-        return false;
+        return rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN;
     }
 
     RobotInfo getClosestEnemy(RobotInfo[] robots) {
