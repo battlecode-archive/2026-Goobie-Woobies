@@ -33,6 +33,16 @@ public class Comms {
     // include one loc per symmetric pair
     private static final int REWRITTEN_FLAG_BITS = 1;
 
+    // Squeak bit layout constants
+    // Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-28: symmetry] [bit 29: combat] [bits 30-31: unused]
+    private static final int SQUEAK_FIRST_LOC_BITS = 13;
+    private static final int SQUEAK_SECOND_LOC_SHIFT = 13;
+    private static final int SQUEAK_SYMMETRY_SHIFT = 26;
+    private static final int SQUEAK_COMBAT_BIT_POSITION = 29;
+    // Masks for squeak bit extraction
+    private static final int SQUEAK_LOC_MASK = 0x1FFF; // 13 bits: (1 << 13) - 1
+    private static final int SQUEAK_SYMMETRY_MASK = 0x7; // 3 bits: (1 << 3) - 1
+
     // types of info stored with rat king locations. Num entries determines how many
     // bits used
     public enum RatKingLocInfo {
@@ -96,7 +106,7 @@ public class Comms {
 
     // Track previous alive bit states for each rat king to detect if they flipped
     // -1 = never seen, 0 = bit was 0 last turn, 1 = bit was 1 last turn
-    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
+    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
 
     // Pointer to top of stack for tagged locations (points to next empty slot)
     private static int taggedLocReadingPointer = 0;
@@ -118,6 +128,8 @@ public class Comms {
     private static boolean needsRereadAfterRewrite = false;
     // Cached result of isCheeseMinesRewritten (once true, stays true forever)
     private static Boolean cachedIsCheeseMinesRewritten = null;
+
+    public static boolean squeakForCombat = false;
 
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
@@ -219,16 +231,20 @@ public class Comms {
      * Packs two tagged location ints and symmetry info into one 32-bit int for
      * squeaking.
      * Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-28:
-     * symmetry] [bits 29-31: unused]
+     * symmetry] [bit 29: combat] [bits 30-31: unused]
      *
      * @param loc1         First tagged location int
      * @param loc2         Second tagged location int
      * @param symmetryBits 3-bit symmetry info (bits 0-2: R, V, H disqualified)
+     * @param isCombat     Whether this squeak is for combat (cry for help)
      * @return Packed 32-bit int ready to squeak
      */
-    private static int packDualTaggedLocationsWithSymmetry(int loc1, int loc2, int symmetryBits) {
-        int packed = (loc1 & 0x1FFF) | ((loc2 & 0x1FFF) << 13);
-        packed |= (symmetryBits & 0x7) << 26;
+    private static int packDualTaggedLocationsWithSymmetry(int loc1, int loc2, int symmetryBits, boolean isCombat) {
+        int packed = (loc1 & SQUEAK_LOC_MASK) | ((loc2 & SQUEAK_LOC_MASK) << SQUEAK_SECOND_LOC_SHIFT);
+        packed |= (symmetryBits & SQUEAK_SYMMETRY_MASK) << SQUEAK_SYMMETRY_SHIFT;
+        if (isCombat) {
+            packed |= 1 << SQUEAK_COMBAT_BIT_POSITION;
+        }
         return packed;
     }
 
@@ -239,7 +255,7 @@ public class Comms {
      * @return 3-bit symmetry info (bits 0-2: R, V, H disqualified)
      */
     private static int extractSymmetryBits(int packedSqueak) {
-        return (packedSqueak >> 26) & 0x7;
+        return (packedSqueak >> SQUEAK_SYMMETRY_SHIFT) & SQUEAK_SYMMETRY_MASK;
     }
 
     /**
@@ -265,7 +281,7 @@ public class Comms {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     // /**
@@ -319,6 +335,7 @@ public class Comms {
         boolean shouldSqueak = false;
         boolean shouldClearRelaySymmFlag = false;
         boolean shouldClearKingSymmFlag = false;
+        boolean isCombatSqueak = false;
 
         if (isRatKingInRange) {
             // In range of rat king: use king buffer
@@ -359,12 +376,18 @@ public class Comms {
             }
         }
 
+        if (squeakForCombat) {
+            squeakForCombat = false;
+            shouldSqueak = true;
+            isCombatSqueak = true;
+        }
+
         // No new locs to squeak, and no new symm info to squeak
         if (!shouldSqueak) {
             return;
         }
 
-        int packed = packDualTaggedLocationsWithSymmetry(loc1, loc2, symmetryBits);
+        int packed = packDualTaggedLocationsWithSymmetry(loc1, loc2, symmetryBits, isCombatSqueak);
         if (trySqueak(packed)) {
             if (shouldClearRelaySymmFlag) {
                 hasNewSymmetryToRelay = false;
@@ -399,9 +422,9 @@ public class Comms {
      */
     public static void processAllSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
-            processDualLocationSqueak(content);
+            processDualLocationSqueak(squeaks[i].getSource(), content);
         }
     }
 
@@ -414,13 +437,20 @@ public class Comms {
      * @param packedSqueak The packed 32-bit squeak containing up to 2 locations and
      *                     symmetry info
      */
-    public static void processDualLocationSqueak(int packedSqueak) throws GameActionException {
+    public static void processDualLocationSqueak(MapLocation squeakLoc, int packedSqueak) throws GameActionException {
+        // Was squeak a cry for help (combat bit is at position 29, after symmetry bits)
+        int combatBit = packedSqueak & (1 << SQUEAK_COMBAT_BIT_POSITION);
+
+        if (combatBit != 0) {
+            Robot.helpTarget = squeakLoc;
+        }
+
         // Extract symmetry bits first (bits 26-28)
         int symmetryBits = extractSymmetryBits(packedSqueak);
 
         // Extract location bits
-        int taggedLoc1 = packedSqueak & 0x1FFF;
-        int taggedLoc2 = (packedSqueak >> 13) & 0x1FFF;
+        int taggedLoc1 = packedSqueak & SQUEAK_LOC_MASK;
+        int taggedLoc2 = (packedSqueak >> SQUEAK_SECOND_LOC_SHIFT) & SQUEAK_LOC_MASK;
 
         // Check if squeak has any useful info
         boolean hasLoc1 = taggedLoc1 != NULL_TAGGED_LOCATION_INT && (taggedLoc1 >> TAG_BITS) < 0xFFC;
