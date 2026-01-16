@@ -14,14 +14,14 @@ import java.util.Random;
 public abstract class Robot {
     public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
-        Direction.NORTH,
-        Direction.NORTHEAST,
-        Direction.EAST,
-        Direction.SOUTHEAST,
-        Direction.SOUTH,
-        Direction.SOUTHWEST,
-        Direction.WEST,
-        Direction.NORTHWEST,
+            Direction.NORTH,
+            Direction.NORTHEAST,
+            Direction.EAST,
+            Direction.SOUTHEAST,
+            Direction.SOUTH,
+            Direction.SOUTHWEST,
+            Direction.WEST,
+            Direction.NORTHWEST,
     };
 
     /**
@@ -52,6 +52,8 @@ public abstract class Robot {
     protected boolean useDenseExploration = false;
     public Integer spawnerRatKingIndex = null;
 
+    public static MicroManager microManager;
+
     Robot(RobotController rc) throws GameActionException {
         Robot.rc = rc;
         ID = rc.getID();
@@ -63,36 +65,40 @@ public abstract class Robot {
         visionAngle = rc.getType().getVisionAngle();
         centerLoc = new MapLocation(W / 2, H / 2);
 
+        microManager = new MicroManager();
+
         MovementManager.init(clockwisePriority);
         MapData.init();
         Comms.init();
     }
 
     public void generalBeforeTurn() throws GameActionException {
-//        if (rc.getType().isRatKingType()) {
-//            Debug.println("Ratking general before turn start start: " + Clock.getBytecodeNum());
-//        }
+        // if (rc.getType().isRatKingType()) {
+        // Debug.println("Ratking general before turn start start: " +
+        // Clock.getBytecodeNum());
+        // }
 
         if (rc.getType().isBabyRatType() || (rc.getType().isRatKingType() && turnCount >= 3))
             MapData.updateTurn(); // insane bytecode usage for rat kings
 
-//        if (rc.getType().isRatKingType()) {
-//            Debug.println("Ratking general before turn start: " + Clock.getBytecodeNum());
-//        }
+        // if (rc.getType().isRatKingType()) {
+        // Debug.println("Ratking general before turn start: " +
+        // Clock.getBytecodeNum());
+        // }
 
         if (turnCount > 3) {
             Comms.checkForRewriteAndResetPointer();
             Comms.readCheeseMinesFromSharedArray();
         }
 
-//        if (rc.getType().isRatKingType()) {
-//            Debug.println("Ratking general before turn mid: " + Clock.getBytecodeNum());
-//        }
+        // if (rc.getType().isRatKingType()) {
+        // Debug.println("Ratking general before turn mid: " + Clock.getBytecodeNum());
+        // }
 
-//        if (rc.getType().isRatKingType()) {
-//            Debug.println("Ratking general before turn after: " + Clock.getBytecodeNum());
-//        }
-
+        // if (rc.getType().isRatKingType()) {
+        // Debug.println("Ratking general before turn after: " +
+        // Clock.getBytecodeNum());
+        // }
 
         calculateRatCountRange();
     }
@@ -195,20 +201,23 @@ public abstract class Robot {
         if (closestCheeseMine != null) {
             // DEBUG: Verify the selected location actually has a cheese mine
             if (!MapData.hasCheeseMine(closestCheeseMine)) {
-                Debug.println("ERROR: Selected cheese mine location " + closestCheeseMine + " but hasCheeseMine() returns false!");
+                Debug.println("ERROR: Selected cheese mine location " + closestCheeseMine
+                        + " but hasCheeseMine() returns false!");
                 if (Debug.FAIL_FAST) {
                     throw new IllegalStateException("Selected cheese mine location " + closestCheeseMine);
                 }
             }
-//            Debug.addIndicatorString("explore cm: " + closestCheeseMine + " ");
-//            Debug.println("explore: cheese mine: " + closestCheeseMine);
-            // Blacklist when selected as explore target to prevent multiple rats from selecting same location
+            // Debug.addIndicatorString("explore cm: " + closestCheeseMine + " ");
+            // Debug.println("explore: cheese mine: " + closestCheeseMine);
+            // Blacklist when selected as explore target to prevent multiple rats from
+            // selecting same location
             MapData.blacklistCheeseMineForExploration(closestCheeseMine);
             return closestCheeseMine;
         }
 
         // Fall back to random exploration if no symmetry/mine targets available.
-        // Use a per-robot seeded RNG and enforce minimum distance so we don't just jitter locally.
+        // Use a per-robot seeded RNG and enforce minimum distance so we don't just
+        // jitter locally.
         Random rng = getSeededRNG();
         MapLocation target = null;
         int attempts = 0;
@@ -230,7 +239,8 @@ public abstract class Robot {
         return target;
     }
 
-    protected MapLocation chooseDenseExploreTarget(MapLocation myLoc, Direction specialDirFromRatKingToEdge) throws GameActionException {
+    protected MapLocation chooseDenseExploreTarget(MapLocation myLoc, Direction specialDirFromRatKingToEdge)
+            throws GameActionException {
         if (spawnerRatKingIndex == null) {
             return chooseSparseExploreTarget(myLoc);
         }
@@ -291,7 +301,8 @@ public abstract class Robot {
     }
 
     /**
-     * Tries to grab all cheese within the pickup radius (I don't think grabbing cheese gives an action cooldown)
+     * Tries to grab all cheese within the pickup radius (I don't think grabbing
+     * cheese gives an action cooldown)
      *
      */
     public static void tryGrabCheese(int pickupRadiusSq) throws GameActionException {
@@ -307,7 +318,7 @@ public abstract class Robot {
     public boolean tryBite(RobotInfo robot, boolean useCheeseIfAvailable) throws GameActionException {
         if (rc.canAttack(robot.location)) {
             if (useCheeseIfAvailable) {
-//                int availableCheese = rc.getAllCheese();
+                // int availableCheese = rc.getAllCheese();
                 int availableCheese = rc.getAllCheese() - Comms.livingRatKingCount();
                 if (robot.health == 12 && availableCheese >= 2) {
                     rc.attack(robot.location, 2);
@@ -328,7 +339,7 @@ public abstract class Robot {
         if (rc.canAttack(loc)) {
             if (useCheeseIfAvailable) {
                 RobotInfo robot = rc.senseRobotAtLocation(loc);
-//                int availableCheese = rc.getAllCheese();
+                // int availableCheese = rc.getAllCheese();
                 int availableCheese = rc.getAllCheese() - Comms.livingRatKingCount(); // TODO Fix isRatKingAlive method
                 if (robot.health == 12 && availableCheese >= 2) {
                     rc.attack(robot.location, 2);

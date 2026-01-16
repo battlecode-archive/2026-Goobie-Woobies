@@ -4,6 +4,7 @@ import battlecode.common.Direction;
 import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 import battlecode.common.RobotInfo;
+import v14_Pessi.Constants;
 import v14_Pessi.Robot;
 
 /**
@@ -24,7 +25,8 @@ public class Util {
      * Encodes a MapLocation into 12 bits (6 bits x, 6 bits y).
      * <p>
      * Encoding: coords stored directly (0=0, 59=59).
-     * Null location uses 63 for both coords (representing "coord 64" which is out of bounds).
+     * Null location uses 63 for both coords (representing "coord 64" which is out
+     * of bounds).
      *
      * @param location Location to convert, or null
      * @return 12-bit integer (4095 if null)
@@ -120,11 +122,13 @@ public class Util {
     }
 
     /**
-     * Primarily for finding tiles between loc and a cat (cats are 2x2 and their location is their bottom left one).
+     * Primarily for finding tiles between loc and a cat (cats are 2x2 and their
+     * location is their bottom left one).
      *
      * @param loc1           first loc
      * @param loc2BottomLeft second loc (bottom left of 2x2)
-     * @return The minimum chebyshev distance between loc1 and any of the 4 tiles of loc2's 2x2 area
+     * @return The minimum chebyshev distance between loc1 and any of the 4 tiles of
+     *         loc2's 2x2 area
      */
     public static int chebyshevDistanceTo2x2(MapLocation loc1, MapLocation loc2BottomLeft) {
         // Inline calculation to avoid creating MapLocation objects
@@ -132,18 +136,19 @@ public class Util {
         int y1 = loc1.y;
         int x2 = loc2BottomLeft.x;
         int y2 = loc2BottomLeft.y;
-        
+
         // Check all 4 corners of 2x2: (x2,y2), (x2+1,y2), (x2,y2+1), (x2+1,y2+1)
         int d00 = Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2));
         int d10 = Math.max(Math.abs(x1 - x2 - 1), Math.abs(y1 - y2));
         int d01 = Math.max(Math.abs(x1 - x2), Math.abs(y1 - y2 - 1));
         int d11 = Math.max(Math.abs(x1 - x2 - 1), Math.abs(y1 - y2 - 1));
-        
+
         return Math.min(Math.min(d00, d10), Math.min(d01, d11));
     }
 
     /**
-     * Calculates the distance to the nearest border of the map in the given direction.
+     * Calculates the distance to the nearest border of the map in the given
+     * direction.
      *
      * @param myLoc The unit's location
      * @param dir   The direction to calculate distance in
@@ -187,7 +192,7 @@ public class Util {
      */
     public static MapLocation getMidpointFromTwoLocs(MapLocation[] twoPossibleEnemyTowerLocs) {
         return new MapLocation((twoPossibleEnemyTowerLocs[0].x + twoPossibleEnemyTowerLocs[1].x) / 2,
-            (twoPossibleEnemyTowerLocs[0].y + twoPossibleEnemyTowerLocs[1].y) / 2);
+                (twoPossibleEnemyTowerLocs[0].y + twoPossibleEnemyTowerLocs[1].y) / 2);
     }
 
     /**
@@ -196,7 +201,8 @@ public class Util {
      * @param loc     The location to check
      * @param twoLocs Array containing exactly two locations
      * @param range   The range (distance squared) to check
-     * @return true if the location is within range of both locations, false otherwise
+     * @return true if the location is within range of both locations, false
+     *         otherwise
      */
     public static boolean locWithinRangeOfTwoLocs(MapLocation loc, MapLocation[] twoLocs, int range) {
         return loc.distanceSquaredTo(twoLocs[0]) <= range && loc.distanceSquaredTo(twoLocs[1]) <= range;
@@ -259,7 +265,7 @@ public class Util {
         MapLocation closestRobotLoc = null;
         int closestRobotDist = 676767;
         MapLocation robotLoc;
-        for (int i = robots.length; --i >= 0; ) {
+        for (int i = robots.length; --i >= 0;) {
             robotLoc = robots[i].getLocation();
             int dist = robotLoc.distanceSquaredTo(loc);
             if (dist < closestRobotDist) {
@@ -276,12 +282,14 @@ public class Util {
      * @return The RobotInfo of the closest robot, or null if array is empty
      */
     public static RobotInfo closestRobotInfo(MapLocation loc, RobotInfo[] robots) {
-        if (robots == null || robots.length == 0) return null;
+        if (robots == null || robots.length == 0)
+            return null;
         RobotInfo closestRobot = null;
         int closestRobotDist = Integer.MAX_VALUE;
-        for (int i = robots.length; --i >= 0; ) {
+        for (int i = robots.length; --i >= 0;) {
             RobotInfo robot = robots[i];
-            if (robot == null) continue;
+            if (robot == null)
+                continue;
             int dist = robot.getLocation().distanceSquaredTo(loc);
             if (dist < closestRobotDist) {
                 closestRobotDist = dist;
@@ -297,12 +305,14 @@ public class Util {
      * @return The closest location, or null if array is empty or null
      */
     public static MapLocation closestLocation(MapLocation target, MapLocation[] locations) {
-        if (locations == null || locations.length == 0) return null;
+        if (locations == null || locations.length == 0)
+            return null;
         MapLocation closest = null;
         int minDistSq = Integer.MAX_VALUE;
-        for (int i = locations.length; --i >= 0; ) {
+        for (int i = locations.length; --i >= 0;) {
             MapLocation loc = locations[i];
-            if (loc == null) continue;
+            if (loc == null)
+                continue;
             int distSq = target.distanceSquaredTo(loc);
             if (distSq < minDistSq) {
                 minDistSq = distSq;
@@ -376,7 +386,8 @@ public class Util {
      * @return Number of bits needed (ceiling of log2)
      */
     public static int bitsNeeded(int n) {
-        if (n <= 1) return 1; // At minimum 1 bit
+        if (n <= 1)
+            return 1; // At minimum 1 bit
         // Calculate ceiling of log2(n)
         return 32 - Integer.numberOfLeadingZeros(n - 1);
     }
@@ -394,8 +405,10 @@ public class Util {
 
     /**
      * Returns a direction to move in order to grab victim.
+     * 
      * @param victim
-     * @return null if no direction to move to grabbing angle, Direction.CENTER if already in position, move direction otherwise.
+     * @return null if no direction to move to grabbing angle, Direction.CENTER if
+     *         already in position, move direction otherwise.
      * @throws GameActionException
      */
     public static Direction determineVunerableRatAngle(RobotInfo victim) throws GameActionException {
@@ -579,8 +592,27 @@ public class Util {
 
                 return null;
             }
-            default -> { return null; }
+            default -> {
+                return null;
+            }
         }
         return null;
+    }
+
+    public static MapLocation getClosestEnemy(RobotInfo[] robots) {
+        MapLocation target = null;
+        MapLocation me = Robot.rc.getLocation();
+        int minDist = Constants.INF;
+
+        for (RobotInfo r : robots) {
+            MapLocation rloc = r.getLocation();
+            int dist = me.distanceSquaredTo(rloc);
+            if (target == null || dist < minDist) {
+                target = rloc;
+                minDist = dist;
+            }
+        }
+
+        return target;
     }
 }

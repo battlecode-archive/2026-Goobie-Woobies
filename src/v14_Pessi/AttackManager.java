@@ -1,0 +1,60 @@
+package v14_Pessi;
+
+import battlecode.common.*;
+
+public class AttackManager {
+    static void attack() throws GameActionException {
+        if (!Robot.rc.isActionReady())
+            return;
+
+        RobotInfo target = null;
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+
+        for (RobotInfo r : robots) {
+            if (r.getType() == UnitType.RAT_KING) {
+                MapLocation loc = getAttackableLocationNear(r.getLocation());
+                if (loc == null)
+                    continue;
+
+                Robot.rc.attack(loc);
+                return;
+            }
+
+            if (!Robot.rc.canAttack(r.getLocation()))
+                continue;
+
+            target = compare(target, r);
+        }
+
+        if (target == null)
+            return;
+
+        Robot.rc.attack(target.getLocation());
+
+        if (Robot.rc.canTurn())
+            Robot.rc.turn(Robot.rc.getLocation().directionTo(target.getLocation()));
+    }
+
+    static RobotInfo compare(RobotInfo A, RobotInfo B) {
+        if (A == null)
+            return B;
+        if (B == null)
+            return A;
+        if (A.getHealth() < B.getHealth())
+            return A;
+        return B;
+    }
+
+    static MapLocation getAttackableLocationNear(MapLocation loc) {
+        if (Robot.rc.canAttack(loc))
+            return loc;
+
+        for (Direction d : Robot.DIRECTIONS) {
+            MapLocation adj = loc.add(d);
+            if (Robot.rc.canAttack(adj)) {
+                return adj;
+            }
+        }
+        return null;
+    }
+}

@@ -8,7 +8,7 @@ import v14_Pessi.UnitModules.*;
  * Baby rat unit implementation.
  */
 public class BabyRat extends Robot {
-    //region ============= ENUMS =============
+    // region ============= ENUMS =============
 
     public enum State {
         EXPLORING("EX"),
@@ -30,9 +30,9 @@ public class BabyRat extends Robot {
         }
     }
 
-    //endregion
+    // endregion
 
-    //region ============= FIELDS =============
+    // region ============= FIELDS =============
 
     public static State currentState;
     private static State previousState = null;
@@ -45,18 +45,20 @@ public class BabyRat extends Robot {
     private final long[] cachedSemiEnemyRats = null;
     private final int cachedSemiEnemyRatsRound = -1;
 
-    //endregion
+    private boolean hasMicro = false;
 
-    //region ============= CONSTRUCTOR =============
+    // endregion
+
+    // region ============= CONSTRUCTOR =============
 
     public BabyRat(RobotController rc) throws GameActionException {
         super(rc);
         currentState = State.EXPLORING;
     }
 
-    //endregion
+    // endregion
 
-    //region ============= LIFECYCLE METHODS =============
+    // region ============= LIFECYCLE METHODS =============
 
     @Override
     void beforeTurn() throws GameActionException {
@@ -66,27 +68,35 @@ public class BabyRat extends Robot {
                 SymmetryManager.setBase(Comms.getClosestRatKing(rc.getLocation()));
         }
 
-        // Sync symmetry from global array before processing squeaks (if not already determined)
+        // Sync symmetry from global array before processing squeaks (if not already
+        // determined)
         Comms.syncSymmetryFromGlobalArray();
 
-        // Early exit from RETURNING: if we're returning to tell king about POI/symmetry, but it's now in shared array/globally known
+        // Early exit from RETURNING: if we're returning to tell king about
+        // POI/symmetry, but it's now in shared array/globally known
         // (similar to how symmetry might become globally known before we report it)
-        // Also exit if we were returning for cheese but no longer have enough cheese to transfer
+        // Also exit if we were returning for cheese but no longer have enough cheese to
+        // transfer
         if (currentState == State.RETURNING) {
             int newSize = Comms.removePOILocsAlreadyInSharedArray();
             // Exit RETURNING if no more POIs to tell about AND no symmetry info to tell
-            // Check both: flag (tracks if we have new info) AND if symmetry is globally known (someone else reported it)
-            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
-                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            // Check both: flag (tracks if we have new info) AND if symmetry is globally
+            // known (someone else reported it)
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing &&
+                    !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
             // Check if we still have cheese to transfer (if we were returning for cheese)
             boolean hasCheeseToTransfer = rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer;
-            
+
             if (newSize == 0 && !hasSymmetryToTell && !hasCheeseToTransfer) {
-                // No more POIs to tell king about, no symmetry info to tell, and no cheese to transfer
+                // No more POIs to tell king about, no symmetry info to tell, and no cheese to
+                // transfer
                 currentState = State.EXPLORING;
                 Debug.addIndicatorString("LEAVE RET");
             }
         }
+
+        microManager.computeMicroArray();
+        hasMicro = microManager.doMicro();
 
         // Process all squeaks (updates SymmetryManager and MapData)
         Comms.processAllSqueaks();
@@ -121,17 +131,20 @@ public class BabyRat extends Robot {
         tryGrabCheese(GameConstants.CHEESE_PICK_UP_RADIUS_SQUARED);
 
         MapLocation closestRatKingLoc = Comms.getClosestRatKing(myLoc);
-        boolean isWithinClosestRatKingVision = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING.getVisionRadiusSquared();
+        boolean isWithinClosestRatKingVision = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
+                .getVisionRadiusSquared();
 
         // if near a rat king at end of turn, just try transferring cheese to em
-        int distToClosestRatKingPart = myLoc.distanceSquaredTo(closestRatKingLoc.add(closestRatKingLoc.directionTo(myLoc)));
+        int distToClosestRatKingPart = myLoc
+                .distanceSquaredTo(closestRatKingLoc.add(closestRatKingLoc.directionTo(myLoc)));
         if (rc.getRawCheese() > 0 && distToClosestRatKingPart <= GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED) {
             if (rc.canTransferCheese(closestRatKingLoc, rc.getRawCheese()))
                 rc.transferCheese(closestRatKingLoc, rc.getRawCheese());
         }
 
         // Squeak all buffered info at end of turn (only once per turn)
-        // Priority: squeak to rat king buffer > general tagged locs buffer, and always symmetry info
+        // Priority: squeak to rat king buffer > general tagged locs buffer, and always
+        // symmetry info
         Comms.squeakBufferedInfoAtEndOfTurn(isWithinClosestRatKingVision);
 
         // Build cat traps near cats
@@ -144,42 +157,46 @@ public class BabyRat extends Robot {
             }
         }
 
-        // if we were returning, decide at the very end of our turn if we have returned/been in return range long enough
+        // if we were returning, decide at the very end of our turn if we have
+        // returned/been in return range long enough
         if (currentState == State.RETURNING && isWithinClosestRatKingVision) {
             Debug.addIndicatorString("dPOILocsKing: " + Comms.discoveredPOILocsForKing.size());
 
             // once in range of king, only reason we should stay in range is:
-            //  - if we have locs we still wanna squeak
-            //  - if we still have cheese to transfer
-            //  - if we still have symmetry info to tell
+            // - if we have locs we still wanna squeak
+            // - if we still have cheese to transfer
+            // - if we still have symmetry info to tell
             boolean hasCheeseToTransfer = rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer;
-            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
-                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing &&
+                    !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
             if (Comms.discoveredPOILocsForKing.size() == 0 && !hasCheeseToTransfer && !hasSymmetryToTell) {
                 currentState = State.EXPLORING;
             }
         }
     }
 
-    //endregion
+    // endregion
 
-    //region ============= STATE DECISION =============
+    // region ============= STATE DECISION =============
 
     private void decideTurnStartingState() throws GameActionException {
-        // PRIORITY 1: Check if we're being carried or thrown (highest priority, can't do anything else)
+        // PRIORITY 1: Check if we're being carried or thrown (highest priority, can't
+        // do anything else)
         if (Robot.rc.isBeingCarried() || Robot.rc.isBeingThrown()) {
             currentState = State.CARRIED_OR_THROWN;
             return;
         }
 
         // PRIORITY 2: Return for symm telling or new cheese mine
-        // TODO: decide if we should make this if we know its not one symm instead of having to know its a
-        //  specific symm
-        // Only enter RETURNING if we actually have symmetry info to tell (hasNewSymmetryForKing flag)
+        // TODO: decide if we should make this if we know its not one symm instead of
+        // having to know its a
+        // specific symm
+        // Only enter RETURNING if we actually have symmetry info to tell
+        // (hasNewSymmetryForKing flag)
         // This prevents forcing RETURNING after we've already squeaked the symmetry
         if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown()) {
-            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
-                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing &&
+                    !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
             // Only force RETURNING if we actually have symmetry to tell
             if (hasSymmetryToTell) {
                 currentState = State.RETURNING;
@@ -189,8 +206,10 @@ public class BabyRat extends Robot {
         }
 
         if (Comms.hasNewCheeseMinesNotInSharedArray()) {
-            // Only force RETURNING if we have cheese mines to report, or if we're not already in RETURNING
-            // If we're already in RETURNING, check if we still have POIs (after cleanup in beforeTurn)
+            // Only force RETURNING if we have cheese mines to report, or if we're not
+            // already in RETURNING
+            // If we're already in RETURNING, check if we still have POIs (after cleanup in
+            // beforeTurn)
             if (currentState != State.RETURNING || Comms.discoveredPOILocsForKing.size() > 0) {
                 currentState = State.RETURNING;
                 Debug.addIndicatorString(Debug.INFO, "CHEESE_MINE->" + currentState);
@@ -209,14 +228,14 @@ public class BabyRat extends Robot {
         // If we're already in RETURNING but have no cheese to transfer, exit RETURNING
         if (currentState == State.RETURNING && rc.getRawCheese() < Constants.cheeseThresholdToGoTransfer) {
             // Check if we have any other reason to be returning
-            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing && 
-                !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
+            boolean hasSymmetryToTell = Comms.hasNewSymmetryForKing &&
+                    !(SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown());
             if (Comms.discoveredPOILocsForKing.size() == 0 && !hasSymmetryToTell) {
                 // No reason to be returning, will fall through to other states
                 currentState = State.EXPLORING;
             }
         }
-        
+
         if (currentState != State.COMBAT_RAT && rc.getRawCheese() >= Constants.cheeseThresholdToGoTransfer) {
             currentState = State.RETURNING;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
@@ -231,17 +250,18 @@ public class BabyRat extends Robot {
             return;
         }
 
-//        // if we know of a "stale" sighting of enemy rat, lets try to combat their ahh too
-//        if (Robot.rc.getRoundNum() > 2) {
-//            MapLocation myLoc = Robot.rc.getLocation();
-//            cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
-//            cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
-//            if (cachedSemiEnemyRats.length > 0) {
-//                currentState = State.COMBAT_RAT;
-//                Debug.addIndicatorString(Debug.INFO, "->" + currentState);
-//                return;
-//            }
-//        }
+        // // if we know of a "stale" sighting of enemy rat, lets try to combat their
+        // ahh too
+        // if (Robot.rc.getRoundNum() > 2) {
+        // MapLocation myLoc = Robot.rc.getLocation();
+        // cachedSemiEnemyRats = MapData.getSemiEnemyBabyRats(myLoc, 17);
+        // cachedSemiEnemyRatsRound = Robot.rc.getRoundNum();
+        // if (cachedSemiEnemyRats.length > 0) {
+        // currentState = State.COMBAT_RAT;
+        // Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+        // return;
+        // }
+        // }
 
         // PRIORITY 6: Look for cheese
         if (MapData.hasCheese()) {
@@ -255,18 +275,18 @@ public class BabyRat extends Robot {
         Debug.addIndicatorString(Debug.INFO, "->" + currentState);
     }
 
-    //endregion
+    // endregion
 
-    //region ============= STATE IMPLEMENTATIONS =============
+    // region ============= STATE IMPLEMENTATIONS =============
 
     public void runExploring() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation nearestCheese = MapData.getBestCheese(myLoc);
 
         if (nearestCheese != null) {
-//            rotatingForCheese = false;
-//            rotationsForCheese = 0;
-//            currentCheeseTarget = null;
+            // rotatingForCheese = false;
+            // rotationsForCheese = 0;
+            // currentCheeseTarget = null;
             Debug.addIndicatorString("->CH");
             currentState = State.CHEESING;
             return;
@@ -277,11 +297,13 @@ public class BabyRat extends Robot {
             exploreTarget = chooseNewExploreTarget(myLoc);
         }
 
-        // If we're currently exploring toward a known cheese mine and we've gotten close enough to
-        // actually see/sense that area, blacklist it for a short cooldown so we cycle to other mines.
+        // If we're currently exploring toward a known cheese mine and we've gotten
+        // close enough to
+        // actually see/sense that area, blacklist it for a short cooldown so we cycle
+        // to other mines.
         if (exploreTarget != null
-            && MapData.hasCheeseMine(exploreTarget)
-            && myLoc.distanceSquaredTo(exploreTarget) <= Robot.visionRadiusSquared) {
+                && MapData.hasCheeseMine(exploreTarget)
+                && myLoc.distanceSquaredTo(exploreTarget) <= Robot.visionRadiusSquared) {
             MapData.blacklistCheeseMineForExploration(exploreTarget);
             exploreTarget = chooseNewExploreTarget(myLoc);
         }
@@ -306,161 +328,178 @@ public class BabyRat extends Robot {
     }
 
     public void runCombatRat() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
+        AttackManager.attack();
 
-        // Use cached enemy data from MapData (already updated in generalBeforeTurn)
-        // This avoids redundant senseNearbyRobots call that decideTurnStartingState already did
-        RobotInfo[] enemyRatKings = MapData.getCachedEnemyRatKings();
-        RobotInfo[] enemyBabyRats = MapData.getCachedEnemyBabyRats();
-
-        RobotInfo bestTarget = null;
-        int bestTargetScore = Integer.MIN_VALUE;
-        UnitType bestTargetType = null;
-
-        // if rat king, get ratking with lowest health (score = health missing)
-        for (RobotInfo r : enemyRatKings) {
-            if (r.getType() == UnitType.RAT_KING) {
-                int score = UnitType.RAT_KING.getHealth() - r.getHealth();
-                if (score > bestTargetScore) {
-                    bestTargetScore = score;
-                    bestTarget = r;
-                    bestTargetType = UnitType.RAT_KING;
-                }
-                break;
-            }
-        }
-
-        if (bestTarget == null) {
-            // if no rat king, get baby rat with scoring criteria:
-            //  - cheese carrying amount: +1 for each 5 cheese carried
-            //  - distance: -0 if adjacent or one tile away AND we can move to attack range of them, -10 for each tile after that
-            //  - health: -1 for every 5 health points missing (less health == less subtracted)
-            //    - +100 if remaining health <= bite damage
-            // TODO: factor in ratnapping, buffing bite damage, and more
-            for (RobotInfo r : enemyBabyRats) {
-                int score = 0;
-                score += r.getRawCheeseAmount() / 5;
-                int distSq = myLoc.distanceSquaredTo(r.getLocation());
-                if (distSq <= 3) {
-                    score -= 0;
-                } else if (distSq <= 8) {
-                    score -= 10;
-                } else {
-                    score -= 20;
-                }
-                score -= r.getHealth() / 5;
-                if (r.getHealth() <= GameConstants.RAT_BITE_DAMAGE) {
-                    score += 100;
-                }
-
-                if (score > bestTargetScore) {
-                    bestTargetScore = score;
-                    bestTarget = r;
-                    bestTargetType = UnitType.BABY_RAT;
-                }
-            }
-        }
-
-        // once best target picked, if need to move into range to attack them, do that
-        if (bestTarget != null) {
-            MapLocation bestTargetLoc = bestTarget.getLocation();
-
-            if (bestTargetType.isRatKingType()) {
-                bestTargetLoc = bestTargetLoc.add(bestTargetLoc.directionTo(myLoc));
-            }
-
-            Debug.addIndicatorString("BestTarget: " + bestTargetLoc);
-
-            if (!myLoc.isAdjacentTo(bestTargetLoc)) {
-                MovementManager.bugnavMoveTo(bestTargetLoc, true, true);
-            }
-
-            Direction dirToTarget = myLoc.directionTo(bestTargetLoc);
-            if (rc.isTurningReady() && rc.getLocation().directionTo(bestTargetLoc) != rc.getDirection()) {
-                Robot.rc.turn(dirToTarget);
-            }
-
-            // if can attack it, attack!
-            if (rc.canAttack(bestTargetLoc)) {
-                rc.attack(bestTargetLoc);
-            }
-
-        } else {
-            // no target, just go explore ig
+        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        if (robots.length == 0) {
             currentState = State.EXPLORING;
             Debug.addIndicatorString(Debug.INFO, "->" + currentState);
         }
     }
 
+    // public void runCombatRat() throws GameActionException {
+    // MapLocation myLoc = Robot.rc.getLocation();
+    //
+    // // Use cached enemy data from MapData (already updated in generalBeforeTurn)
+    // // This avoids redundant senseNearbyRobots call that decideTurnStartingState
+    // already did
+    // RobotInfo[] enemyRatKings = MapData.getCachedEnemyRatKings();
+    // RobotInfo[] enemyBabyRats = MapData.getCachedEnemyBabyRats();
+    //
+    // RobotInfo bestTarget = null;
+    // int bestTargetScore = Integer.MIN_VALUE;
+    // UnitType bestTargetType = null;
+    //
+    // // if rat king, get ratking with lowest health (score = health missing)
+    // for (RobotInfo r : enemyRatKings) {
+    // if (r.getType() == UnitType.RAT_KING) {
+    // int score = UnitType.RAT_KING.getHealth() - r.getHealth();
+    // if (score > bestTargetScore) {
+    // bestTargetScore = score;
+    // bestTarget = r;
+    // bestTargetType = UnitType.RAT_KING;
+    // }
+    // break;
+    // }
+    // }
+    //
+    // if (bestTarget == null) {
+    // // if no rat king, get baby rat with scoring criteria:
+    // // - cheese carrying amount: +1 for each 5 cheese carried
+    // // - distance: -0 if adjacent or one tile away AND we can move to attack
+    // range of them, -10 for each tile after that
+    // // - health: -1 for every 5 health points missing (less health == less
+    // subtracted)
+    // // - +100 if remaining health <= bite damage
+    // // TODO: factor in ratnapping, buffing bite damage, and more
+    // for (RobotInfo r : enemyBabyRats) {
+    // int score = 0;
+    // score += r.getRawCheeseAmount() / 5;
+    // int distSq = myLoc.distanceSquaredTo(r.getLocation());
+    // if (distSq <= 3) {
+    // score -= 0;
+    // } else if (distSq <= 8) {
+    // score -= 10;
+    // } else {
+    // score -= 20;
+    // }
+    // score -= r.getHealth() / 5;
+    // if (r.getHealth() <= GameConstants.RAT_BITE_DAMAGE) {
+    // score += 100;
+    // }
+    //
+    // if (score > bestTargetScore) {
+    // bestTargetScore = score;
+    // bestTarget = r;
+    // bestTargetType = UnitType.BABY_RAT;
+    // }
+    // }
+    // }
+    //
+    // // once best target picked, if need to move into range to attack them, do
+    // that
+    // if (bestTarget != null) {
+    // MapLocation bestTargetLoc = bestTarget.getLocation();
+    //
+    // if (bestTargetType.isRatKingType()) {
+    // bestTargetLoc = bestTargetLoc.add(bestTargetLoc.directionTo(myLoc));
+    // }
+    //
+    // Debug.addIndicatorString("BestTarget: " + bestTargetLoc);
+    //
+    // if (!myLoc.isAdjacentTo(bestTargetLoc)) {
+    // MovementManager.bugnavMoveTo(bestTargetLoc, true, true);
+    // }
+    //
+    // Direction dirToTarget = myLoc.directionTo(bestTargetLoc);
+    // if (rc.isTurningReady() && rc.getLocation().directionTo(bestTargetLoc) !=
+    // rc.getDirection()) {
+    // Robot.rc.turn(dirToTarget);
+    // }
+    //
+    // // if can attack it, attack!
+    // if (rc.canAttack(bestTargetLoc)) {
+    // rc.attack(bestTargetLoc);
+    // }
+    //
+    // } else {
+    // // no target, just go explore ig
+    // currentState = State.EXPLORING;
+    // Debug.addIndicatorString(Debug.INFO, "->" + currentState);
+    // }
+    // }
 
     public void runCombatCat() throws GameActionException {
-//        MapLocation myLoc = Robot.rc.getLocation();
-//
-//        // OPTIMIZATION: Use lighter-weight vision-only check first
-//        MapLocation closestCatLoc = MapData.getClosestVisibleCat(myLoc);
-//
-//        // Only use expensive semi-persistent search if no cat in vision
-//        if (closestCatLoc == null) {
-//            long catEntry = MapData.getSemiClosestCat(myLoc);
-//            if (catEntry != 0L) {
-//                closestCatLoc = new MapLocation(MapData.semiEntryX(catEntry), MapData.semiEntryY(catEntry));
-//            }
-//        }
-//
-//        if (closestCatLoc == null) {
-//            exitKiting();
-//            return;
-//        }
-//
-//        int distToCat = myLoc.distanceSquaredTo(closestCatLoc);
-//
-//        // Try to turn toward cat to keep it in vision
-//        if (Robot.rc.canTurn()) {
-//            Direction toCat = myLoc.directionTo(closestCatLoc);
-//            Direction currentDir = Robot.rc.getDirection();
-//
-//            // Only turn if not already facing roughly toward cat
-//            if (!currentDir.equals(toCat) &&
-//                !currentDir.rotateLeft().equals(toCat) &&
-//                !currentDir.rotateRight().equals(toCat)) {
-//                Robot.rc.turn(toCat);
-//                // Lightweight update - only refresh cat positions after turning
-//                MapData.updateCatsOnly();
-//
-//                // Update cat position from fresh data
-//                MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
-//                if (updatedCatLoc != null) {
-//                    closestCatLoc = updatedCatLoc;
-//                    distToCat = myLoc.distanceSquaredTo(closestCatLoc);
-//                }
-//            }
-//        }
-//
-//        // Execute kiting behavior
-//        performKiting(myLoc, closestCatLoc, distToCat);
+        // MapLocation myLoc = Robot.rc.getLocation();
+        //
+        // // OPTIMIZATION: Use lighter-weight vision-only check first
+        // MapLocation closestCatLoc = MapData.getClosestVisibleCat(myLoc);
+        //
+        // // Only use expensive semi-persistent search if no cat in vision
+        // if (closestCatLoc == null) {
+        // long catEntry = MapData.getSemiClosestCat(myLoc);
+        // if (catEntry != 0L) {
+        // closestCatLoc = new MapLocation(MapData.semiEntryX(catEntry),
+        // MapData.semiEntryY(catEntry));
+        // }
+        // }
+        //
+        // if (closestCatLoc == null) {
+        // exitKiting();
+        // return;
+        // }
+        //
+        // int distToCat = myLoc.distanceSquaredTo(closestCatLoc);
+        //
+        // // Try to turn toward cat to keep it in vision
+        // if (Robot.rc.canTurn()) {
+        // Direction toCat = myLoc.directionTo(closestCatLoc);
+        // Direction currentDir = Robot.rc.getDirection();
+        //
+        // // Only turn if not already facing roughly toward cat
+        // if (!currentDir.equals(toCat) &&
+        // !currentDir.rotateLeft().equals(toCat) &&
+        // !currentDir.rotateRight().equals(toCat)) {
+        // Robot.rc.turn(toCat);
+        // // Lightweight update - only refresh cat positions after turning
+        // MapData.updateCatsOnly();
+        //
+        // // Update cat position from fresh data
+        // MapLocation updatedCatLoc = MapData.getClosestVisibleCat(myLoc);
+        // if (updatedCatLoc != null) {
+        // closestCatLoc = updatedCatLoc;
+        // distToCat = myLoc.distanceSquaredTo(closestCatLoc);
+        // }
+        // }
+        // }
+        //
+        // // Execute kiting behavior
+        // performKiting(myLoc, closestCatLoc, distToCat);
     }
 
     public void runCarryingRat() throws GameActionException {
         // TODO: need better micro on what to do with a held rat
-        //  - throwing at a wall/dirt(/enemy?) is best, so want to do that
-        //  - even taking time to place dirt, back up, then throw rat into that, is that the tech?
-//        if (Robot.rc.getCarrying() == null) {
-//            currentState = State.EXPLORING;
-//            return;
-//        }
-//
-//        MapLocation myLoc = Robot.rc.getLocation();
-//        MapLocation closestKing = Comms.getClosestRatKing(myLoc);
-//        Direction dirToKing = myLoc.directionTo(closestKing);
-//        if (closestKing != null) {
-//            tryTurn(dirToKing.opposite());
-//            if (rc.getDirection() == dirToKing.opposite()) {
-//                Debug.println("THRW");
-//                tryThrow();
-//            }
-//        }
+        // - throwing at a wall/dirt(/enemy?) is best, so want to do that
+        // - even taking time to place dirt, back up, then throw rat into that, is that
+        // the tech?
+        // if (Robot.rc.getCarrying() == null) {
+        // currentState = State.EXPLORING;
+        // return;
+        // }
+        //
+        // MapLocation myLoc = Robot.rc.getLocation();
+        // MapLocation closestKing = Comms.getClosestRatKing(myLoc);
+        // Direction dirToKing = myLoc.directionTo(closestKing);
+        // if (closestKing != null) {
+        // tryTurn(dirToKing.opposite());
+        // if (rc.getDirection() == dirToKing.opposite()) {
+        // Debug.println("THRW");
+        // tryThrow();
+        // }
+        // }
 
-        // Check if we're still carrying a rat (use direct API call instead of iteration)
+        // Check if we're still carrying a rat (use direct API call instead of
+        // iteration)
         if (Robot.rc.getCarrying() == null) {
             // No longer carrying a rat, return to exploring
             currentState = State.EXPLORING;
@@ -506,9 +545,9 @@ public class BabyRat extends Robot {
         // leaving returning state is handled in after turn
     }
 
-    //endregion
+    // endregion
 
-    //region ============= RAT KING HELPERS =============
+    // region ============= RAT KING HELPERS =============
 
     private void identifySpawnerRatKing() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
@@ -532,7 +571,8 @@ public class BabyRat extends Robot {
      * If not, swaps to the closest rat king.
      */
     private void checkSpawnRatKingAlive() throws GameActionException {
-        if (spawnerRatKingIndex == null) return;
+        if (spawnerRatKingIndex == null)
+            return;
 
         Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
         if (tagged == null) {
@@ -573,5 +613,5 @@ public class BabyRat extends Robot {
         return cachedRatKingLoc;
     }
 
-    //endregion
+    // endregion
 }
