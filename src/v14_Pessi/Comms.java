@@ -359,15 +359,15 @@ public class Comms {
         } else {
             // NOT in range of rat king: use normal buffer
             // If buffer has stuff, squeak that
-            if (discoveredPOILocs.size() > 0) {
-                int[] locs = getAndRemoveUpTo2(discoveredPOILocs);
-                if (locs != null) {
-                    loc1 = locs[0];
-                    loc2 = locs[1];
-                    shouldSqueak = true;
-                    shouldClearRelaySymmFlag = true;
-                }
-            }
+//            if (discoveredPOILocs.size() > 0) {
+//                int[] locs = getAndRemoveUpTo2(discoveredPOILocs);
+//                if (locs != null) {
+//                    loc1 = locs[0];
+//                    loc2 = locs[1];
+//                    shouldSqueak = true;
+//                    shouldClearRelaySymmFlag = true;
+//                }
+//            }
             // If have new symm info to relay, ensure we squeak it (with null locs if no
             // buffer items)
             if (hasSymmetryInfo && hasNewSymmetryToRelay) {
