@@ -1,0 +1,301 @@
+package v17_GlubtubbisWepple;
+
+import battlecode.common.*;
+import v17_GlubtubbisWepple.Fast.FastIterableLocSet;
+
+import java.util.HashMap;
+
+public class MapData {
+    final static int SEEN_BIT = 1;
+    final static int CHEESE_MINE_BIT = 2;
+    final static int WALL_BIT = 4;
+
+    static int[][] persistentMap;
+
+    // Cache of known cheese mines - avoids O(W*H) scan
+    // Uses FastIterableLocSet for efficient iteration over MapLocations
+    private static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(100);
+    private static boolean knownCheeseMinesNeedsUpdate = false;
+    // cheese mines that get blacklisted, so we don't keep trying to explore to them
+    private static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
+
+    // Cheese mines on "our side" vs "enemy side" of symmetry line
+    private static final FastIterableLocSet friendlySidedCheeseMines = new FastIterableLocSet(100);
+    private static final FastIterableLocSet enemySidedCheeseMines = new FastIterableLocSet(100);
+
+    public static void init() {
+        persistentMap = new int[Robot.W][Robot.H];
+    }
+
+    public static void updateMapInfos() throws GameActionException {
+        MapInfo[] infos = Robot.rc.senseNearbyMapInfos();
+
+        for (MapInfo info : infos) {
+            MapLocation loc = info.getMapLocation();
+            int x = loc.x;
+            int y = loc.y;
+            boolean wasSeenBefore = hasSeen(loc);
+
+            if (info.hasCheeseMine()) {
+                // Check seen bit and add to buffer BEFORE setting seen bit
+                if (!wasSeenBefore) {
+                    CommsSqueak.addMineToPendingBuffer(loc);
+                }
+
+                addCheeseMineToCache(loc);
+
+                MapLocation symLoc = null;
+                // add symmetric loc too if we know symmetry locally
+                if (SymmetryManager.isSymmetryDetermined()) {
+                    symLoc = SymmetryManager.getSymmetric(loc);
+                    if (symLoc != null && !hasCheeseMine(symLoc)) {
+                        addCheeseMineToCache(symLoc);
+                    }
+                }
+
+                // Populate friendly/enemy sided structures if symmetry is known globally
+                if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
+                        && CommsArray.isCheeseMinesRewritten()) {
+                    CommsArray.addToSidedCheeseMines(loc);
+                    if (symLoc != null) {
+                        CommsArray.addToSidedCheeseMines(symLoc);
+                    }
+                }
+
+                // Add symmetric location to buffer if first time seeing original location
+                if (!wasSeenBefore) {
+                    CommsSqueak.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
+                }
+
+                // Rat king writes to shared array
+                if (Robot.rc.getType().isRatKingType()) {
+                    if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
+                            && !CommsArray.isCheeseMinesRewritten()) {
+                        if (symLoc != null) {
+                            if (!CommsArray.isLocationInSharedArray(loc)) {
+                                CommsArray.writeCheeseMineToSharedArray(loc);
+                            }
+                            if (!CommsArray.isLocationInSharedArray(symLoc)) {
+                                CommsArray.writeCheeseMineToSharedArray(symLoc);
+                            }
+                        } else {
+                            if (!CommsArray.isLocationInSharedArray(loc)) {
+                                CommsArray.writeCheeseMineToSharedArray(loc);
+                            }
+                        }
+                    } else {
+                        if (!CommsArray.isLocationInSharedArray(loc)) {
+                            CommsArray.writeCheeseMineToSharedArray(loc);
+                        }
+                    }
+                }
+            }
+
+            // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can check it)
+            persistentMap[x][y] |= SEEN_BIT;
+
+            // Set wall bit ONLY if this location actually has a wall (permanent)
+            // Walls are persistent and should only be set once based on MapInfo.isWall()
+            if (info.isWall() && (persistentMap[x][y] & WALL_BIT) == 0) {
+                persistentMap[x][y] |= WALL_BIT;
+            }
+        }
+    }
+
+    public static boolean hasSeen(MapLocation loc) {
+        return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
+    }
+
+    public static boolean hasCheeseMine(MapLocation loc) {
+        return (persistentMap[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
+    }
+
+    public static void addCheeseMineToCache(MapLocation loc) {
+        int x = loc.x;
+        int y = loc.y;
+
+        // Bounds check to prevent ArrayIndexOutOfBoundsException
+        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
+            Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + persistentMap.length + "x"
+                    + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
+            return;
+        }
+
+        if ((persistentMap[x][y] & CHEESE_MINE_BIT) == 0) {
+            persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
+            // Add to FastIterableLocSet cache
+            knownCheeseMines.add(loc);
+            knownCheeseMinesNeedsUpdate = true; // Mark that array needs updating
+        }
+    }
+
+    public static MapLocation getClosestCheeseMine(MapLocation from) {
+        if (knownCheeseMines.size == 0)
+            return null;
+
+        // Update the iterable array if we've added new locations
+        if (knownCheeseMinesNeedsUpdate) {
+            knownCheeseMines.updateIterable();
+            knownCheeseMinesNeedsUpdate = false;
+        }
+
+        MapLocation closest = null;
+        int minDist = Integer.MAX_VALUE;
+
+        // Iterate through the MapLocation array (fast, no decoding needed)
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null)
+                continue; // Skip null entries
+
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        return closest;
+    }
+
+    public static MapLocation getClosestNonBlacklistedCheeseMine(MapLocation from) {
+        if (knownCheeseMines.size == 0)
+            return null;
+
+        if (knownCheeseMinesNeedsUpdate) {
+            knownCheeseMines.updateIterable();
+            knownCheeseMinesNeedsUpdate = false;
+        }
+
+        int currentRound = Robot.rc.getRoundNum();
+        MapLocation closest = null;
+        int minDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null)
+                continue;
+
+            // DEBUG: Verify this location actually has a cheese mine
+            if (!hasCheeseMine(mineLoc)) {
+                Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
+                continue;
+            }
+
+            Integer blacklistUntilRound = exploreBlacklistCheeseMines.get(mineLoc);
+            if (blacklistUntilRound != null) {
+                if (currentRound >= blacklistUntilRound) {
+                    exploreBlacklistCheeseMines.remove(mineLoc);
+                } else {
+                    continue;
+                }
+            }
+
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        if (closest != null) {
+            // DEBUG: Verify the returned location
+            if (!hasCheeseMine(closest)) {
+                Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
+                        + " but hasCheeseMine() returns false!");
+            }
+        }
+
+        return closest;
+    }
+
+    public static void blacklistCheeseMineForExploration(MapLocation loc) {
+        int currentRound = Robot.rc.getRoundNum();
+        int blacklistUntilRound = currentRound + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+        exploreBlacklistCheeseMines.put(loc, blacklistUntilRound);
+    }
+
+    public static void addFriendlySidedCheeseMine(MapLocation loc) {
+        if (loc != null) {
+            friendlySidedCheeseMines.add(loc);
+        }
+    }
+
+    public static void addEnemySidedCheeseMine(MapLocation loc) {
+        if (loc != null) {
+            enemySidedCheeseMines.add(loc);
+        }
+    }
+
+    public static void clearSidedCheeseMines() {
+        friendlySidedCheeseMines.clear();
+        enemySidedCheeseMines.clear();
+    }
+
+    public static boolean isWall(MapLocation loc) {
+        int x = loc.x, y = loc.y;
+        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
+            return false;
+        }
+        return (persistentMap[x][y] & WALL_BIT) != 0;
+    }
+
+    public static void addWall(MapLocation loc) {
+        persistentMap[loc.x][loc.y] |= WALL_BIT | SEEN_BIT;
+    }
+
+    public static boolean isPassable(MapLocation loc) {
+        return !isWall(loc);
+    }
+
+    // ----------
+
+    static MapLocation closestMine = null;
+    static int closestMineDist = Constants.INF;
+
+    static void updateClosestMine() throws GameActionException {
+        checkCurrentMine();
+
+        if (closestMine != null)
+            return;
+
+        MapLocation me = Robot.rc.getLocation();
+        closestMine = null;
+        closestMineDist = Constants.INF;
+
+        int now = Robot.rc.getRoundNum();
+
+        knownCheeseMines.updateIterable();
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation loc = knownCheeseMines.locs[i];
+            if (loc == null)
+                continue;
+
+            Integer until = exploreBlacklistCheeseMines.get(loc);
+            if (until != null) {
+                if (until > now)
+                    continue;
+                exploreBlacklistCheeseMines.remove(loc);
+            }
+
+            int d = me.distanceSquaredTo(loc);
+            if (closestMine == null || d < closestMineDist) {
+                closestMine = loc;
+                closestMineDist = d;
+            }
+        }
+    }
+
+    static void checkCurrentMine() throws GameActionException {
+        if (closestMine == null)
+            return;
+        if (Robot.rc.canSenseLocation(closestMine)
+                && Robot.rc.getLocation().distanceSquaredTo(closestMine) <= 5) {
+
+            exploreBlacklistCheeseMines.put(closestMine,
+                    Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
+
+            closestMine = null;
+        }
+    }
+}

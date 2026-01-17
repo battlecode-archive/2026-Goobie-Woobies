@@ -1,0 +1,195 @@
+package v17_GlubtubbisWepple;
+
+import battlecode.common.*;
+
+public class BabyRat extends Robot {
+    MapLocation lastSeenEnemyRatKing;
+    boolean hasMicro = false;
+    MapLocation earlyExploreLoc = null;
+
+    BabyRat(RobotController rc) throws GameActionException {
+        super(rc);
+        MicroManager.init();
+        Explore.init();
+    }
+
+    @Override
+    void beforeTurn() throws GameActionException {
+        MapData.updateMapInfos();
+
+        if (Robot.turnCount == 0) {
+            if (!SymmetryManager.isSymmetryDetermined())
+                SymmetryManager.setBase(Robot.centerLoc);
+        }
+
+        CommsArray.syncSymmetryFromGlobalArray();
+        CommsSqueak.purgeKingBuffersAtStartOfTurn();
+        CommsSqueak.readSqueaks();
+
+        MovementManager.update();
+        updateHelpTarget();
+        MicroManager.computeMicroArray();
+        hasMicro = MicroManager.doMicro();
+
+        checkSpawnRatKingAlive();
+
+        MapData.updateClosestMine();
+
+        if (turnCount > 1) {
+            SymmetryManager.checkSym();
+        }
+    }
+
+    @Override
+    void turn() throws GameActionException {
+        // dance();
+        CarryManager.tryPickup();
+        CarryManager.tryThrow();
+        AttackManager.attack();
+        move();
+        CheeseManager.tryGrabCheese();
+        // TrapManager.placeRatTrap();
+        tryToTransfer();
+    }
+
+    @Override
+    void afterTurn() throws GameActionException {
+        CommsSqueak.squeakBufferedInfo();
+    }
+
+    void move() throws GameActionException {
+        if (hasMicro || !rc.isMovementReady())
+            return;
+        MapLocation target = getTarget();
+        Debug.addIndicatorString("Target: " + target);
+        Pathfinding.moveTo(target);
+    }
+
+    void dance() throws GameActionException {
+        int round = rc.getRoundNum();
+        if (round < 10 || !rc.canTurn())
+            return;
+
+        int danceSpacing = 88;
+        int dancePeriod = 8; // keep even
+        int shouldDance = rc.getRoundNum() % danceSpacing;
+        if (shouldDance < dancePeriod) {
+            if (shouldDance < dancePeriod / 2) {
+                rc.turn(Direction.WEST);
+            } else {
+                rc.turn(Direction.EAST);
+            }
+            if (rc.canMove(Direction.CENTER))
+                rc.move(Direction.CENTER);
+        }
+    }
+
+    void tryToTransfer() throws GameActionException {
+        MapLocation ratKingLoc = CommsArray.getClosestRatKing(rc.getLocation());
+        int amount = rc.getRawCheese();
+        if (!rc.canTransferCheese(ratKingLoc, amount))
+            return;
+
+        rc.transferCheese(ratKingLoc, amount);
+    }
+
+    MapLocation getTarget() throws GameActionException {
+        MapLocation target = null;
+
+        if (needsToReturn())
+            return CommsArray.getClosestRatKing(rc.getLocation());
+
+        if (helpTarget != null)
+            return helpTarget;
+
+        if (earlyExploreLoc != null) {
+            if (MapData.hasSeen(earlyExploreLoc)) {
+                earlyExploreLoc = null;
+            } else {
+                return earlyExploreLoc;
+            }
+        }
+
+        RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
+        if (r != null) {
+            target = r.getLocation();
+        }
+
+        if (target == null) {
+            target = Explore.getEarlySymTarget();
+            if (target != null) {
+                earlyExploreLoc = target;
+            }
+        }
+
+        if (target == null)
+            target = CheeseManager.findNearestCheese();
+
+        if (target == null)
+            target = MapData.closestMine;
+
+        if (target == null)
+            target = lastSeenEnemyRatKing;
+        if (target == null)
+            target = Explore.getExploreTarget();
+        return target;
+    }
+
+    boolean needsToReturn() throws GameActionException {
+        if (SymmetryManager.isSymmetryDetermined() && !CommsArray.isSymmetryGloballyKnown())
+            return true;
+        return rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN;
+    }
+
+    RobotInfo getClosestEnemy(RobotInfo[] robots) {
+        RobotInfo target = null;
+        MapLocation me = Robot.rc.getLocation();
+        int minDist = Constants.INF;
+
+        for (RobotInfo r : robots) {
+            if (r.getType() == UnitType.RAT_KING)
+                lastSeenEnemyRatKing = r.getLocation();
+            MapLocation rloc = r.getLocation();
+            int dist = me.distanceSquaredTo(rloc);
+            if (target == null || dist < minDist) {
+                target = r;
+                minDist = dist;
+            }
+        }
+
+        return target;
+    }
+
+    boolean isFull() {
+        return rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN;
+    }
+
+    void updateHelpTarget() {
+        if (helpTarget == null || !rc.canSenseLocation(helpTarget))
+            return;
+
+        helpTarget = null;
+    }
+
+    private void checkSpawnRatKingAlive() throws GameActionException {
+        if (spawnerRatKingIndex == null)
+            return;
+
+        MapLocation ratKingLoc = CommsArray.readRatKingLoc(spawnerRatKingIndex);
+        if (ratKingLoc == null) {
+            // Spawn rat king is dead, find closest
+            MapLocation myLoc = Robot.rc.getLocation();
+            MapLocation closestKing = CommsArray.getClosestRatKing(myLoc);
+            if (closestKing != null) {
+                for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+                    MapLocation otherRatKingLoc = CommsArray.readRatKingLoc(i);
+                    if (otherRatKingLoc != null && otherRatKingLoc.equals(closestKing)) {
+                        spawnerRatKingIndex = i;
+                        Debug.addIndicatorString("switched to rk: " + spawnerRatKingIndex);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+}
