@@ -19,17 +19,14 @@ public class BabyRat extends Robot {
                 SymmetryManager.setBase(Comms.getClosestRatKing(rc.getLocation()));
         }
 
-        // Sync symmetry from global array before processing squeaks (if not already
-        // determined)
         Comms.syncSymmetryFromGlobalArray();
+        Comms.readSqueaks();
 
         MovementManager.update();
         updateHelpTarget();
         MicroManager.computeMicroArray();
         hasMicro = MicroManager.doMicro();
 
-        // Process all squeaks (updates SymmetryManager and MapData)
-        Comms.readSqueaks();
         checkSpawnRatKingAlive();
 
         MapData.updateClosestMine();
@@ -41,7 +38,7 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
-//        dance();
+        // dance();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         AttackManager.attack();

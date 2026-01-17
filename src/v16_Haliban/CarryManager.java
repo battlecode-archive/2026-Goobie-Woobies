@@ -14,6 +14,10 @@ public class CarryManager {
 
         MapLocation me = Robot.rc.getLocation();
 
+        MapLocation cat = getCat();
+        if (cat != null)
+            attemptThrow(me.directionTo(cat));
+
         Direction enemyDir = findEnemyThrowDirection(me);
         if (attemptThrow(enemyDir))
             return;
@@ -22,9 +26,6 @@ public class CarryManager {
         if (attemptThrow(terrainDir))
             return;
 
-        MapLocation cat = getCat();
-        if (cat != null)
-            attemptThrow(me.directionTo(cat));
     }
 
     static boolean attemptThrow(Direction dir) throws GameActionException {
