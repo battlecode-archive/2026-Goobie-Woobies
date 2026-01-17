@@ -70,39 +70,46 @@ public class CommsSqueak {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation closestRatKingLoc = CommsArray.getClosestRatKing(myLoc);
         boolean isRatKingInRange = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
-                .getVisionRadiusSquared();
+            .getVisionRadiusSquared();
 
         int loc1 = NULL_LOCATION_INT;
         int loc2 = NULL_LOCATION_INT;
         boolean shouldSqueak = false;
         boolean isCombatSqueak = false;
 
-        if (isRatKingInRange) {
-            if (discoveredPOILocsForKing.size() > 0) {
-                int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
-                if (locs != null) {
-                    loc1 = locs[0];
-                    loc2 = locs[1];
-                    Debug.addIndicatorString(" !KPOI ");
-                    shouldSqueak = true;
-                }
-            }
-            if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryForKing) {
-                Debug.addIndicatorString(" !KSYM ");
-                shouldSqueak = true;
-            }
-        } else {
-            if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
-                Debug.addIndicatorString(" !RSYM ");
-                shouldSqueak = true;
-            }
-        }
-
+        // Squeak for combat as first prio
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
         if (robots.length != 0) {
             Debug.addIndicatorString(" !COMB ");
             shouldSqueak = true;
             isCombatSqueak = true;
+            // Encode the closest enemy location in loc1
+            MapLocation enemyLoc = Util.getClosestEnemy(robots);
+            if (enemyLoc != null) {
+                loc1 = Util.locationToInt(enemyLoc);
+            }
+        } else {
+            // Squeak for king POI and symm as second prio
+            if (isRatKingInRange) {
+                if (discoveredPOILocsForKing.size() > 0) {
+                    int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
+                    if (locs != null) {
+                        loc1 = locs[0];
+                        loc2 = locs[1];
+                        Debug.addIndicatorString(" !KPOI ");
+                        shouldSqueak = true;
+                    }
+                }
+                if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryForKing) {
+                    Debug.addIndicatorString(" !KSYM ");
+                    shouldSqueak = true;
+                }
+            } else {
+                if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
+                    Debug.addIndicatorString(" !RSYM ");
+                    shouldSqueak = true;
+                }
+            }
         }
 
         if (!shouldSqueak) {
@@ -129,19 +136,22 @@ public class CommsSqueak {
             }
         } else {
             // prob never happens
-            if (isRatKingInRange) {
-                if (loc1 != NULL_LOCATION_INT) {
-                    discoveredPOILocsForKing.add(loc1);
-                }
-                if (loc2 != NULL_LOCATION_INT) {
-                    discoveredPOILocsForKing.add(loc2);
-                }
-            } else {
-                if (loc1 != NULL_LOCATION_INT) {
-                    discoveredPOILocs.add(loc1);
-                }
-                if (loc2 != NULL_LOCATION_INT) {
-                    discoveredPOILocs.add(loc2);
+            if (!isCombatSqueak) {
+                // Only restore POI locations if this wasn't a combat squeak
+                if (isRatKingInRange) {
+                    if (loc1 != NULL_LOCATION_INT) {
+                        discoveredPOILocsForKing.add(loc1);
+                    }
+                    if (loc2 != NULL_LOCATION_INT) {
+                        discoveredPOILocsForKing.add(loc2);
+                    }
+                } else {
+                    if (loc1 != NULL_LOCATION_INT) {
+                        discoveredPOILocs.add(loc1);
+                    }
+                    if (loc2 != NULL_LOCATION_INT) {
+                        discoveredPOILocs.add(loc2);
+                    }
                 }
             }
         }
@@ -169,14 +179,27 @@ public class CommsSqueak {
             return;
         }
 
-        if (combatBit != 0) {
-            Robot.helpTarget = squeakLoc;
-        }
-
         int symmetryBits = extractSymmetryBits(packedSqueak);
         int loc1 = packedSqueak & LOCATION_MASK;
         int loc2 = (packedSqueak >> SECOND_LOC_SHIFT) & LOCATION_MASK;
 
+        if (combatBit != 0) {
+            // Combat squeak: loc1 contains the enemy location
+            if (loc1 != NULL_LOCATION_INT && loc1 < 0xFFC) {
+                MapLocation enemyLoc = Util.intToLocation(loc1);
+                if (enemyLoc != null) {
+                    Robot.helpTarget = enemyLoc;
+                }
+            }
+            // Don't process loc1/loc2 as POI locations for combat squeaks
+            // Still process symmetry if present
+            if (symmetryBits != 0) {
+                processSymmetryInfo(symmetryBits);
+            }
+            return;
+        }
+
+        // Non-combat squeak: process as POI locations
         boolean hasLoc1 = loc1 != NULL_LOCATION_INT && loc1 < 0xFFC;
         boolean hasLoc2 = loc2 != NULL_LOCATION_INT && loc2 < 0xFFC;
         boolean hasSymmetry = symmetryBits != 0;
@@ -293,11 +316,11 @@ public class CommsSqueak {
             return;
         }
         boolean isRatKing = Robot.rc.getType().isRatKingType();
-        
+
         if (MapData.hasSeen(mineLoc)) {
             return;
         }
-        
+
         if (CommsArray.isLocationInSharedArray(mineLoc)) {
             return;
         }
