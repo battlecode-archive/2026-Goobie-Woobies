@@ -41,6 +41,7 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
+//        dance();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         AttackManager.attack();
@@ -52,16 +53,7 @@ public class BabyRat extends Robot {
 
     @Override
     void afterTurn() throws GameActionException {
-        MapLocation myLoc = Robot.rc.getLocation();
-
-        MapLocation closestRatKingLoc = Comms.getClosestRatKing(myLoc);
-        boolean isWithinClosestRatKingVision = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
-                .getVisionRadiusSquared();
-
-        // Squeak all buffered info at end of turn (only once per turn)
-        // Priority: squeak to rat king buffer > general tagged locs buffer, and always
-        // symmetry info
-        Comms.squeakBufferedInfoAtEndOfTurn(isWithinClosestRatKingVision);
+        Comms.squeakBufferedInfoAtEndOfTurn();
     }
 
     void move() throws GameActionException {
@@ -70,6 +62,25 @@ public class BabyRat extends Robot {
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
         Pathfinding.moveTo(target);
+    }
+
+    void dance() throws GameActionException {
+        int round = rc.getRoundNum();
+        if (round < 10 || !rc.canTurn())
+            return;
+
+        int danceSpacing = 88;
+        int dancePeriod = 8; // keep even
+        int shouldDance = rc.getRoundNum() % danceSpacing;
+        if (shouldDance < dancePeriod) {
+            if (shouldDance < dancePeriod / 2) {
+                rc.turn(Direction.WEST);
+            } else {
+                rc.turn(Direction.EAST);
+            }
+            if (rc.canMove(Direction.CENTER))
+                rc.move(Direction.CENTER);
+        }
     }
 
     void tryToTransfer() throws GameActionException {

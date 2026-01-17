@@ -107,7 +107,7 @@ public class Comms {
 
     // Track previous alive bit states for each rat king to detect if they flipped
     // -1 = never seen, 0 = bit was 0 last turn, 1 = bit was 1 last turn
-    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
+    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
 
     // Pointer to top of stack for tagged locations (points to next empty slot)
     private static int taggedLocReadingPointer = 0;
@@ -283,7 +283,7 @@ public class Comms {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     // /**
@@ -324,10 +324,13 @@ public class Comms {
 
     /**
      * Called at end of turn by baby rats to squeak buffered information.
-     * Determines what to squeak based on the situation, then makes a single squeak
-     * attempt.
      */
-    public static void squeakBufferedInfoAtEndOfTurn(boolean isRatKingInRange) throws GameActionException {
+    public static void squeakBufferedInfoAtEndOfTurn() throws GameActionException {
+        MapLocation myLoc = Robot.rc.getLocation();
+        MapLocation closestRatKingLoc = Comms.getClosestRatKing(myLoc);
+        boolean isRatKingInRange = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
+                .getVisionRadiusSquared();
+
         int symmetryBits = getSymmetryBitsForSqueak();
         boolean hasSymmetryInfo = symmetryBits != 0;
 
@@ -351,13 +354,6 @@ public class Comms {
                     shouldClearKingSymmFlag = true;
                 }
             }
-            // If have new symm info for king, ensure we squeak it (with null locs if no
-            // buffer items)
-            if (hasSymmetryInfo && hasNewSymmetryForKing) {
-                Debug.addIndicatorString(" SQUEAK SYMM 2 KING ");
-                shouldSqueak = true;
-                shouldClearKingSymmFlag = true;
-            }
         } else {
             // NOT in range of rat king: use normal buffer
             // If buffer has stuff, squeak that
@@ -370,12 +366,11 @@ public class Comms {
             // shouldClearRelaySymmFlag = true;
             // }
             // }
-            // If have new symm info to relay, ensure we squeak it (with null locs if no
-            // buffer items)
-            if (hasSymmetryInfo && hasNewSymmetryToRelay) {
-                shouldSqueak = true;
-                shouldClearRelaySymmFlag = true;
-            }
+        }
+
+        if (hasSymmetryInfo && hasNewSymmetryToRelay) {
+            shouldSqueak = true;
+            shouldClearRelaySymmFlag = true;
         }
 
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
@@ -420,7 +415,7 @@ public class Comms {
     public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
         nearbyAllyCount = squeaks.length;
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
