@@ -19,7 +19,7 @@ public class BabyRat extends Robot {
 
         if (Robot.turnCount == 0) {
             if (!SymmetryManager.isSymmetryDetermined())
-                SymmetryManager.setBase(Robot.centerLoc);
+                SymmetryManager.setBase(rc.getLocation());
         }
 
         CommsArray.syncSymmetryFromGlobalArray();
@@ -46,6 +46,7 @@ public class BabyRat extends Robot {
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         AttackManager.attack();
+        CheeseManager.tryGrabCheese();
         move();
         CheeseManager.tryGrabCheese();
         // TrapManager.placeRatTrap();
@@ -55,6 +56,7 @@ public class BabyRat extends Robot {
     @Override
     void afterTurn() throws GameActionException {
         CommsSqueak.squeakBufferedInfo();
+        Debug.addIndicatorString("POI SIZE:" + CommsSqueak.discoveredPOILocsForKing.size());
     }
 
     void move() throws GameActionException {
@@ -138,7 +140,33 @@ public class BabyRat extends Robot {
     boolean needsToReturn() throws GameActionException {
         if (SymmetryManager.isSymmetryDetermined() && !CommsArray.isSymmetryGloballyKnown())
             return true;
-        return rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN;
+
+        int cheeseThreshold = calculateCheeseReturnThreshold();
+        return rc.getRawCheese() >= cheeseThreshold;
+    }
+
+
+    private int calculateCheeseReturnThreshold() throws GameActionException {
+        MapLocation closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
+
+        if (closestRatKing == null) {
+            return Constants.MIN_CHEESE_TO_RETURN;
+        }
+
+        // Calculate Chebyshev distance (max of |dx|, |dy|)
+        MapLocation myLoc = rc.getLocation();
+        int dx = Math.abs(myLoc.x - closestRatKing.x);
+        int dy = Math.abs(myLoc.y - closestRatKing.y);
+        int chebyshevDist = Math.max(dx, dy);
+
+        // Linear interpolation
+        int distanceRange = Constants.CHEESE_TILES_TO_RETURN_MAX - Constants.CHEESE_TILES_TO_RETURN_MIN;
+        int cheeseRange = Constants.MAX_CHEESE_TO_RETURN - Constants.MIN_CHEESE_TO_RETURN;
+        int distFromMin = chebyshevDist - Constants.CHEESE_TILES_TO_RETURN_MIN;
+        int cheeseThreshold = Constants.MAX_CHEESE_TO_RETURN - (cheeseRange * distFromMin / distanceRange);
+
+        Debug.addIndicatorString(" CT: " + cheeseThreshold);
+        return cheeseThreshold;
     }
 
     RobotInfo getClosestEnemy(RobotInfo[] robots) {

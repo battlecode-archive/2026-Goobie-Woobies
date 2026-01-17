@@ -34,11 +34,11 @@ public class MapData {
             MapLocation loc = info.getMapLocation();
             int x = loc.x;
             int y = loc.y;
-            boolean wasSeenBefore = hasSeen(loc);
 
             if (info.hasCheeseMine()) {
                 // Check seen bit and add to buffer BEFORE setting seen bit
-                if (!wasSeenBefore) {
+                if (!hasSeen(loc)) {
+                    Debug.addIndicatorString("POI: " + info.getMapLocation());
                     CommsSqueak.addMineToPendingBuffer(loc);
                 }
 
@@ -55,7 +55,7 @@ public class MapData {
 
                 // Populate friendly/enemy sided structures if symmetry is known globally
                 if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isCheeseMinesRewritten()) {
                     CommsArray.addToSidedCheeseMines(loc);
                     if (symLoc != null) {
                         CommsArray.addToSidedCheeseMines(symLoc);
@@ -63,14 +63,14 @@ public class MapData {
                 }
 
                 // Add symmetric location to buffer if first time seeing original location
-                if (!wasSeenBefore) {
+                if (!hasSeen(loc)) {
                     CommsSqueak.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
                 }
 
                 // Rat king writes to shared array
                 if (Robot.rc.getType().isRatKingType()) {
                     if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                            && !CommsArray.isCheeseMinesRewritten()) {
+                        && !CommsArray.isCheeseMinesRewritten()) {
                         if (symLoc != null) {
                             if (!CommsArray.isLocationInSharedArray(loc)) {
                                 CommsArray.writeCheeseMineToSharedArray(loc);
@@ -94,9 +94,7 @@ public class MapData {
             // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can check it)
             persistentMap[x][y] |= SEEN_BIT;
 
-            // Set wall bit ONLY if this location actually has a wall (permanent)
-            // Walls are persistent and should only be set once based on MapInfo.isWall()
-            if (info.isWall() && (persistentMap[x][y] & WALL_BIT) == 0) {
+            if (info.isWall()) {
                 persistentMap[x][y] |= WALL_BIT;
             }
         }
@@ -117,7 +115,7 @@ public class MapData {
         // Bounds check to prevent ArrayIndexOutOfBoundsException
         if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
             Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + persistentMap.length + "x"
-                    + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
+                + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
             return;
         }
 
@@ -202,7 +200,7 @@ public class MapData {
             // DEBUG: Verify the returned location
             if (!hasCheeseMine(closest)) {
                 Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
-                        + " but hasCheeseMine() returns false!");
+                    + " but hasCheeseMine() returns false!");
             }
         }
 
@@ -290,10 +288,10 @@ public class MapData {
         if (closestMine == null)
             return;
         if (Robot.rc.canSenseLocation(closestMine)
-                && Robot.rc.getLocation().distanceSquaredTo(closestMine) <= 5) {
+            && Robot.rc.getLocation().distanceSquaredTo(closestMine) <= 5) {
 
             exploreBlacklistCheeseMines.put(closestMine,
-                    Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
+                Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
 
             closestMine = null;
         }

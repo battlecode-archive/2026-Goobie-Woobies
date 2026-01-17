@@ -19,7 +19,7 @@ public class BabyRat extends Robot {
 
         if (Robot.turnCount == 0) {
             if (!SymmetryManager.isSymmetryDetermined())
-                SymmetryManager.setBase(Robot.centerLoc);
+                SymmetryManager.setBase(rc.getLocation());
         }
 
         CommsArray.syncSymmetryFromGlobalArray();

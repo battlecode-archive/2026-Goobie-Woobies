@@ -277,10 +277,17 @@ public class CommsSqueak {
         if (!MapData.hasCheeseMine(mapLoc)) {
             MapData.addCheeseMineToCache(mapLoc);
 
+            if (isRatKing) {
+                Debug.addIndicatorString("RK learned new cheese mine from squeal: " + mapLoc);
+            }
+
             if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()) {
                 MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
                 if (symLoc != null && !MapData.hasCheeseMine(symLoc)) {
                     MapData.addCheeseMineToCache(symLoc);
+                    if (isRatKing) {
+                        Debug.addIndicatorString("RK learned symmetric cheese mine: " + symLoc);
+                    }
                 }
 
                 if (CommsArray.isCheeseMinesRewritten()) {
@@ -312,12 +319,8 @@ public class CommsSqueak {
     }
 
     public static void addMineToPendingBuffer(MapLocation mineLoc) throws GameActionException {
-        if (mineLoc == null) {
-            return;
-        }
         boolean isRatKing = Robot.rc.getType().isRatKingType();
-
-        if (MapData.hasSeen(mineLoc)) {
+        if (isRatKing || mineLoc == null) {
             return;
         }
 

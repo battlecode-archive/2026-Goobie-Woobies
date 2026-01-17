@@ -11,12 +11,13 @@ public class RatKing extends Robot {
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
         RatKingMicroManager.init();
+        SpawnManager.doDirs();
     }
 
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -58,7 +59,7 @@ public class RatKing extends Robot {
         if (spareBytecode > 1000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -173,7 +174,7 @@ public class RatKing extends Robot {
         }
 
         RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared,
-                Robot.team);
+            Robot.team);
         if (allies.length < enemyRats + 1 || allies.length < 3)
             return bestAns;
         return null;

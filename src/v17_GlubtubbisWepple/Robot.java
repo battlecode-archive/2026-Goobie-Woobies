@@ -71,7 +71,7 @@ public abstract class Robot {
     }
 
     public void generalAfterTurn() throws GameActionException {
-        Debug.addIndicatorString("BITS: " + SymmetryManager.getDiscardedSyms());
+//        Debug.addIndicatorString("BITS: " + SymmetryManager.getDiscardedSyms());
 
         // Re-read cheese mines after rewrite with spare bytecode
         int spareBytecode = Clock.getBytecodesLeft() - 500;
