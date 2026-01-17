@@ -69,9 +69,6 @@ public class SymmetryManager {
         };
     }
 
-    /**
-     * Returns true if a symmetry has been determined (only one remains).
-     */
     public static boolean isSymmetryDetermined() {
         boolean determined = getSym() != 0;
         if (determined && !hasPrintedSymmetryDetermined) {
@@ -136,7 +133,7 @@ public class SymmetryManager {
         if (previousDiscarded != discardedSyms) {
             boolean isRatKing = Robot.rc.getType().isRatKingType();
             int newlyDiscarded = discardedSyms & ~previousDiscarded;
-            
+
             if (isRatKing) {
                 String discardedStr = "";
                 if ((newlyDiscarded & R) != 0) discardedStr += "R ";
@@ -144,7 +141,7 @@ public class SymmetryManager {
                 if ((newlyDiscarded & H) != 0) discardedStr += "H ";
                 Debug.println("RAT KING: Learning symm disqualification from exploration: " + discardedStr.trim());
             }
-            
+
             if (getSym() != 0) {
                 isSymmetryDetermined();
             } else {
