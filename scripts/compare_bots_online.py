@@ -70,6 +70,25 @@ def verify_token(refresh_token):
         return False
 
 
+def fetch_team_profile(team_name):
+    currURL = DATA_URL
+    while currURL:
+        response = requests.get(currURL)
+        if response.status_code != 200:
+            return None
+        json_data = response.json()
+        for teamInfo in json_data.get("results", []):
+            if teamInfo.get("name") == team_name:
+                profile = teamInfo.get("profile") or {}
+                return {
+                    "id": teamInfo.get("id"),
+                    "rating": profile.get("rating"),
+                    "name": teamInfo.get("name"),
+                }
+        currURL = json_data.get("next")
+    return None
+
+
 def update_unranked_accepting_teams_json():
     """Fetch team data and create a JSON file of teams that auto-accept unranked matches."""
     currURL = DATA_URL
@@ -104,15 +123,27 @@ def get_teams_to_test(mode):
 
         sorted_teams = sorted(team_data.items(), key=lambda item: (-item[1]["rating"], item[0]))
 
-        team_index = next((i for i, team in enumerate(sorted_teams) if team[0] == TEAM_NAME), None)
+        count = 5 if mode == "half" else 10
 
-        if team_index is None:
-            print(f"Team '{TEAM_NAME}' not found in the data.")
+        team_index = next((i for i, team in enumerate(sorted_teams) if team[0] == TEAM_NAME), None)
+        if team_index is not None:
+            start_index = max(0, team_index - count)
+            higher_teams = sorted_teams[start_index:team_index]
+            return [{"name": team[0], **team[1]} for team in higher_teams]
+
+        my_profile = fetch_team_profile(TEAM_NAME)
+        if not my_profile or my_profile.get("rating") is None:
+            print(f"Team '{TEAM_NAME}' not found in ladder data.")
             return []
 
-        count = 5 if mode == "half" else 10
-        start_index = max(0, team_index - count)
-        higher_teams = sorted_teams[start_index:team_index]
+        my_rating = my_profile["rating"]
+
+        higher_teams = [
+            team for team in sorted_teams
+            if team[1].get("rating") is not None and team[1]["rating"] > my_rating
+        ]
+        higher_teams = sorted(higher_teams, key=lambda team: (team[1]["rating"] - my_rating, team[0]))
+        higher_teams = higher_teams[:count]
 
         return [{"name": team[0], **team[1]} for team in higher_teams]
 
@@ -167,11 +198,13 @@ def send_scrimmage_requests(access_token, teams_to_test):
 
 
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ["half", "full"]:
-        print("Usage: python script.py [half|full]")
+    if len(sys.argv) < 2 or sys.argv[1] not in ["half", "full"]:
+        print("Usage: python script.py [half|full] [--dry-run]")
         return
 
     mode = sys.argv[1]
+    dry_run = "--dry-run" in sys.argv[2:]
+
     access_token, refresh_token = get_tokens()
     if not refresh_token or not verify_token(refresh_token):
         print("Authentication or token verification failed. Exiting.")
@@ -179,11 +212,18 @@ def main():
 
     update_unranked_accepting_teams_json()
 
+    my_profile = fetch_team_profile(TEAM_NAME)
+    if my_profile and my_profile.get("rating") is not None:
+        print(f"{TEAM_NAME} ladder rating: {my_profile['rating']}")
+
     teams_to_test = get_teams_to_test(mode)
     if teams_to_test:
         print(f"Scrimming {len(teams_to_test)} teams:")
         for team in teams_to_test:
             print(f"Name: {team['name']}, ID: {team['id']}, Rating: {team['rating']}")
+
+        if dry_run:
+            return
 
         send_scrimmage_requests(access_token, teams_to_test)
 
