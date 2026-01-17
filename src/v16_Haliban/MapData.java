@@ -284,7 +284,7 @@ public class MapData {
         if (closestMine == null)
             return;
         if (Robot.rc.canSenseLocation(closestMine)
-                && Robot.rc.getLocation().distanceSquaredTo(closestMine) <= GameConstants.BUILD_DISTANCE_SQUARED) {
+                && Robot.rc.getLocation().distanceSquaredTo(closestMine) <= 5) {
 
             exploreBlacklistCheeseMines.put(closestMine,
                     Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
