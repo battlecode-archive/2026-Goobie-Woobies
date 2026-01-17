@@ -94,7 +94,9 @@ public class MapData {
             // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can check it)
             persistentMap[x][y] |= SEEN_BIT;
 
-            if (!info.isPassable() && (persistentMap[x][y] & WALL_BIT) == 0) {
+            // Set wall bit ONLY if this location actually has a wall (permanent)
+            // Walls are persistent and should only be set once based on MapInfo.isWall()
+            if (info.isWall() && (persistentMap[x][y] & WALL_BIT) == 0) {
                 persistentMap[x][y] |= WALL_BIT;
             }
         }
@@ -231,7 +233,11 @@ public class MapData {
     }
 
     public static boolean isWall(MapLocation loc) {
-        return (persistentMap[loc.x][loc.y] & WALL_BIT) != 0;
+        int x = loc.x, y = loc.y;
+        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
+            return false;
+        }
+        return (persistentMap[x][y] & WALL_BIT) != 0;
     }
 
     public static void addWall(MapLocation loc) {

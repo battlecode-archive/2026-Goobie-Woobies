@@ -108,21 +108,27 @@ public class SymmetryManager {
             symY = Robot.H - L.y - 1;
 
             symLocH = new MapLocation(symX, L.y);
-            if (MapData.hasSeen(symLocH)) {
+            if (!Robot.rc.onTheMap(symLocH)) {
+                discardH();
+            } else if (MapData.hasSeen(symLocH)) {
                 if (MapData.isWall(symLocH) != isWall || MapData.hasCheeseMine(symLocH) != hasCheeseMine) {
                     discardH();
                 }
             }
 
             symLocV = new MapLocation(L.x, symY);
-            if (MapData.hasSeen(symLocV)) {
+            if (!Robot.rc.onTheMap(symLocV)) {
+                discardV();
+            } else if (MapData.hasSeen(symLocV)) {
                 if (MapData.isWall(symLocV) != isWall || MapData.hasCheeseMine(symLocV) != hasCheeseMine) {
                     discardV();
                 }
             }
 
             symLocR = new MapLocation(symX, symY);
-            if (MapData.hasSeen(symLocR)) {
+            if (!Robot.rc.onTheMap(symLocR)) {
+                discardR();
+            } else if (MapData.hasSeen(symLocR)) {
                 if (MapData.isWall(symLocR) != isWall || MapData.hasCheeseMine(symLocR) != hasCheeseMine) {
                     discardR();
                 }

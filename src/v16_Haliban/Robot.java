@@ -7,14 +7,14 @@ import java.util.Random;
 public abstract class Robot {
     public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
-            Direction.NORTH,
-            Direction.NORTHEAST,
-            Direction.EAST,
-            Direction.SOUTHEAST,
-            Direction.SOUTH,
-            Direction.SOUTHWEST,
-            Direction.WEST,
-            Direction.NORTHWEST,
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.NORTHWEST,
     };
 
     /**
@@ -71,6 +71,8 @@ public abstract class Robot {
     }
 
     public void generalAfterTurn() throws GameActionException {
+        Debug.addIndicatorString("BITS: " + SymmetryManager.getDiscardedSyms());
+
         // Re-read cheese mines after rewrite with spare bytecode
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000 && CommsArray.isCheeseMinesRewritten()) {

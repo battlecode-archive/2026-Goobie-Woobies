@@ -21,7 +21,7 @@ public class RatKing extends Robot {
         }
 
         if ((turnCount == 0) && !SymmetryManager.isSymmetryDetermined()) {
-            SymmetryManager.setBase(rc.getLocation());
+            SymmetryManager.setBase(Robot.centerLoc);
         }
 
         checkOtherRatKingsForDeath();
