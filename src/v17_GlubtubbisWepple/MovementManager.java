@@ -12,7 +12,7 @@ import battlecode.common.*;
 //     static void move(Direction dir) throws GameActionException {
 //         if (dir == Direction.CENTER)
 //             return;
-//         if (Robot.rc.canTurn())
+//         if (Robot.rc.canTurn() && dir != Robot.rc.getDirection())
 //             Robot.rc.turn(dir);
 //         Robot.rc.move(dir);
 //     }
@@ -70,7 +70,6 @@ public class MovementManager {
             if (!Robot.rc.canRemoveDirt(Robot.rc.getLocation().add(dir)))
                 return;
             Robot.rc.removeDirt(Robot.rc.getLocation().add(dir));
-            Robot.rc.move(dir);
         }
     }
 }

@@ -16,7 +16,7 @@ public class MicroManager {
 
     static void init() {
         rc = Robot.rc;
-        myRange = GameConstants.BUILD_DISTANCE_SQUARED;
+        myRange = GameConstants.ATTACK_DISTANCE_SQUARED;
     }
 
     static boolean doMicro() throws GameActionException {
@@ -30,8 +30,6 @@ public class MicroManager {
         alwaysInRange = false;
         if (!rc.isActionReady())
             alwaysInRange = true;
-        if (hurt())
-            alwaysInRange = true;
 
         MicroInfo bestMicro = microInfo[8];
 
@@ -40,6 +38,7 @@ public class MicroManager {
                 bestMicro = microInfo[i];
         }
 
+        Debug.addIndicatorString("best micro: " + bestMicro.dir);
         if (bestMicro.dir == Direction.CENTER)
             return true;
 
@@ -52,13 +51,15 @@ public class MicroManager {
     }
 
     static void computeMicroArray() throws GameActionException {
-        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared);
 
         microInfo = new MicroInfo[9];
         for (int i = 0; i < 9; i++)
             microInfo[i] = new MicroInfo(dirs[i]);
 
         for (RobotInfo r : robots) {
+            if (r.getTeam() == Robot.team)
+                continue;
             microInfo[0].updateEnemy(r);
             microInfo[1].updateEnemy(r);
             microInfo[2].updateEnemy(r);
@@ -91,10 +92,12 @@ public class MicroManager {
         Direction dir;
         MapLocation loc;
         int minDistToEnemy = Constants.INF;
+        boolean catInRange = false;
         int enemiesInRange = 0;
+        int enemiesMoreHealth = 0;
         int enemiesInMoveRange = 0;
-        int alliesDist2 = 1 + CommsSqueak.nearbyAllyCount;
-        int alliesDist5 = 1 + CommsSqueak.nearbyAllyCount;
+        int alliesDist2 = 1;
+        int alliesDist5 = 1;
 
         boolean canMove = true;
 
@@ -109,12 +112,15 @@ public class MicroManager {
             int dist = r.getLocation().distanceSquaredTo(loc);
             if (dist < minDistToEnemy)
                 minDistToEnemy = dist;
-            if (dist <= myRange) {
+            if (dist <= myRange)
                 ++enemiesInRange;
-            }
             if (dist <= rangeExtended) {
                 ++enemiesInMoveRange;
+                if (r.getType().isCatType())
+                    catInRange = true;
             }
+            if (r.getHealth() > rc.getHealth() && !r.getType().isCatType())
+                ++enemiesMoreHealth;
         }
 
         void updateAlly(RobotInfo r) {
@@ -128,6 +134,8 @@ public class MicroManager {
         int safe() {
             if (!canMove)
                 return -1;
+            if (enemiesMoreHealth > 1 && alliesDist2 <= 1)
+                return 0;
             if (alliesDist2 <= 1 && enemiesInRange > 1)
                 return 0;
             if (enemiesInRange > 2)
@@ -153,6 +161,11 @@ public class MicroManager {
             if (inRange() && !M.inRange())
                 return true;
             if (!inRange() && M.inRange())
+                return false;
+
+            if (!catInRange && M.catInRange)
+                return true;
+            if (catInRange && !M.catInRange)
                 return false;
 
             if (!inRange()) {

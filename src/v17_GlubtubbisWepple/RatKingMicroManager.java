@@ -10,10 +10,6 @@ public class RatKingMicroManager {
     static Direction[] dirs = Direction.values();
     static int rangeExtended = 36;
 
-    static boolean hurt() {
-        return rc.getHealth() <= Constants.RAT_KING_HURT_HP;
-    }
-
     static void init() {
         rc = Robot.rc;
         myRange = GameConstants.RAT_KING_ATTACK_DISTANCE_SQUARED;
@@ -26,12 +22,6 @@ public class RatKingMicroManager {
         RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
         if (robots.length == 0)
             return false;
-
-        alwaysInRange = false;
-        if (!rc.isActionReady())
-            alwaysInRange = true;
-        if (hurt())
-            alwaysInRange = true;
 
         MicroInfo bestMicro = microInfo[8];
 
@@ -137,21 +127,12 @@ public class RatKingMicroManager {
             return 2;
         }
 
-        boolean inRange() {
-            return alwaysInRange;
-        }
-
         // M is current best micro
         boolean isBetter(MicroInfo M) {
             if (safe() > M.safe())
                 return true;
             if (safe() < M.safe())
                 return false;
-
-            if (inRange() && !M.inRange())
-                return false;
-            if (!inRange() && M.inRange())
-                return true;
 
             if (enemiesInRange < M.enemiesInRange)
                 return true;

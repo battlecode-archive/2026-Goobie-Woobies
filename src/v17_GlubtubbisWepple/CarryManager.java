@@ -9,34 +9,40 @@ public class CarryManager {
         if (Robot.rc.getCarrying() == null || !Robot.rc.canThrowRat())
             return;
 
-        if (Robot.rc.getRoundNum() - pickupRound >= 8 && attemptThrow(Robot.rc.getDirection()))
-            return;
-
         MapLocation me = Robot.rc.getLocation();
 
-        MapLocation cat = getCat();
-        if (cat != null)
-            attemptThrow(me.directionTo(cat));
+        if (Robot.rc.getRoundNum() - pickupRound >= 9) {
+            attemptThrow(me.add(Robot.rc.getDirection()));
+            return;
+        }
 
-        Direction enemyDir = findEnemyThrowDirection(me);
-        if (attemptThrow(enemyDir))
+        MapLocation loc = getCat();
+        if (loc != null)
+            attemptThrow(loc);
+
+        loc = findWall(me);
+        if (attemptThrow(loc))
             return;
 
-        Direction terrainDir = findObstacleThrowDirection(me);
-        if (attemptThrow(terrainDir))
+        loc = findEnemy(me);
+        if (attemptThrow(loc))
             return;
 
     }
 
-    static boolean attemptThrow(Direction dir) throws GameActionException {
-        if (dir == null)
+    static boolean attemptThrow(MapLocation loc) throws GameActionException {
+        if (loc == null)
             return false;
+        MapLocation me = Robot.rc.getLocation();
+        Direction dir = me.directionTo(loc);
 
         if (dir != Robot.rc.getDirection()) {
             if (!Robot.rc.canTurn())
                 return false;
             Robot.rc.turn(dir);
         }
+
+        moveAway(me, loc);
 
         if (Robot.rc.canThrowRat()) {
             Robot.rc.throwRat();
@@ -46,20 +52,34 @@ public class CarryManager {
         return false;
     }
 
-    static Direction findEnemyThrowDirection(MapLocation me) throws GameActionException {
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
+    static MapLocation findEnemy(MapLocation me) throws GameActionException {
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        MapLocation target = null;
 
         for (RobotInfo r : robots) {
-            if (r.getTeam() == Robot.team)
+            if (Util.isBeingCarried(r))
                 continue;
 
-            return me.directionTo(r.getLocation());
-        }
+            MapLocation loc = r.getLocation();
 
-        return null;
+            if (me.distanceSquaredTo(loc) <= GameConstants.ATTACK_DISTANCE_SQUARED)
+                continue;
+
+            if (r.getType().isRatKingType()) {
+                target = loc;
+                break;
+            }
+
+            target = loc;
+        }
+        return target;
     }
 
-    static Direction findObstacleThrowDirection(MapLocation me) throws GameActionException {
+    static MapLocation findWall(MapLocation me) throws GameActionException {
+        MapLocation wall = MapData.getAnyWall(me);
+        if (wall != null && me.distanceSquaredTo(wall) > GameConstants.ATTACK_DISTANCE_SQUARED)
+            return wall;
+
         MapInfo[] infos = Robot.rc.senseNearbyMapInfos(Robot.visionRadiusSquared);
 
         for (MapInfo info : infos) {
@@ -72,7 +92,10 @@ public class CarryManager {
             if (r != null && r.getTeam() == Robot.team)
                 continue;
 
-            return me.directionTo(loc);
+            if (me.distanceSquaredTo(loc) <= GameConstants.ATTACK_DISTANCE_SQUARED)
+                continue;
+
+            return loc;
         }
 
         return null;
@@ -82,7 +105,7 @@ public class CarryManager {
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
 
         for (RobotInfo r : robots) {
-            if (r.getType() != UnitType.CAT)
+            if (!r.getType().isCatType())
                 continue;
 
             return r.getLocation();
@@ -104,5 +127,11 @@ public class CarryManager {
 
         Robot.rc.carryRat(target);
         pickupRound = Robot.rc.getRoundNum();
+    }
+
+    static void moveAway(MapLocation me, MapLocation loc) throws GameActionException {
+        if (me.distanceSquaredTo(loc) > GameConstants.ATTACK_DISTANCE_SQUARED)
+            return;
+        Pathfinding.moveTo(me.add(me.directionTo(loc).opposite()));
     }
 }

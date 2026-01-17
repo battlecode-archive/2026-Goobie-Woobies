@@ -52,10 +52,11 @@ public class SpawnManager {
         if (dir == null)
             return;
         MapLocation l = Robot.rc.getLocation().add(dir).add(dir);
-        if (Robot.rc.canBuildRat(l)) {
-            Robot.rc.buildRat(l);
-            ratCount[dir.ordinal()]++;
-        }
+        if (!Robot.rc.canBuildRat(l))
+            return;
+
+        Robot.rc.buildRat(l);
+        ratCount[dir.ordinal()]++;
     }
 
     static void spawnDefense(MapLocation target) throws GameActionException {

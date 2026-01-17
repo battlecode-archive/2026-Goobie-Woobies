@@ -16,8 +16,9 @@ public class RatKing extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-            && !CommsArray.isCheeseMinesRewritten())) {
+        if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
+                && CommsArray.isSymmetryGloballyKnown()
+                && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -58,8 +59,9 @@ public class RatKing extends Robot {
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
             if (CommsArray.isCheeseMinesInitialized()) {
-                if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                    && !CommsArray.isCheeseMinesRewritten()) {
+                if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
+                        && CommsArray.isSymmetryGloballyKnown()
+                        && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -173,9 +175,8 @@ public class RatKing extends Robot {
             }
         }
 
-        RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared,
-            Robot.team);
-        if (allies.length < enemyRats + 1 || allies.length < 3)
+        RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
+        if (allies.length < enemyRats + 1)
             return bestAns;
         return null;
     }
