@@ -15,7 +15,7 @@ public class Explore {
     }
 
     static void getExploreDir() throws GameActionException {
-        MapLocation ratKing = Comms.getClosestVisibleRatKing(rc.getLocation());
+        MapLocation ratKing = CommsArray.getClosestVisibleRatKing(rc.getLocation());
         if (ratKing != null) {
             assignExploreDir(ratKing.directionTo(rc.getLocation()));
         } else {
@@ -35,10 +35,6 @@ public class Explore {
     }
 
     static MapLocation getExploreTarget() {
-        MapLocation target = getEarlySymTarget();
-        if (target != null)
-            return target;
-
         checkDirection();
         return exploreTarget;
     }

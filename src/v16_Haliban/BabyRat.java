@@ -5,6 +5,7 @@ import battlecode.common.*;
 public class BabyRat extends Robot {
     MapLocation lastSeenEnemyRatKing;
     boolean hasMicro = false;
+    MapLocation earlyExploreLoc = null;
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -14,14 +15,16 @@ public class BabyRat extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
+        MapData.updateMapInfos();
+
         if (Robot.turnCount == 0) {
             if (!SymmetryManager.isSymmetryDetermined())
-                SymmetryManager.setBase(Comms.getClosestRatKing(rc.getLocation()));
+                SymmetryManager.setBase(CommsArray.getClosestRatKing(rc.getLocation()));
         }
 
-        // Sync symmetry from global array before processing squeaks (if not already
-        // determined)
-        Comms.syncSymmetryFromGlobalArray();
+        CommsArray.syncSymmetryFromGlobalArray();
+
+        CommsSqueak.purgeKingBuffersAtStartOfTurn();
 
         MovementManager.update();
         updateHelpTarget();
@@ -29,7 +32,7 @@ public class BabyRat extends Robot {
         hasMicro = MicroManager.doMicro();
 
         // Process all squeaks (updates SymmetryManager and MapData)
-        Comms.readSqueaks();
+        CommsSqueak.readSqueaks();
         checkSpawnRatKingAlive();
 
         MapData.updateClosestMine();
@@ -53,7 +56,7 @@ public class BabyRat extends Robot {
 
     @Override
     void afterTurn() throws GameActionException {
-        Comms.squeakBufferedInfoAtEndOfTurn();
+        CommsSqueak.squeakBufferedInfo();
     }
 
     void move() throws GameActionException {
@@ -84,7 +87,7 @@ public class BabyRat extends Robot {
     }
 
     void tryToTransfer() throws GameActionException {
-        MapLocation ratKingLoc = Comms.getClosestRatKing(rc.getLocation());
+        MapLocation ratKingLoc = CommsArray.getClosestRatKing(rc.getLocation());
         int amount = rc.getRawCheese();
         if (!rc.canTransferCheese(ratKingLoc, amount))
             return;
@@ -96,14 +99,29 @@ public class BabyRat extends Robot {
         MapLocation target = null;
 
         if (needsToReturn())
-            return Comms.getClosestRatKing(rc.getLocation());
+            return CommsArray.getClosestRatKing(rc.getLocation());
 
         if (helpTarget != null)
             return helpTarget;
 
+        if (earlyExploreLoc != null) {
+            if (MapData.hasSeen(earlyExploreLoc)) {
+                earlyExploreLoc = null;
+            } else {
+                return earlyExploreLoc;
+            }
+        }
+
         RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
         if (r != null) {
             target = r.getLocation();
+        }
+
+        if (target == null) {
+            target = Explore.getEarlySymTarget();
+            if (target != null) {
+                earlyExploreLoc = target;
+            }
         }
 
         if (target == null)
@@ -120,7 +138,7 @@ public class BabyRat extends Robot {
     }
 
     boolean needsToReturn() throws GameActionException {
-        if (SymmetryManager.isSymmetryDetermined() && !Comms.isSymmetryGloballyKnown())
+        if (SymmetryManager.isSymmetryDetermined() && !CommsArray.isSymmetryGloballyKnown())
             return true;
         return rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN;
     }
@@ -155,23 +173,19 @@ public class BabyRat extends Robot {
         helpTarget = null;
     }
 
-    /**
-     * Checks if the spawn rat king is still alive.
-     * If not, swaps to the closest rat king.
-     */
     private void checkSpawnRatKingAlive() throws GameActionException {
         if (spawnerRatKingIndex == null)
             return;
 
-        Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(spawnerRatKingIndex);
-        if (tagged == null) {
+        MapLocation ratKingLoc = CommsArray.readRatKingLoc(spawnerRatKingIndex);
+        if (ratKingLoc == null) {
             // Spawn rat king is dead, find closest
             MapLocation myLoc = Robot.rc.getLocation();
-            MapLocation closestKing = Comms.getClosestRatKing(myLoc);
+            MapLocation closestKing = CommsArray.getClosestRatKing(myLoc);
             if (closestKing != null) {
                 for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-                    Comms.TaggedRatKingLocation otherTagged = Comms.readTaggedRatKingLoc(i);
-                    if (otherTagged != null && otherTagged.location().equals(closestKing)) {
+                    MapLocation otherRatKingLoc = CommsArray.readRatKingLoc(i);
+                    if (otherRatKingLoc != null && otherRatKingLoc.equals(closestKing)) {
                         spawnerRatKingIndex = i;
                         Debug.addIndicatorString("switched to rk: " + spawnerRatKingIndex);
                         return;

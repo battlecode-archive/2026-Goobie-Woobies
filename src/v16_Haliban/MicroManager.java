@@ -93,8 +93,8 @@ public class MicroManager {
         int minDistToEnemy = Constants.INF;
         int enemiesInRange = 0;
         int enemiesInMoveRange = 0;
-        int alliesDist2 = 1 + Comms.nearbyAllyCount;
-        int alliesDist5 = 1 + Comms.nearbyAllyCount;
+        int alliesDist2 = 1 + CommsSqueak.nearbyAllyCount;
+        int alliesDist5 = 1 + CommsSqueak.nearbyAllyCount;
 
         boolean canMove = true;
 

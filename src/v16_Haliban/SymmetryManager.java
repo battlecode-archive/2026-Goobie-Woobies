@@ -3,6 +3,7 @@
 package v16_Haliban;
 
 import battlecode.common.Clock;
+import battlecode.common.GameActionException;
 import battlecode.common.MapInfo;
 import battlecode.common.MapLocation;
 
@@ -51,7 +52,7 @@ public class SymmetryManager {
      * Returns the determined symmetry type as a string for debugging.
      *
      * @return "H" for horizontal, "V" for vertical, "R" for rotational, "?" for
-     *         unknown, "NONE" for no symmetry
+     * unknown, "NONE" for no symmetry
      */
     public static String getSymString() {
         int sym = getSym();
@@ -75,8 +76,8 @@ public class SymmetryManager {
         boolean determined = getSym() != 0;
         if (determined && !hasPrintedSymmetryDetermined) {
             hasPrintedSymmetryDetermined = true;
-            Comms.hasNewSymmetryToRelay = true;
-            Comms.hasNewSymmetryForKing = true;
+            CommsSqueak.hasNewSymmetryToRelay = true;
+            CommsSqueak.hasNewSymmetryForKing = true;
         }
         return determined;
     }
@@ -88,7 +89,7 @@ public class SymmetryManager {
         return discardedSyms;
     }
 
-    public static void checkSym() {
+    public static void checkSym() throws GameActionException {
         if (base == null)
             return;
         if (Clock.getBytecodesLeft() < 400)
@@ -131,9 +132,37 @@ public class SymmetryManager {
             }
         }
 
-        if (previousDiscarded != discardedSyms && getSym() != 0) {
-            // Symmetry determined - debug will be printed by isSymmetryDetermined() when
-            // first called
+        // Check if we discovered new disqualifications from exploring
+        if (previousDiscarded != discardedSyms) {
+            boolean isRatKing = Robot.rc.getType().isRatKingType();
+            int newlyDiscarded = discardedSyms & ~previousDiscarded;
+            
+            if (isRatKing) {
+                String discardedStr = "";
+                if ((newlyDiscarded & R) != 0) discardedStr += "R ";
+                if ((newlyDiscarded & V) != 0) discardedStr += "V ";
+                if ((newlyDiscarded & H) != 0) discardedStr += "H ";
+                Debug.println("RAT KING: Learning symm disqualification from exploration: " + discardedStr.trim());
+            }
+            
+            if (getSym() != 0) {
+                isSymmetryDetermined();
+            } else {
+                // Symmetry not determined yet, but we discovered new disqualifications
+                // Set flag if global symm isn't already known and disqualification is not in shared array
+                if (!CommsArray.isSymmetryGloballyKnown()) {
+                    int sharedSymmetryBits = CommsArray.readSymmetryBitsFromSharedArray();
+
+                    // Check if any of the newly discovered disqualifications are not in shared array
+                    if ((newlyDiscarded & R) != 0 && (sharedSymmetryBits & 0x1) == 0) {
+                        CommsSqueak.hasNewSymmetryForKing = true;
+                    } else if ((newlyDiscarded & V) != 0 && (sharedSymmetryBits & 0x2) == 0) {
+                        CommsSqueak.hasNewSymmetryForKing = true;
+                    } else if ((newlyDiscarded & H) != 0 && (sharedSymmetryBits & 0x4) == 0) {
+                        CommsSqueak.hasNewSymmetryForKing = true;
+                    }
+                }
+            }
         }
     }
 

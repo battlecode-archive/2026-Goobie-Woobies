@@ -4,7 +4,8 @@ import battlecode.common.*;
 
 public class RatKing extends Robot {
     private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
-    private static int flippedAliveBitThisTurn = -1;
+    private static final int[] otherRatKingTurnsWithoutFlip = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+    private int flippedAliveBitThisTurn = -1;
     boolean hasMicro = false;
 
     public RatKing(RobotController rc) throws GameActionException {
@@ -14,18 +15,22 @@ public class RatKing extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
+        if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
+                && !CommsArray.isCheeseMinesRewritten())) {
+            MapData.updateMapInfos();
+        }
+
         if ((turnCount == 0) && !SymmetryManager.isSymmetryDetermined()) {
             SymmetryManager.setBase(rc.getLocation());
         }
 
-        flippedAliveBitThisTurn = Comms.writeRatKingLocAndFlipAlive(-1);
         checkOtherRatKingsForDeath();
 
         MovementManager.update();
         if (turnCount >= 3) {
-            Comms.syncSymmetryFromGlobalArray();
-            Comms.readSqueaks();
-            Comms.writeSymmetryToSharedArrayIfKnown();
+            CommsArray.syncSymmetryFromGlobalArray();
+            CommsSqueak.readSqueaks();
+            CommsArray.writeSymmetryToSharedArrayIfKnown();
         }
 
         RatKingMicroManager.computeMicroArray();
@@ -47,19 +52,18 @@ public class RatKing extends Robot {
 
     @Override
     void afterTurn() throws GameActionException {
-        Comms.writeRatKingLocAndFlipAlive(flippedAliveBitThisTurn);
+        flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
 
-        // Use spare bytecode to gradually initialize tagged location slots
-        // This prevents sync issues where 0-initialized slots look like valid data
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
-            if (Comms.isTaggedLocsInitialized()) {
-                if (Comms.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && Comms.isSymmetryGloballyKnown()
-                        && !Comms.isCheeseMinesRewritten()) {
-                    Comms.rewriteCheeseMinesWithSpareBytecode(spareBytecode);
+            if (CommsArray.isCheeseMinesInitialized()) {
+                if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
+                        && !CommsArray.isCheeseMinesRewritten()) {
+                    Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
+                    CommsArray.rewriteCheeseMines(spareBytecode);
                 }
             } else {
-                Comms.initTaggedLocsWithSpareBytecode(spareBytecode);
+                CommsArray.initCheeseMines(spareBytecode);
             }
         }
 
@@ -113,32 +117,38 @@ public class RatKing extends Robot {
         Pathfinding.moveTo(rc.getLocation().add(dir.opposite()).add(dir.opposite()).add(dir.opposite()));
     }
 
-    /**
-     * Checks all other rat kings to see if they've died.
-     * If a rat king didn't flip their alive bit, clear their slot.
-     */
     private void checkOtherRatKingsForDeath() throws GameActionException {
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (i == Comms.ratKingIndex)
+            if (i == CommsArray.ratKingIndex)
                 continue;
 
-            Comms.TaggedRatKingLocation tagged = Comms.readTaggedRatKingLoc(i);
-            if (tagged == null) {
+            MapLocation ratKingLoc = CommsArray.readRatKingLoc(i);
+            if (ratKingLoc == null) {
                 otherRatKingPreviousAlive[i] = -1;
+                otherRatKingTurnsWithoutFlip[i] = 0;
                 continue;
             }
 
-            int currentAlive = (tagged.info() == Comms.RatKingLocInfo.ALIVE_INDICATOR) ? 1 : 0;
+            boolean currentAlive = CommsArray.readRatKingAlive(i);
+            int currentAliveInt = currentAlive ? 1 : 0;
             int previousAlive = otherRatKingPreviousAlive[i];
 
-            // If bit didn't flip (same as previous) and we've seen it before, rat king is
-            // dead
-            if (previousAlive != -1 && currentAlive == previousAlive && Robot.turnCount > 0) {
-                Comms.clearRatKingSlot(i);
-                otherRatKingPreviousAlive[i] = -1;
+            if (previousAlive == -1) {
+                // First time seeing this rat king
+                otherRatKingPreviousAlive[i] = currentAliveInt;
+                otherRatKingTurnsWithoutFlip[i] = 0;
+            } else if (currentAliveInt == previousAlive) {
+                otherRatKingTurnsWithoutFlip[i]++;
+                if (otherRatKingTurnsWithoutFlip[i] >= 2 && Robot.turnCount > 1) {
+                    // Bro is cooked
+                    CommsArray.clearRatKingSlot(i);
+                    otherRatKingPreviousAlive[i] = -1;
+                    otherRatKingTurnsWithoutFlip[i] = 0;
+                }
             } else {
-                // Bit flipped or first time seeing it, update previous state
-                otherRatKingPreviousAlive[i] = currentAlive;
+                // Bit flipped, rat king is alive
+                otherRatKingPreviousAlive[i] = currentAliveInt;
+                otherRatKingTurnsWithoutFlip[i] = 0;
             }
         }
     }

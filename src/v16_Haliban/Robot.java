@@ -1,6 +1,7 @@
 package v16_Haliban;
 
 import battlecode.common.*;
+
 import java.util.Random;
 
 public abstract class Robot {
@@ -58,16 +59,13 @@ public abstract class Robot {
 
         MapData.init();
         Pathfinding.init();
-        Comms.init();
+        CommsArray.init();
     }
 
     public void generalBeforeTurn() throws GameActionException {
-        if (rc.getType().isBabyRatType() || (rc.getType().isRatKingType() && turnCount >= 3))
-            MapData.updateMapInfos();
-
         if (turnCount > 3) {
-            Comms.checkForRewriteAndResetPointer();
-            Comms.readCheeseMinesFromSharedArray();
+            CommsArray.checkForRewriteAndResetPointer();
+            CommsArray.readCheeseMinesFromSharedArray();
         }
         calculateRatCountRange();
     }
@@ -75,11 +73,11 @@ public abstract class Robot {
     public void generalAfterTurn() throws GameActionException {
         // Re-read cheese mines after rewrite with spare bytecode
         int spareBytecode = Clock.getBytecodesLeft() - 500;
-        if (spareBytecode > 1000 && Comms.isCheeseMinesRewritten()) {
-            Comms.rereadCheeseMinesAfterRewriteWithSpareBytecode(spareBytecode);
+        if (spareBytecode > 1000 && CommsArray.isCheeseMinesRewritten()) {
+            CommsArray.rereadCheeseMinesAfterRewrite(spareBytecode);
         }
 
-        Debug.addIndicatorString("c: " + rc.getRawCheese() + "|" + rc.getGlobalCheese());
+        Debug.addIndicatorString("c: " + rc.getRawCheese());
         Debug.flush();
     }
 
