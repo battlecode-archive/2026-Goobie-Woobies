@@ -9,6 +9,7 @@ public class RatKing extends Robot {
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
+        RatKingMicroManager.init();
     }
 
     @Override
@@ -22,19 +23,13 @@ public class RatKing extends Robot {
 
         MovementManager.update();
         if (turnCount >= 3) {
-            // Sync symmetry from global array before processing squeaks (if not already
-            // determined)
             Comms.syncSymmetryFromGlobalArray();
-
-            // Process all squeaks (updates SymmetryManager and MapData)
-            Comms.processAllSqueaks();
-
-            // After processing squeaks, check if we need to write symmetry to shared array
+            Comms.readSqueaks();
             Comms.writeSymmetryToSharedArrayIfKnown();
         }
 
-        MicroManager.computeMicroArray();
-        hasMicro = MicroManager.doMicro();
+        RatKingMicroManager.computeMicroArray();
+        hasMicro = RatKingMicroManager.doMicro();
         Debug.addIndicatorString("HasMicro: " + hasMicro);
     }
 
@@ -76,11 +71,13 @@ public class RatKing extends Robot {
             return;
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
-        MovementManager.move(rc.getLocation().directionTo(target));
+        Pathfinding.moveTo(target);
     }
 
     MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
+
+        target = MapData.getClosestCheeseMine(rc.getLocation());
 
         if (target == null)
             target = Robot.centerLoc;
@@ -165,15 +162,11 @@ public class RatKing extends Robot {
             }
         }
 
-        if (enemyRats > 1)
+        RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared,
+                Robot.team);
+        if (allies.length < enemyRats + 1 || allies.length < 3)
             return bestAns;
         return null;
-        // RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared,
-        // Robot.team);
-        // myRats = allies.length;
-        // if (myRats < enemyRats + 1 || myRats < 3)
-        // return bestAns;
-        // return null;
     }
 
     // private void pickUpNearbyCheese() throws GameActionException {

@@ -8,6 +8,8 @@ public class BabyRat extends Robot {
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
+        MicroManager.init();
+        Explore.init();
     }
 
     @Override
@@ -27,7 +29,7 @@ public class BabyRat extends Robot {
         hasMicro = MicroManager.doMicro();
 
         // Process all squeaks (updates SymmetryManager and MapData)
-        Comms.processAllSqueaks();
+        Comms.readSqueaks();
         checkSpawnRatKingAlive();
 
         MapData.updateClosestMine();
@@ -39,7 +41,6 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
-        dance();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         AttackManager.attack();
@@ -55,7 +56,7 @@ public class BabyRat extends Robot {
 
         MapLocation closestRatKingLoc = Comms.getClosestRatKing(myLoc);
         boolean isWithinClosestRatKingVision = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
-            .getVisionRadiusSquared();
+                .getVisionRadiusSquared();
 
         // Squeak all buffered info at end of turn (only once per turn)
         // Priority: squeak to rat king buffer > general tagged locs buffer, and always
@@ -69,25 +70,6 @@ public class BabyRat extends Robot {
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
         Pathfinding.moveTo(target);
-    }
-
-    void dance() throws GameActionException {
-        int round = rc.getRoundNum();
-        if (round < 10 || !rc.canTurn())
-            return;
-
-        int danceSpacing = 88;
-        int dancePeriod = 8; // keep even
-        int shouldDance = rc.getRoundNum() % danceSpacing;
-        if (shouldDance < dancePeriod) {
-            if (shouldDance < dancePeriod / 2) {
-                rc.turn(Direction.WEST);
-            } else {
-                rc.turn(Direction.EAST);
-            }
-            if (rc.canMove(Direction.CENTER))
-                rc.move(Direction.CENTER);
-        }
     }
 
     void tryToTransfer() throws GameActionException {

@@ -2,6 +2,21 @@ package v15_Penaldo;
 
 import battlecode.common.*;
 
+// public class MovementManager {
+//     static boolean canMove(Direction dir) {
+//         if (!Robot.rc.canMove(dir))
+//             return false;
+//         return true;
+//     }
+//
+//     static void move(Direction dir) throws GameActionException {
+//         if (dir == Direction.CENTER)
+//             return;
+//         if (Robot.rc.canTurn())
+//             Robot.rc.turn(dir);
+//         Robot.rc.move(dir);
+//     }
+// }
 public class MovementManager {
     static final int PASSABLE = 0;
     static final int DIG_PASSABLE = 1;
@@ -48,6 +63,8 @@ public class MovementManager {
 
         int m = movementTypes[dir.ordinal()];
         if (m == PASSABLE) {
+            if (!Robot.rc.canMove(dir))
+                return;
             Robot.rc.move(dir);
         } else if (m == DIG_PASSABLE) {
             if (!Robot.rc.canRemoveDirt(Robot.rc.getLocation().add(dir)))

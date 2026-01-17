@@ -23,9 +23,8 @@ public class CarryManager {
             return;
 
         MapLocation cat = getCat();
-        if (cat != null) {
+        if (cat != null)
             attemptThrow(me.directionTo(cat));
-        }
     }
 
     static boolean attemptThrow(Direction dir) throws GameActionException {
@@ -94,10 +93,12 @@ public class CarryManager {
     static void tryPickup() throws GameActionException {
         MapLocation target = Util
                 .getClosestEnemy(Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
-        if (target == null)
+        if (target == null || !Robot.rc.canSenseRobotAtLocation(target))
             return;
 
-        if (!Robot.rc.canCarryRat(target))
+        RobotInfo r = Robot.rc.senseRobotAtLocation(target);
+
+        if (!Robot.rc.canCarryRat(target) || r.health <= 30)
             return;
 
         Robot.rc.carryRat(target);

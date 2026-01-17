@@ -59,7 +59,8 @@ public class SpawnManager {
     }
 
     static void spawnDefense(MapLocation target) throws GameActionException {
-        MapLocation[] locs = Robot.rc.getAllLocationsWithinRadiusSquared(Robot.rc.getLocation(), 8);
+        MapLocation[] locs = Robot.rc.getAllLocationsWithinRadiusSquared(Robot.rc.getLocation(),
+                GameConstants.RAT_KING_BUILD_DISTANCE_SQUARED);
         MapLocation bestLoc = null;
         int bestDist = 0;
         for (MapLocation loc : locs) {
@@ -71,7 +72,7 @@ public class SpawnManager {
                 bestLoc = loc;
             }
         }
-        if (bestLoc == null)
+        if (bestLoc == null || !Robot.rc.canBuildRat(bestLoc))
             return;
 
         Robot.rc.buildRat(bestLoc);

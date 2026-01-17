@@ -8,10 +8,13 @@ public class AttackManager {
             return;
 
         RobotInfo target = null;
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
 
         for (RobotInfo r : robots) {
-            if (r.getType() == UnitType.RAT_KING) {
+            if (r.getTeam() == Robot.team)
+                continue;
+
+            if (r.getType().isRatKingType()) {
                 MapLocation loc = getAttackableLocationNear(r.getLocation());
                 if (loc == null)
                     continue;

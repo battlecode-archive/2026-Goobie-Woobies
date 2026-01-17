@@ -34,7 +34,8 @@ public class Comms {
     private static final int REWRITTEN_FLAG_BITS = 1;
 
     // Squeak bit layout constants
-    // Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-28: symmetry] [bit 29: combat] [bits 30-31: unused]
+    // Layout: [bits 0-12: first loc] [bits 13-25: second loc] [bits 26-28:
+    // symmetry] [bit 29: combat] [bits 30-31: unused]
     private static final int SQUEAK_FIRST_LOC_BITS = 13;
     private static final int SQUEAK_SECOND_LOC_SHIFT = 13;
     private static final int SQUEAK_SYMMETRY_SHIFT = 26;
@@ -106,7 +107,7 @@ public class Comms {
 
     // Track previous alive bit states for each rat king to detect if they flipped
     // -1 = never seen, 0 = bit was 0 last turn, 1 = bit was 1 last turn
-    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
+    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
 
     // Pointer to top of stack for tagged locations (points to next empty slot)
     private static int taggedLocReadingPointer = 0;
@@ -129,7 +130,8 @@ public class Comms {
     // Cached result of isCheeseMinesRewritten (once true, stays true forever)
     private static Boolean cachedIsCheeseMinesRewritten = null;
 
-    public static boolean squeakForCombat = false;
+    static int nearbyAllyCount;
+    static final FastIntSet processedSqueaks = new FastIntSet();
 
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
@@ -281,7 +283,7 @@ public class Comms {
             set.remove(loc2);
         }
 
-        return new int[]{loc1, loc2};
+        return new int[] { loc1, loc2 };
     }
 
     // /**
@@ -359,15 +361,15 @@ public class Comms {
         } else {
             // NOT in range of rat king: use normal buffer
             // If buffer has stuff, squeak that
-//            if (discoveredPOILocs.size() > 0) {
-//                int[] locs = getAndRemoveUpTo2(discoveredPOILocs);
-//                if (locs != null) {
-//                    loc1 = locs[0];
-//                    loc2 = locs[1];
-//                    shouldSqueak = true;
-//                    shouldClearRelaySymmFlag = true;
-//                }
-//            }
+            // if (discoveredPOILocs.size() > 0) {
+            // int[] locs = getAndRemoveUpTo2(discoveredPOILocs);
+            // if (locs != null) {
+            // loc1 = locs[0];
+            // loc2 = locs[1];
+            // shouldSqueak = true;
+            // shouldClearRelaySymmFlag = true;
+            // }
+            // }
             // If have new symm info to relay, ensure we squeak it (with null locs if no
             // buffer items)
             if (hasSymmetryInfo && hasNewSymmetryToRelay) {
@@ -376,8 +378,8 @@ public class Comms {
             }
         }
 
-        if (squeakForCombat) {
-            squeakForCombat = false;
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        if (robots.length != 0) {
             shouldSqueak = true;
             isCombatSqueak = true;
         }
@@ -415,16 +417,16 @@ public class Comms {
         }
     }
 
-    /**
-     * Processes all squeaks. Used by both baby rats and rat kings.
-     * Checks each squeak against processedSqueaks set to avoid duplicates.
-     * Processes symmetry info first, then tagged locations.
-     */
-    public static void processAllSqueaks() throws GameActionException {
+    public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0; ) {
+        nearbyAllyCount = squeaks.length;
+        for (int i = squeaks.length; --i >= 0;) {
             int content = squeaks[i].getBytes();
+            if (processedSqueaks.contains(content))
+                continue;
+
             processDualLocationSqueak(squeaks[i].getSource(), content);
+            processedSqueaks.add(content);
         }
     }
 

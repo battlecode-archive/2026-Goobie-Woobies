@@ -56,8 +56,6 @@ public abstract class Robot {
         visionAngle = rc.getType().getVisionAngle();
         centerLoc = new MapLocation(W / 2, H / 2);
 
-        MicroManager.init();
-        Explore.init();
         MapData.init();
         Pathfinding.init();
         Comms.init();
