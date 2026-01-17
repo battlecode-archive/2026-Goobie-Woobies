@@ -75,4 +75,21 @@ public class Util {
 
         return target;
     }
+
+    static boolean isBeingCarried(RobotInfo target) throws GameActionException {
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
+
+        for (RobotInfo r : robots) {
+            RobotInfo carried = r.getCarryingRobot();
+            if (carried == null)
+                continue;
+            if (carried.getTeam() == Robot.rc.getTeam())
+                continue;
+            if (carried.getID() == target.getID())
+                continue;
+
+            return true;
+        }
+        return false;
+    }
 }

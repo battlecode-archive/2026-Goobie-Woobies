@@ -3,7 +3,7 @@ package v17_GlubtubbisWepple;
 import battlecode.common.*;
 
 public class BabyRat extends Robot {
-    MapLocation lastSeenEnemyRatKing;
+    MapLocation lastSeenEnemy;
     boolean hasMicro = false;
     MapLocation earlyExploreLoc = null;
 
@@ -28,12 +28,13 @@ public class BabyRat extends Robot {
 
         MovementManager.update();
         updateHelpTarget();
+        updateLastSeenEnemy();
+        MapData.updateClosestMine();
+
         MicroManager.computeMicroArray();
         hasMicro = MicroManager.doMicro();
 
         checkSpawnRatKingAlive();
-
-        MapData.updateClosestMine();
 
         if (turnCount > 1) {
             SymmetryManager.checkSym();
@@ -57,6 +58,9 @@ public class BabyRat extends Robot {
     void afterTurn() throws GameActionException {
         CommsSqueak.squeakBufferedInfo();
         Debug.addIndicatorString("POI SIZE:" + CommsSqueak.discoveredPOILocsForKing.size());
+        CarryManager.tryPickup();
+        CarryManager.tryThrow();
+        AttackManager.attack();
     }
 
     void move() throws GameActionException {
@@ -106,23 +110,26 @@ public class BabyRat extends Robot {
             }
         }
 
+        if (helpTarget != null)
+            return helpTarget;
+
         RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
         if (r != null) {
-            target = r.getLocation();
+            lastSeenEnemy = r.getLocation();
+            return lastSeenEnemy;
+        }
+
+        if (target == null)
+            target = lastSeenEnemy;
+
+        if (target == null) {
+            target = CheeseManager.findNearestCheese();
+            if (target != null && rc.canTurn())
+                rc.turn(rc.getDirection());
         }
 
         if (needsToReturn())
             return CommsArray.getClosestRatKing(rc.getLocation());
-
-        // TODO: try putting this above returning
-        if (target == null) {
-            target = CheeseManager.findNearestCheese();
-            if (target != null && rc.canTurn(rc.getDirection()))
-                rc.turn(rc.getDirection());
-        }
-
-        if (helpTarget != null)
-            return helpTarget;
 
         if (target == null) {
             target = Explore.getEarlySymTarget();
@@ -138,9 +145,6 @@ public class BabyRat extends Robot {
             }
         }
 
-        if (target == null)
-            target = lastSeenEnemyRatKing;
-
         return target;
     }
 
@@ -154,7 +158,6 @@ public class BabyRat extends Robot {
         int cheeseThreshold = calculateCheeseReturnThreshold();
         return rc.getRawCheese() >= cheeseThreshold;
     }
-
 
     private int calculateCheeseReturnThreshold() throws GameActionException {
         MapLocation closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
@@ -185,8 +188,6 @@ public class BabyRat extends Robot {
         int minDist = Constants.INF;
 
         for (RobotInfo r : robots) {
-            if (r.getType() == UnitType.RAT_KING)
-                lastSeenEnemyRatKing = r.getLocation();
             MapLocation rloc = r.getLocation();
             int dist = me.distanceSquaredTo(rloc);
             if (target == null || dist < minDist) {
@@ -207,6 +208,17 @@ public class BabyRat extends Robot {
             return;
 
         helpTarget = null;
+    }
+
+    void updateLastSeenEnemy() throws GameActionException {
+        if (lastSeenEnemy == null)
+            return;
+
+        if (rc.canSenseLocation(lastSeenEnemy)) {
+            if (rc.senseNearbyRobots(Robot.visionRadiusSquared).length == 0) {
+                lastSeenEnemy = null;
+            }
+        }
     }
 
     private void checkSpawnRatKingAlive() throws GameActionException {
