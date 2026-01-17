@@ -98,12 +98,6 @@ public class BabyRat extends Robot {
     MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
 
-        if (needsToReturn())
-            return CommsArray.getClosestRatKing(rc.getLocation());
-
-        if (helpTarget != null)
-            return helpTarget;
-
         if (earlyExploreLoc != null) {
             if (MapData.hasSeen(earlyExploreLoc)) {
                 earlyExploreLoc = null;
@@ -117,28 +111,44 @@ public class BabyRat extends Robot {
             target = r.getLocation();
         }
 
+        if (needsToReturn())
+            return CommsArray.getClosestRatKing(rc.getLocation());
+
+        // TODO: try putting this above returning
+        if (target == null) {
+            target = CheeseManager.findNearestCheese();
+            if (target != null && rc.canTurn(rc.getDirection()))
+                rc.turn(rc.getDirection());
+        }
+
+        if (helpTarget != null)
+            return helpTarget;
+
         if (target == null) {
             target = Explore.getEarlySymTarget();
             if (target != null) {
                 earlyExploreLoc = target;
+            } else {
+                // explore target or exploit target?
+                if (Explore.shouldExploitOverExplore()) {
+                    target = Explore.getExploitTarget();
+                } else {
+                    target = Explore.getExploreTarget();
+                }
             }
         }
 
         if (target == null)
-            target = CheeseManager.findNearestCheese();
-
-        if (target == null)
-            target = MapData.closestMine;
-
-        if (target == null)
             target = lastSeenEnemyRatKing;
-        if (target == null)
-            target = Explore.getExploreTarget();
+
         return target;
     }
 
     boolean needsToReturn() throws GameActionException {
-        if (SymmetryManager.isSymmetryDetermined() && !CommsArray.isSymmetryGloballyKnown())
+        if (CommsSqueak.hasNewSymmetryForKing && !CommsArray.isSymmetryGloballyKnown())
+            return true;
+
+        if (CommsSqueak.discoveredPOILocsForKing.size() > 0)
             return true;
 
         int cheeseThreshold = calculateCheeseReturnThreshold();

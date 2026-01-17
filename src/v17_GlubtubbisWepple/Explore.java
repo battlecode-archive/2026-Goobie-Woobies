@@ -34,11 +34,6 @@ public class Explore {
         return null;
     }
 
-    static MapLocation getExploreTarget() {
-        checkDirection();
-        return exploreTarget;
-    }
-
     static void assignExploreDir(Direction dir) {
         exploreDir = dir;
         int diffX = Constants.INF, diffY = Constants.INF;
@@ -91,6 +86,21 @@ public class Explore {
 
         assignExploreDir(possibleDirs[randomDir]);
 
+    }
+
+    static MapLocation getExploreTarget() {
+        checkDirection();
+        return exploreTarget;
+    }
+
+    static MapLocation getExploitTarget() {
+        return MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation());
+    }
+
+    static boolean shouldExploitOverExplore() throws GameActionException {
+        // TODO: figure out a smarter condition
+//        return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
+        return MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
     }
 
     static boolean movingOutOfMap(Direction dir) {

@@ -108,6 +108,10 @@ public class MapData {
         return (persistentMap[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
     }
 
+    public static int getKnownCheeseMinesCount() {
+        return knownCheeseMines.size;
+    }
+
     public static void addCheeseMineToCache(MapLocation loc) {
         int x = loc.x;
         int y = loc.y;

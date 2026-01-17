@@ -63,10 +63,15 @@ public abstract class Robot {
     }
 
     public void generalBeforeTurn() throws GameActionException {
-        if (turnCount > 3) {
-            CommsArray.checkForRewriteAndResetPointer();
+        if (rc.getType().isRatKingType()) {
+            if (CommsArray.isCheeseMinesInitialized()) {
+                CommsArray.readCheeseMinesFromSharedArray();
+            }
+        } else {
             CommsArray.readCheeseMinesFromSharedArray();
         }
+        CommsArray.checkForRewriteAndResetPointer();
+
         calculateRatCountRange();
     }
 

@@ -105,10 +105,10 @@ public class CommsSqueak {
                     shouldSqueak = true;
                 }
             } else {
-                if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
-                    Debug.addIndicatorString(" !RSYM ");
-                    shouldSqueak = true;
-                }
+//                if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
+//                    Debug.addIndicatorString(" !RSYM ");
+//                    shouldSqueak = true;
+//                }
             }
         }
 
@@ -278,7 +278,7 @@ public class CommsSqueak {
             MapData.addCheeseMineToCache(mapLoc);
 
             if (isRatKing) {
-                Debug.addIndicatorString("RK learned new cheese mine from squeal: " + mapLoc);
+                Debug.addIndicatorString(" Mine from squeak: " + mapLoc);
             }
 
             if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()) {
@@ -286,7 +286,7 @@ public class CommsSqueak {
                 if (symLoc != null && !MapData.hasCheeseMine(symLoc)) {
                     MapData.addCheeseMineToCache(symLoc);
                     if (isRatKing) {
-                        Debug.addIndicatorString("RK learned symmetric cheese mine: " + symLoc);
+                        Debug.addIndicatorString("Symm mine from squeak: " + symLoc);
                     }
                 }
 

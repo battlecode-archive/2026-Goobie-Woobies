@@ -28,7 +28,7 @@ public class RatKing extends Robot {
         checkOtherRatKingsForDeath();
 
         MovementManager.update();
-        if (turnCount >= 3) {
+        if (turnCount >= 2) {
             CommsArray.syncSymmetryFromGlobalArray();
             CommsSqueak.readSqueaks();
             CommsArray.writeSymmetryToSharedArrayIfKnown();
@@ -37,6 +37,14 @@ public class RatKing extends Robot {
         RatKingMicroManager.computeMicroArray();
         hasMicro = RatKingMicroManager.doMicro();
         Debug.addIndicatorString("HasMicro: " + hasMicro);
+
+        int sharedArrayCount = CommsArray.getLocationsInSharedArraySize();
+        boolean rewritten = CommsArray.isCheeseMinesRewritten();
+        String cheeseMineInfo = "CM: " + sharedArrayCount;
+        if (rewritten) {
+            cheeseMineInfo += " (" + (sharedArrayCount * 2) + ")";
+        }
+        Debug.addIndicatorString(cheeseMineInfo);
     }
 
     @Override

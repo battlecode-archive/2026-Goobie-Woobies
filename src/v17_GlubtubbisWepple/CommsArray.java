@@ -25,7 +25,7 @@ public class CommsArray {
     private static final int CHEESE_MINE_LOCATION_BITS = LOCATION_BITS;
     private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - REWRITTEN_FLAG_SECTION_END) / CHEESE_MINE_LOCATION_BITS;
 
-    public static int ratKingIndex = 0;
+    public static int ratKingIndex = -1;
 
     private static int cheeseMineInitProgress = 0;
     private static boolean isFirstRatKing = false;
@@ -279,7 +279,6 @@ public class CommsArray {
 
     public static void writeCheeseMineToSharedArray(MapLocation loc) throws GameActionException {
         boolean rewritten = isCheeseMinesRewritten();
-        boolean isRatKing = Robot.rc.getType().isRatKingType();
 
         if (SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown() && rewritten) {
             MapLocation symLoc = SymmetryManager.getSymmetric(loc);
@@ -305,12 +304,12 @@ public class CommsArray {
         if (isLocationInSharedArray(loc)) {
             return;
         }
-        
+
         int writeIndex = findFirstNullCheeseMineSlot();
         if (writeIndex >= MAX_CHEESE_MINE_LOCATIONS) {
             return;
         }
-        
+
         int bitOffset = REWRITTEN_FLAG_SECTION_END + (writeIndex * CHEESE_MINE_LOCATION_BITS);
         int encodedLoc = Util.locationToInt(loc);
         writeBits(bitOffset, CHEESE_MINE_LOCATION_BITS, encodedLoc);
@@ -328,13 +327,11 @@ public class CommsArray {
         if (isRatKingIndex0 && !isCheeseMinesInitialized()) {
             return;
         }
-        
+
         if (isRewritingSharedArray) {
             return;
         }
-        
-        boolean isRatKing = Robot.rc.getType().isRatKingType();
-        int startPointer = cheeseMineReadingPointer;
+
         boolean symmetryKnown = SymmetryManager.isSymmetryDetermined() && isSymmetryGloballyKnown();
         boolean rewritten = isCheeseMinesRewritten();
 
@@ -357,7 +354,8 @@ public class CommsArray {
             MapLocation mapLoc = new MapLocation(x, y);
             locationsInSharedArray.add(encodedLoc);
 
-            if (!MapData.hasCheeseMine(mapLoc)) {
+            boolean wasNew = !MapData.hasCheeseMine(mapLoc);
+            if (wasNew) {
                 MapData.addCheeseMineToCache(mapLoc);
             }
 
@@ -371,6 +369,7 @@ public class CommsArray {
                     addToSidedCheeseMines(symLoc);
                 }
             }
+
             cheeseMineReadingPointer++;
         }
     }
@@ -467,7 +466,7 @@ public class CommsArray {
 
     public static void checkForRewriteAndResetPointer() throws GameActionException {
         boolean isRewritten = isCheeseMinesRewritten();
-        
+
         if (isRewritten && !hasResetPointerForRewrite) {
             hasResetPointerForRewrite = true;
             needsRereadAfterRewrite = true;
@@ -475,7 +474,7 @@ public class CommsArray {
             locationsInSharedArray.clear();
             MapData.clearSidedCheeseMines();
         }
-        
+
         // If rewrite bit is cleared (shouldn't happen, but handle it), reset the flag
         if (!isRewritten && hasResetPointerForRewrite) {
             hasResetPointerForRewrite = false;
@@ -563,7 +562,7 @@ public class CommsArray {
                 if (loc.equals(locToKeep)) {
                     if (rewritingReadPointer != rewritingWritePointer) {
                         int writeBitOffset = REWRITTEN_FLAG_SECTION_END
-                                + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                         writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                         locationsInSharedArray.add(locToKeepInt);
                         if (rewritingReadPointer < rewritingWritePointer) {
@@ -601,10 +600,11 @@ public class CommsArray {
         }
 
         if (hitEnd || rewritingReadPointer >= MAX_CHEESE_MINE_LOCATIONS) {
-            cheeseMineReadingPointer = rewritingWritePointer;
+            // Reading pointers will be reset in checkForRewriteAndResetPointer() when rewrite is detected
             isRewritingSharedArray = false;
             setCheeseMinesRewritten();
             shouldPrintRewrittenCheeseMines = true;
+            Debug.println("RAT KING: Rewrite completed - " + rewritingWritePointer + " cheese mines");
         }
     }
 
