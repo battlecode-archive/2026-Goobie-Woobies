@@ -10,6 +10,7 @@ import v18_WowChicken.Fast.FastIntSet;
  * [85-87] : Symmetry (3 bits) (one bit per symmetry type disqualified)
  * [88] : Cheese mines rewritten flag (1 bit)
  * [89-639] : Cheese mine locations (12 bits each)
+ * [640-651] : Formation rally point (12 bits location)
  */
 public class CommsArray {
     private static final int TOTAL_BITS = 10 * GameConstants.SHARED_ARRAY_SIZE;
@@ -24,8 +25,10 @@ public class CommsArray {
     private static final int SYMMETRY_SECTION_END = RAT_KING_SECTION_END + SYMMETRY_BITS;
     private static final int REWRITTEN_FLAG_SECTION_END = SYMMETRY_SECTION_END + REWRITTEN_FLAG_BITS;
     private static final int CHEESE_MINE_LOCATION_BITS = LOCATION_BITS;
-    private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - REWRITTEN_FLAG_SECTION_END)
+    private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - REWRITTEN_FLAG_SECTION_END - LOCATION_BITS)
             / CHEESE_MINE_LOCATION_BITS;
+
+    private static final int FORMATION_RALLY_POINT_OFFSET = REWRITTEN_FLAG_SECTION_END + (MAX_CHEESE_MINE_LOCATIONS * CHEESE_MINE_LOCATION_BITS);
 
     public static int ratKingIndex = -1;
 
@@ -770,5 +773,32 @@ public class CommsArray {
         writeBits(RAT_KING_SECTION_END, SYMMETRY_BITS, symmetryBits);
         Debug.println("RAT KING WROTE SYMMETRY TO SHARED ARRAY: " + SymmetryManager.getSymString());
     }
+    // endregion
+
+    // region ============= FORMATION RALLY POINT =============
+
+    public static MapLocation readFormationRallyPoint() throws GameActionException {
+        int encodedLoc = readBits(FORMATION_RALLY_POINT_OFFSET, LOCATION_BITS);
+        if (encodedLoc >= 0xFFC || encodedLoc == 0) {
+            return null;
+        }
+        return Util.intToLocation(encodedLoc);
+    }
+
+    public static void writeFormationRallyPoint(MapLocation loc) throws GameActionException {
+        if (!Robot.rc.getType().isRatKingType()) {
+            return;
+        }
+        int encodedLoc = (loc == null) ? Util.NULL_LOCATION_INT : Util.locationToInt(loc);
+        writeBits(FORMATION_RALLY_POINT_OFFSET, LOCATION_BITS, encodedLoc);
+    }
+
+    public static void clearFormationRallyPoint() throws GameActionException {
+        if (!Robot.rc.getType().isRatKingType()) {
+            return;
+        }
+        writeBits(FORMATION_RALLY_POINT_OFFSET, LOCATION_BITS, Util.NULL_LOCATION_INT);
+    }
+
     // endregion
 }
