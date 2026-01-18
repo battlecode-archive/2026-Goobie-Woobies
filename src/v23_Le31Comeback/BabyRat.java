@@ -61,7 +61,7 @@ public class BabyRat extends Robot {
         move();
         CheeseManager.tryGrabCheese();
         // TrapManager.placeRatTrap();
-        tryToTransfer();
+        tryTransfer();
     }
 
     @Override
@@ -100,18 +100,20 @@ public class BabyRat extends Robot {
         }
     }
 
-    void tryToTransfer() throws GameActionException {
-        MapLocation ratKingLoc = closestRatKing;
+    void tryTransfer() throws GameActionException {
         int amount = rc.getRawCheese();
+        MapLocation me = rc.getLocation();
 
-        MapLocation[] ratKingLocs = rc.getAllLocationsWithinRadiusSquared(ratKingLoc, 2);
-        for (int i = 0; i < ratKingLocs.length; i++) {
-            if (!rc.canTransferCheese(ratKingLoc, amount))
-                continue;
+        Direction d = closestRatKing.directionTo(me);
+        MapLocation l = closestRatKing.add(d);
 
-            rc.transferCheese(ratKingLoc, amount);
+        if (me.distanceSquaredTo(l) > GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED)
             return;
-        }
+
+        if (!rc.canTransferCheese(l, amount))
+            return;
+
+        rc.transferCheese(l, amount);
     }
 
     MapLocation getTarget() throws GameActionException {
