@@ -100,10 +100,15 @@ public class BabyRat extends Robot {
     void tryToTransfer() throws GameActionException {
         MapLocation ratKingLoc = CommsArray.getClosestRatKing(rc.getLocation());
         int amount = rc.getRawCheese();
-        if (!rc.canTransferCheese(ratKingLoc, amount))
-            return;
 
-        rc.transferCheese(ratKingLoc, amount);
+        MapLocation[] ratKingLocs = rc.getAllLocationsWithinRadiusSquared(ratKingLoc, 2);
+        for (int i = 0; i < ratKingLocs.length; i++) {
+            if (!rc.canTransferCheese(ratKingLoc, amount))
+                continue;
+
+            rc.transferCheese(ratKingLoc, amount);
+            return;
+        }
     }
 
     MapLocation getTarget() throws GameActionException {
@@ -168,12 +173,20 @@ public class BabyRat extends Robot {
             returningForCheese = true;
             return true;
         }
+
+        MapLocation ratKingLoc = CommsArray.getClosestRatKing(rc.getLocation());
+        // 25 is two tiles from transfer radius (9)
+        if (rc.getRawCheese() > 0 && Util.chebyshevDistanceTo(ratKingLoc, rc.getLocation()) <= 25) {
+            returningForCheese = true;
+            return true;
+        }
+
         return false;
     }
 
     private int calculateCheeseReturnThreshold() throws GameActionException {
         MapLocation closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
-        
+
         if (closestRatKing == null) {
             return Constants.MIN_CHEESE_TO_RETURN;
         }
@@ -194,7 +207,19 @@ public class BabyRat extends Robot {
         cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
             Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
-        Debug.addIndicatorString(" CT: " + cheeseThreshold);
+        // When global cheese is low, lower the threshold so we return with less carried cheese
+        int reduction = 0;
+        int global = rc.getGlobalCheese();
+        if (global < Constants.CHEESE_GLOBAL_NO_EFFECT) {
+            int range = Constants.CHEESE_GLOBAL_NO_EFFECT - Constants.CHEESE_GLOBAL_MAX_EFFECT;
+            int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
+            int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
+                - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT, Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+            reduction = amount * maxReduction / range;
+            cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR, cheeseThreshold - reduction);
+        }
+
+        Debug.addIndicatorString(" CT: " + cheeseThreshold + (reduction > 0 ? " (-" + reduction + ")" : ""));
         return cheeseThreshold;
     }
 

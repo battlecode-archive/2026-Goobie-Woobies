@@ -5,7 +5,7 @@ import v18_WowChicken.Fast.FastIntSet;
 
 /**
  * Memory Layout:
- * [0-84] : 5 Rat King locations (12 bits location + 4 bits health + 1 bit alive
+ * [0-84] : 5 Rat King locations (12 bits location + 4 bits health [0-500 scaled] + 1 bit alive
  * each = 85 bits)
  * [85-87] : Symmetry (3 bits) (one bit per symmetry type disqualified)
  * [88] : Cheese mines rewritten flag (1 bit)
@@ -18,6 +18,8 @@ public class CommsArray {
     private static final int REWRITTEN_FLAG_BITS = 1;
 
     private static final int RAT_KING_HEALTH_BITS = 4;
+    /** Max Rat King health; 4 bits encode 0..500 via (health*15)/500 and (stored*500)/15. */
+    private static final int RAT_KING_MAX_HEALTH = 500;
     private static final int RAT_KING_ALIVE_BIT = 1;
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT;
     private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
@@ -114,7 +116,7 @@ public class CommsArray {
     // endregion
 
     // region ============= RAT KING LOCATIONS =============
-    // Bit layout: [location (12 bits)] [health (4 bits)] [alive (1 bit)]
+    // Bit layout: [location (12 bits)] [health (4 bits, 0-500 scaled)] [alive (1 bit)]
 
     public static int readRatKingHealth(int index) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS)
@@ -123,7 +125,7 @@ public class CommsArray {
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
         int healthValue = (combined >> RAT_KING_ALIVE_BIT) & ((1 << RAT_KING_HEALTH_BITS) - 1);
-        return healthValue * 8;
+        return (healthValue * RAT_KING_MAX_HEALTH) / ((1 << RAT_KING_HEALTH_BITS) - 1);
     }
 
     public static boolean readRatKingAlive(int index) throws GameActionException {
@@ -151,7 +153,8 @@ public class CommsArray {
         }
 
         int encodedLoc = Util.locationToInt(myLoc);
-        int healthValue = Math.min(health / 8, 15);
+        int healthValue = Math.min((1 << RAT_KING_HEALTH_BITS) - 1,
+                (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
         int newCombined = (encodedLoc << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT))
                 | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);

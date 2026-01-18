@@ -57,6 +57,8 @@ public class SpawnManager {
 
         RatKing.cheeseSpentSpawning += Robot.rc.getCurrentRatCost();
         RatKing.spawnedRats++;
+        if (Robot.rc.canTurn(dir))
+            Robot.rc.turn(dir);
         Robot.rc.buildRat(l);
         ratCount[dir.ordinal()]++;
     }

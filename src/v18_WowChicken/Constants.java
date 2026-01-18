@@ -13,5 +13,9 @@ public class Constants {
     public final static int CHEESE_TILES_TO_RETURN_MIN = 5;
     public final static int CHEESE_TILES_TO_RETURN_MAX = 15;
 
+    public final static int CHEESE_GLOBAL_NO_EFFECT = 500;
+    public final static int CHEESE_GLOBAL_MAX_EFFECT = 100;
+    public final static int CHEESE_GLOBAL_RETURN_FLOOR = 10;
+
     public final static int CHEESE_MINE_BLACKLIST_COOLDOWN = (Robot.W + Robot.H) / 4;
 }

@@ -117,7 +117,7 @@ public class Explore {
     static boolean shouldExploitOverExplore() throws GameActionException {
         // TODO: figure out a smarter condition
 //        return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
-        return targetsExplored > 0 && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+        return targetsExplored > 0 && Robot.rc.getRoundNum() > (Robot.W + Robot.H) * 0.75 && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
     }
 
     static boolean movingOutOfMap(Direction dir) {
