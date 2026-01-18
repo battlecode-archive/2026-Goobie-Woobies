@@ -8,6 +8,7 @@ public class Pathfinding {
     static int turnsBugNav = 0;
     static MapLocation currentTarget = null;
     static boolean turnRight = true;
+    static boolean allowedToTurnForFun = true;
 
     static void init() {
         bugNav = new BugNav();
@@ -53,7 +54,7 @@ public class Pathfinding {
             bugNav.moveTo(target);
         }
 
-        if (rc.canTurn()) {
+        if (!allowedToTurnForFun && rc.canTurn()) {
             Direction d = rc.getDirection();
             if (turnRight)
                 rc.turn(d.rotateRight().rotateRight());

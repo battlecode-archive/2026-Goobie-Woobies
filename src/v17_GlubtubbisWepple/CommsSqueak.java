@@ -58,7 +58,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -72,7 +72,7 @@ public class CommsSqueak {
         MapLocation myLoc = Robot.rc.getLocation();
         MapLocation closestRatKingLoc = CommsArray.getClosestRatKing(myLoc);
         boolean isRatKingInRange = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
-                .getVisionRadiusSquared();
+            .getVisionRadiusSquared();
 
         int loc1 = NULL_LOCATION_INT;
         int loc2 = NULL_LOCATION_INT;
@@ -121,7 +121,7 @@ public class CommsSqueak {
         }
 
         Debug.addIndicatorString(
-                "SQUEAK: K: " + hasNewSymmetryForKing + " R: " + hasNewSymmetryToRelay + " C: " + isCombatSqueak);
+            "SQUEAK: K: " + hasNewSymmetryForKing + " R: " + hasNewSymmetryToRelay + " C: " + isCombatSqueak);
 
         int symmetryBitsToSqueak = 0;
         if (isRatKingInRange && hasNewSymmetryForKing) {
@@ -164,7 +164,7 @@ public class CommsSqueak {
 
     public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
@@ -313,7 +313,7 @@ public class CommsSqueak {
 
         if (isRatKing) {
             if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                    && !CommsArray.isCheeseMinesRewritten()) {
+                && !CommsArray.isCheeseMinesRewritten()) {
                 MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
                 if (symLoc != null) {
                     if (!CommsArray.isLocationInSharedArray(mapLoc)) {
@@ -371,6 +371,7 @@ public class CommsSqueak {
         // Purge symmetry flag if the info is already in shared array
         if (hasNewSymmetryForKing) {
             if (CommsArray.isSymmetryGloballyKnown()) {
+                Debug.addIndicatorString("PURGED KING SYMM");
                 hasNewSymmetryForKing = false;
             } else {
                 int currentSymmetryBits = getCurrentSymmetryBits();
@@ -380,6 +381,7 @@ public class CommsSqueak {
                     // (sharedSymmetryBits contains at least what we wanted to share)
                     if ((sharedSymmetryBits & currentSymmetryBits) == currentSymmetryBits) {
                         hasNewSymmetryForKing = false;
+                        Debug.addIndicatorString("PURGED KING SYMM");
                     }
                 }
             }

@@ -5,7 +5,8 @@ import battlecode.common.*;
 public class BabyRat extends Robot {
     MapLocation lastSeenEnemy;
     boolean hasMicro = false;
-    MapLocation earlyExploreLoc = null;
+    private boolean returningForCheese = false;
+
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -15,7 +16,11 @@ public class BabyRat extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        MapData.updateMapInfos();
+        Pathfinding.allowedToTurnForFun = true;
+
+        if (turnCount > 0) {
+            MapData.updateMapInfos();
+        }
 
         if (Robot.turnCount == 0) {
             if (!SymmetryManager.isSymmetryDetermined())
@@ -29,14 +34,16 @@ public class BabyRat extends Robot {
         MovementManager.update();
         updateHelpTarget();
         updateLastSeenEnemy();
-        MapData.updateClosestMine();
+
+        Explore.updateExploreTarget();
+        Explore.updateClosestMineTarget();
 
         MicroManager.computeMicroArray();
         hasMicro = MicroManager.doMicro();
 
         checkSpawnRatKingAlive();
 
-        if (turnCount > 1) {
+        if (turnCount > 0) {
             SymmetryManager.checkSym();
         }
     }
@@ -101,14 +108,10 @@ public class BabyRat extends Robot {
 
     MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
+        boolean needReturn = needsToReturn();
 
-        if (earlyExploreLoc != null) {
-            if (MapData.hasSeen(earlyExploreLoc)) {
-                earlyExploreLoc = null;
-            } else {
-                return earlyExploreLoc;
-            }
-        }
+        if (needReturn)
+            return CommsArray.getClosestRatKing(rc.getLocation());
 
         if (helpTarget != null)
             return helpTarget;
@@ -124,17 +127,14 @@ public class BabyRat extends Robot {
 
         if (target == null) {
             target = CheeseManager.findNearestCheese();
-            if (target != null && rc.canTurn())
-                rc.turn(rc.getDirection());
+            if (target != null)
+                Pathfinding.allowedToTurnForFun = false;
         }
-
-        if (needsToReturn())
-            return CommsArray.getClosestRatKing(rc.getLocation());
 
         if (target == null) {
             target = Explore.getEarlySymTarget();
             if (target != null) {
-                earlyExploreLoc = target;
+                Explore.earlyExploreTarget = target;
             } else {
                 // explore target or exploit target?
                 if (Explore.shouldExploitOverExplore()) {
@@ -149,19 +149,31 @@ public class BabyRat extends Robot {
     }
 
     boolean needsToReturn() throws GameActionException {
-        if (CommsSqueak.hasNewSymmetryForKing && !CommsArray.isSymmetryGloballyKnown())
-            return true;
+        if (returningForCheese) {
+            if (rc.getRawCheese() == 0) {
+                returningForCheese = false;
+            } else {
+                return true;
+            }
+        }
 
-        if (CommsSqueak.discoveredPOILocsForKing.size() > 0)
+//        if (CommsSqueak.hasNewSymmetryForKing && !CommsArray.isSymmetryGloballyKnown())
+//            return true;
+
+        if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && Explore.earlyExploreTarget != null)
             return true;
 
         int cheeseThreshold = calculateCheeseReturnThreshold();
-        return rc.getRawCheese() >= cheeseThreshold;
+        if (rc.getRawCheese() >= cheeseThreshold) {
+            returningForCheese = true;
+            return true;
+        }
+        return false;
     }
 
     private int calculateCheeseReturnThreshold() throws GameActionException {
         MapLocation closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
-
+        
         if (closestRatKing == null) {
             return Constants.MIN_CHEESE_TO_RETURN;
         }
@@ -172,11 +184,15 @@ public class BabyRat extends Robot {
         int dy = Math.abs(myLoc.y - closestRatKing.y);
         int chebyshevDist = Math.max(dx, dy);
 
-        // Linear interpolation
+        // Linear interpolation: closer to king -> need more cheese to return; farther -> return sooner
         int distanceRange = Constants.CHEESE_TILES_TO_RETURN_MAX - Constants.CHEESE_TILES_TO_RETURN_MIN;
         int cheeseRange = Constants.MAX_CHEESE_TO_RETURN - Constants.MIN_CHEESE_TO_RETURN;
         int distFromMin = chebyshevDist - Constants.CHEESE_TILES_TO_RETURN_MIN;
         int cheeseThreshold = Constants.MAX_CHEESE_TO_RETURN - (cheeseRange * distFromMin / distanceRange);
+
+        // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or require > MAX
+        cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
+            Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
         Debug.addIndicatorString(" CT: " + cheeseThreshold);
         return cheeseThreshold;

@@ -4,8 +4,11 @@ import battlecode.common.*;
 
 public class Explore {
     static RobotController rc;
+    static MapLocation earlyExploreTarget;
     static MapLocation exploreTarget;
     static Direction exploreDir = null;
+    static MapLocation closestMine = null;
+    static int closestMineDist = Constants.INF;
 
     static final Direction[] directions = Direction.values();
 
@@ -88,8 +91,19 @@ public class Explore {
 
     }
 
-    static MapLocation getExploreTarget() {
+    static MapLocation getExploreTarget() throws GameActionException {
+        if (earlyExploreTarget != null) {
+            return earlyExploreTarget;
+        }
+
         checkDirection();
+        if (exploreTarget == null) {
+            if (exploreDir != null) {
+                assignExploreDir(exploreDir);
+            } else {
+                getExploreDir();
+            }
+        }
         return exploreTarget;
     }
 
@@ -100,7 +114,7 @@ public class Explore {
     static boolean shouldExploitOverExplore() throws GameActionException {
         // TODO: figure out a smarter condition
 //        return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
-        return MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+        return Robot.rc.getRoundNum() > 100 && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
     }
 
     static boolean movingOutOfMap(Direction dir) {
@@ -125,5 +139,55 @@ public class Explore {
             e.printStackTrace();
         }
         return false;
+    }
+
+    static void updateExploreTarget() {
+        if (earlyExploreTarget != null) {
+            if (MapData.hasSeen(earlyExploreTarget)) {
+                Debug.println("cleared earlyExploreTarget");
+                earlyExploreTarget = null;
+            }
+        }
+
+        if (exploreTarget != null) {
+            if (MapData.hasSeen(exploreTarget)) {
+                exploreTarget = null;
+            }
+        }
+    }
+
+    static void updateClosestMineTarget() throws GameActionException {
+        MapLocation me = Robot.rc.getLocation();
+        int now = Robot.rc.getRoundNum();
+
+        // If we can sense our current target mine, we've arrived — blacklist it
+        if (closestMine != null && Robot.rc.canSenseLocation(closestMine)) {
+            MapData.exploreBlacklistCheeseMines.put(closestMine,
+                now + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
+        }
+
+        // Find the closest non-blacklisted mine
+        closestMine = null;
+        closestMineDist = Constants.INF;
+
+        MapData.knownCheeseMines.updateIterable();
+        for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
+            MapLocation loc = MapData.knownCheeseMines.locs[i];
+            if (loc == null)
+                continue;
+
+            Integer until = MapData.exploreBlacklistCheeseMines.get(loc);
+            if (until != null) {
+                if (until > now)
+                    continue;
+                MapData.exploreBlacklistCheeseMines.remove(loc);
+            }
+
+            int d = me.distanceSquaredTo(loc);
+            if (closestMine == null || d < closestMineDist) {
+                closestMine = loc;
+                closestMineDist = d;
+            }
+        }
     }
 }

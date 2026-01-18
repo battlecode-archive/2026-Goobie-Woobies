@@ -17,8 +17,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -57,6 +57,7 @@ public class RatKing extends Robot {
         tryBuild();
         trySpawn();
         AttackManager.attack();
+        CheeseManager.tryGrabCheese();
         move();
     }
 
@@ -68,8 +69,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 1000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }

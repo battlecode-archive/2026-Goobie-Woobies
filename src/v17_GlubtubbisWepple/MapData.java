@@ -14,10 +14,10 @@ public class MapData {
 
     // Cache of known cheese mines - avoids O(W*H) scan
     // Uses FastIterableLocSet for efficient iteration over MapLocations
-    private static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(100);
+    static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(100);
     private static boolean knownCheeseMinesNeedsUpdate = false;
     // cheese mines that get blacklisted, so we don't keep trying to explore to them
-    private static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
+    static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
 
     // Cheese mines on "our side" vs "enemy side" of symmetry line
     private static final FastIterableLocSet friendlySidedCheeseMines = new FastIterableLocSet(100);
@@ -55,7 +55,7 @@ public class MapData {
 
                 // Populate friendly/enemy sided structures if symmetry is known globally
                 if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isCheeseMinesRewritten()) {
                     CommsArray.addToSidedCheeseMines(loc);
                     if (symLoc != null) {
                         CommsArray.addToSidedCheeseMines(symLoc);
@@ -70,7 +70,7 @@ public class MapData {
                 // Rat king writes to shared array
                 if (Robot.rc.getType().isRatKingType()) {
                     if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                            && !CommsArray.isCheeseMinesRewritten()) {
+                        && !CommsArray.isCheeseMinesRewritten()) {
                         if (symLoc != null) {
                             if (!CommsArray.isLocationInSharedArray(loc)) {
                                 CommsArray.writeCheeseMineToSharedArray(loc);
@@ -120,7 +120,7 @@ public class MapData {
         // Bounds check to prevent ArrayIndexOutOfBoundsException
         if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
             Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + persistentMap.length + "x"
-                    + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
+                + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
             return;
         }
 
@@ -179,7 +179,6 @@ public class MapData {
             if (mineLoc == null)
                 continue;
 
-            // DEBUG: Verify this location actually has a cheese mine
             if (!hasCheeseMine(mineLoc)) {
                 Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
                 continue;
@@ -201,11 +200,27 @@ public class MapData {
             }
         }
 
+        // All known mines are blacklisted -> clear blacklist and choose again
+        if (closest == null && knownCheeseMines.size > 0 && !exploreBlacklistCheeseMines.isEmpty()) {
+            exploreBlacklistCheeseMines.clear();
+            closest = null;
+            minDist = Integer.MAX_VALUE;
+            for (int i = 0; i < knownCheeseMines.size; i++) {
+                MapLocation mineLoc = knownCheeseMines.locs[i];
+                if (mineLoc == null || !hasCheeseMine(mineLoc))
+                    continue;
+                int dist = Util.chebyshevDistanceTo(from, mineLoc);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closest = mineLoc;
+                }
+            }
+        }
+
         if (closest != null) {
-            // DEBUG: Verify the returned location
             if (!hasCheeseMine(closest)) {
                 Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
-                        + " but hasCheeseMine() returns false!");
+                    + " but hasCheeseMine() returns false!");
             }
         }
 
@@ -213,8 +228,7 @@ public class MapData {
     }
 
     public static void blacklistCheeseMineForExploration(MapLocation loc) {
-        int currentRound = Robot.rc.getRoundNum();
-        int blacklistUntilRound = currentRound + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+        int blacklistUntilRound = Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
         exploreBlacklistCheeseMines.put(loc, blacklistUntilRound);
     }
 
@@ -256,54 +270,6 @@ public class MapData {
 
     public static boolean isPassable(MapLocation loc) {
         return !isWall(loc);
-    }
-
-    // ----------
-
-    static MapLocation closestMine = null;
-    static int closestMineDist = Constants.INF;
-
-    static void updateClosestMine() throws GameActionException {
-        checkCurrentMine();
-
-        if (closestMine != null)
-            return;
-
-        MapLocation me = Robot.rc.getLocation();
-        closestMine = null;
-        closestMineDist = Constants.INF;
-
-        int now = Robot.rc.getRoundNum();
-
-        knownCheeseMines.updateIterable();
-        for (int i = 0; i < knownCheeseMines.size; i++) {
-            MapLocation loc = knownCheeseMines.locs[i];
-            if (loc == null)
-                continue;
-
-            Integer until = exploreBlacklistCheeseMines.get(loc);
-            if (until != null) {
-                if (until > now)
-                    continue;
-                exploreBlacklistCheeseMines.remove(loc);
-            }
-
-            int d = me.distanceSquaredTo(loc);
-            if (closestMine == null || d < closestMineDist) {
-                closestMine = loc;
-                closestMineDist = d;
-            }
-        }
-    }
-
-    static void checkCurrentMine() throws GameActionException {
-        if (closestMine == null || !Robot.rc.canSenseLocation(closestMine))
-            return;
-
-        exploreBlacklistCheeseMines.put(closestMine,
-                Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
-
-        closestMine = null;
     }
 
     static MapLocation getAnyWall(MapLocation c) {

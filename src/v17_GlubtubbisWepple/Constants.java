@@ -13,5 +13,5 @@ public class Constants {
     public final static int CHEESE_TILES_TO_RETURN_MIN = 5;
     public final static int CHEESE_TILES_TO_RETURN_MAX = 15;
 
-    public final static int CHEESE_MINE_BLACKLIST_COOLDOWN = (Robot.W + Robot.H) / 3;
+    public final static int CHEESE_MINE_BLACKLIST_COOLDOWN = (Robot.W + Robot.H) / 4;
 }
