@@ -70,8 +70,7 @@ public class CommsSqueak {
 
     public static void squeakBufferedInfo() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
-        MapLocation closestRatKingLoc = CommsArray.getClosestRatKing(myLoc);
-        boolean isRatKingInRange = myLoc.distanceSquaredTo(closestRatKingLoc) <= UnitType.RAT_KING
+        boolean isRatKingInRange = myLoc.distanceSquaredTo(BabyRat.closestRatKing) <= UnitType.RAT_KING
             .getVisionRadiusSquared();
 
         int loc1 = NULL_LOCATION_INT;

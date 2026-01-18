@@ -27,7 +27,6 @@ public class CarryManager {
         loc = findEnemy(me);
         if (attemptThrow(loc))
             return;
-
     }
 
     static boolean attemptThrow(MapLocation loc) throws GameActionException {
@@ -116,7 +115,7 @@ public class CarryManager {
 
     static void tryPickup() throws GameActionException {
         MapLocation target = Util
-                .getClosestEnemy(Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
+            .getClosestEnemy(Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
         if (target == null || !Robot.rc.canSenseRobotAtLocation(target))
             return;
 

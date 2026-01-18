@@ -15,11 +15,10 @@ public class CheeseManager {
             if (info.getCheeseAmount() <= 0)
                 continue;
 
-            MapLocation loc = info.getMapLocation();
-            if (!Robot.rc.canPickUpCheese(loc))
+            if (!Robot.rc.canPickUpCheese(info.getMapLocation()))
                 continue;
 
-            Robot.rc.pickUpCheese(loc);
+            Robot.rc.pickUpCheese(info.getMapLocation());
         }
     }
 

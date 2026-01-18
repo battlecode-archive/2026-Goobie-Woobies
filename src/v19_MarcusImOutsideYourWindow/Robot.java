@@ -44,6 +44,7 @@ public abstract class Robot {
 
     public Integer spawnerRatKingIndex = null;
 
+
     Robot(RobotController rc) throws GameActionException {
         Robot.rc = rc;
         ID = rc.getID();

@@ -3,10 +3,10 @@ package v19_MarcusImOutsideYourWindow;
 import battlecode.common.*;
 
 public class BabyRat extends Robot {
-    MapLocation lastSeenEnemy;
-    boolean hasMicro = false;
-    private boolean returningForCheese = false;
-
+    public static MapLocation closestRatKing;
+    static MapLocation lastSeenEnemy;
+    static boolean hasMicro = false;
+    private static boolean returningForCheese = false;
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -17,6 +17,7 @@ public class BabyRat extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         Pathfinding.allowedToTurnForFun = true;
+        closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
 
         if (turnCount > 0) {
             MapData.updateMapInfos();
@@ -99,7 +100,7 @@ public class BabyRat extends Robot {
     }
 
     void tryToTransfer() throws GameActionException {
-        MapLocation ratKingLoc = CommsArray.getClosestRatKing(rc.getLocation());
+        MapLocation ratKingLoc = closestRatKing;
         int amount = rc.getRawCheese();
 
         MapLocation[] ratKingLocs = rc.getAllLocationsWithinRadiusSquared(ratKingLoc, 2);
@@ -117,7 +118,7 @@ public class BabyRat extends Robot {
         boolean needReturn = needsToReturn();
 
         if (needReturn)
-            return CommsArray.getClosestRatKing(rc.getLocation());
+            return closestRatKing;
 
         MapLocation formationTarget = getFormationTarget();
         if (formationTarget != null)
@@ -178,9 +179,8 @@ public class BabyRat extends Robot {
             return true;
         }
 
-        MapLocation ratKingLoc = CommsArray.getClosestRatKing(rc.getLocation());
         // 25 is two tiles from transfer radius (9)
-        if (rc.getRawCheese() > 0 && Util.chebyshevDistanceTo(ratKingLoc, rc.getLocation()) <= 25) {
+        if (rc.getRawCheese() > 0 && Util.chebyshevDistanceTo(closestRatKing, rc.getLocation()) <= 25) {
             returningForCheese = true;
             return true;
         }
@@ -189,8 +189,6 @@ public class BabyRat extends Robot {
     }
 
     private int calculateCheeseReturnThreshold() throws GameActionException {
-        MapLocation closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
-
         if (closestRatKing == null) {
             return Constants.MIN_CHEESE_TO_RETURN;
         }
@@ -274,11 +272,10 @@ public class BabyRat extends Robot {
         if (ratKingLoc == null) {
             // Spawn rat king is dead, find closest
             MapLocation myLoc = Robot.rc.getLocation();
-            MapLocation closestKing = CommsArray.getClosestRatKing(myLoc);
-            if (closestKing != null) {
+            if (closestRatKing != null) {
                 for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
                     MapLocation otherRatKingLoc = CommsArray.readRatKingLoc(i);
-                    if (otherRatKingLoc != null && otherRatKingLoc.equals(closestKing)) {
+                    if (otherRatKingLoc != null && otherRatKingLoc.equals(closestRatKing)) {
                         spawnerRatKingIndex = i;
                         Debug.addIndicatorString("switched to rk: " + spawnerRatKingIndex);
                         return;

@@ -8,7 +8,7 @@ public class AttackManager {
             return;
 
         RobotInfo target = null;
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(GameConstants.ATTACK_DISTANCE_SQUARED);
 
         for (RobotInfo r : robots) {
             if (r.getTeam() == Robot.team)
