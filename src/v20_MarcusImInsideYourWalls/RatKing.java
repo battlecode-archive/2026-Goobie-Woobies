@@ -9,7 +9,6 @@ public class RatKing extends Robot {
     boolean hasMicro = false;
     static int spawnedRats = 0;
     static int cheeseSpentSpawning = 0;
-    private static int initialRatKingCount = -1;
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
@@ -28,8 +27,6 @@ public class RatKing extends Robot {
         if ((turnCount == 0) && !SymmetryManager.isSymmetryDetermined()) {
             SymmetryManager.setBase(Robot.centerLoc);
         }
-
-        checkOtherRatKingsForDeath();
 
         MovementManager.update();
         if (turnCount >= 2) {
@@ -88,6 +85,8 @@ public class RatKing extends Robot {
         Debug.addIndicatorString("[Rats S: " + spawnedRats + "|" + cheeseSpentSpawning + "]");
 
         SymmetryManager.checkSym();
+
+        checkOtherRatKingsForDeath();
     }
 
     void move() throws GameActionException {
@@ -228,8 +227,7 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) return;
 
-        int currentKingCount = CommsArray.countLivingRatKings();
-        if (currentKingCount >= 2) {
+        if (CommsArray.countLivingRatKings() >= 2) {
             return;
         }
 
@@ -274,9 +272,6 @@ public class RatKing extends Robot {
             validRallyPoint = findValidFormationSpot(myLoc);
         }
 
-        if (initialRatKingCount == -1) {
-            initialRatKingCount = CommsArray.countLivingRatKings();
-        }
 
         CommsArray.writeFormationRallyPoint(validRallyPoint);
     }
@@ -351,29 +346,30 @@ public class RatKing extends Robot {
     void checkAndClearRallyIfNewRatKingFormed() throws GameActionException {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally == null) {
-            initialRatKingCount = -1;
             return;
         }
 
-        int currentRatKingCount = CommsArray.countLivingRatKings();
-        if (initialRatKingCount != -1 && currentRatKingCount > initialRatKingCount) {
+        // Clear rally if we've hit our max of 2 kings
+        if (CommsArray.countLivingRatKings() >= 2) {
             CommsArray.clearFormationRallyPoint();
-            initialRatKingCount = -1;
+            Debug.println("[RALLY] 2+ rat kings exist, clearing rally");
             return;
         }
 
+        // Clear rally if health recovered
         int myHealth = rc.getHealth();
         if (myHealth > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
             CommsArray.clearFormationRallyPoint();
-            initialRatKingCount = -1;
+            Debug.println("[RALLY] Health recovered, clearing rally");
             return;
         }
 
+        // Clear rally if too dangerous
         if (rc.canSenseLocation(currentRally)) {
             RobotInfo[] enemiesAtRally = rc.senseNearbyRobots(currentRally, 8, opponent);
             if (enemiesAtRally.length > 5) {
                 CommsArray.clearFormationRallyPoint();
-                initialRatKingCount = -1;
+                Debug.println("[RALLY] Rally point too dangerous, clearing");
             }
         }
     }

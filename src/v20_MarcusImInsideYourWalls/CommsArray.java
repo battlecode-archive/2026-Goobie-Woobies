@@ -167,10 +167,9 @@ public class CommsArray {
     }
 
     public static int countLivingRatKings() throws GameActionException {
-        int count = 1;
+        int count = 0;
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (i == CommsArray.ratKingIndex) continue;
-            MapLocation loc = CommsArray.readRatKingLoc(i);
+            MapLocation loc = readRatKingLoc(i);
             if (loc != null) {
                 count++;
             }
