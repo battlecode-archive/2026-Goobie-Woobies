@@ -65,8 +65,8 @@ public class RatKing extends Robot {
     void afterTurn() throws GameActionException {
         flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
 
-        trySetFormationRallyPoint();
-        checkAndClearRallyIfNewRatKingFormed();
+        //trySetFormationRallyPoint();
+        //checkAndClearRallyIfNewRatKingFormed();
 
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
