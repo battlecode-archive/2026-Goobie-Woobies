@@ -55,13 +55,15 @@ public class SpawnManager {
         if (!Robot.rc.canBuildRat(l))
             return;
 
+        RatKing.cheeseSpentSpawning += Robot.rc.getCurrentRatCost();
+        RatKing.spawnedRats++;
         Robot.rc.buildRat(l);
         ratCount[dir.ordinal()]++;
     }
 
     static void spawnDefense(MapLocation target) throws GameActionException {
         MapLocation[] locs = Robot.rc.getAllLocationsWithinRadiusSquared(Robot.rc.getLocation(),
-                GameConstants.RAT_KING_BUILD_DISTANCE_SQUARED);
+            GameConstants.RAT_KING_BUILD_DISTANCE_SQUARED);
         MapLocation bestLoc = null;
         int bestDist = 0;
         for (MapLocation loc : locs) {

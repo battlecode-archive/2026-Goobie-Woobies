@@ -6,6 +6,7 @@ public class Explore {
     static RobotController rc;
     static MapLocation earlyExploreTarget;
     static MapLocation exploreTarget;
+    static int targetsExplored = 0;
     static Direction exploreDir = null;
     static MapLocation closestMine = null;
     static int closestMineDist = Constants.INF;
@@ -31,6 +32,7 @@ public class Explore {
             MapLocation symmetryTarget = SymmetryManager.getTarget();
             if (symmetryTarget != null) {
                 Debug.addIndicatorString("explore sym: " + symmetryTarget + " ");
+                targetsExplored++;
                 return symmetryTarget;
             }
         }
@@ -103,6 +105,7 @@ public class Explore {
             } else {
                 getExploreDir();
             }
+            targetsExplored++;
         }
         return exploreTarget;
     }
@@ -114,7 +117,7 @@ public class Explore {
     static boolean shouldExploitOverExplore() throws GameActionException {
         // TODO: figure out a smarter condition
 //        return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
-        return Robot.rc.getRoundNum() > 100 && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+        return targetsExplored > 0 && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
     }
 
     static boolean movingOutOfMap(Direction dir) {

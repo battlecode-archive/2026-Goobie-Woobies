@@ -7,6 +7,8 @@ public class RatKing extends Robot {
     private static final int[] otherRatKingTurnsWithoutFlip = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
     private int flippedAliveBitThisTurn = -1;
     boolean hasMicro = false;
+    static int spawnedRats = 0;
+    static int cheeseSpentSpawning = 0;
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
@@ -78,6 +80,8 @@ public class RatKing extends Robot {
                 CommsArray.initCheeseMines(spareBytecode);
             }
         }
+
+        Debug.addIndicatorString("[Rats S: " + spawnedRats + "|" + cheeseSpentSpawning + "]");
 
         SymmetryManager.checkSym();
     }
