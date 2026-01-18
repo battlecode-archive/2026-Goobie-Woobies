@@ -1,0 +1,235 @@
+package v20_MarcusImInsideYourWalls;
+
+import battlecode.common.*;
+
+public class RatKing extends Robot {
+    private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+    private static final int[] otherRatKingTurnsWithoutFlip = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+    private int flippedAliveBitThisTurn = -1;
+    boolean hasMicro = false;
+    static int spawnedRats = 0;
+    static int cheeseSpentSpawning = 0;
+
+    public RatKing(RobotController rc) throws GameActionException {
+        super(rc);
+        RatKingMicroManager.init();
+        SpawnManager.doDirs();
+    }
+
+    @Override
+    void beforeTurn() throws GameActionException {
+        if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
+            MapData.updateMapInfos();
+        }
+
+        if ((turnCount == 0) && !SymmetryManager.isSymmetryDetermined()) {
+            SymmetryManager.setBase(Robot.centerLoc);
+        }
+
+        checkOtherRatKingsForDeath();
+
+        MovementManager.update();
+        if (turnCount >= 2) {
+            CommsArray.syncSymmetryFromGlobalArray();
+            CommsSqueak.readSqueaks();
+            CommsArray.writeSymmetryToSharedArrayIfKnown();
+        }
+
+        RatKingMicroManager.computeMicroArray();
+        hasMicro = RatKingMicroManager.doMicro();
+        Debug.addIndicatorString("HasMicro: " + hasMicro);
+
+        int sharedArrayCount = CommsArray.getLocationsInSharedArraySize();
+        boolean rewritten = CommsArray.isCheeseMinesRewritten();
+        String cheeseMineInfo = "CM: " + sharedArrayCount;
+        if (rewritten) {
+            cheeseMineInfo += " (" + (sharedArrayCount * 2) + ")";
+        }
+        Debug.addIndicatorString(cheeseMineInfo);
+    }
+
+    @Override
+    public void turn() throws GameActionException {
+        MapLocation m = getThreat();
+        if (m != null)
+            SpawnManager.spawnDefense(m);
+
+        tryBuild();
+        trySpawn();
+        AttackManager.attack();
+        CheeseManager.tryGrabCheese();
+        move();
+    }
+
+    @Override
+    void afterTurn() throws GameActionException {
+        flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
+
+        // trySetFormationRallyPoint();
+
+        int spareBytecode = Clock.getBytecodesLeft() - 500;
+        if (spareBytecode > 1000) {
+            if (CommsArray.isCheeseMinesInitialized()) {
+                if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
+                    Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
+                    CommsArray.rewriteCheeseMines(spareBytecode);
+                }
+            } else {
+                CommsArray.initCheeseMines(spareBytecode);
+            }
+        }
+
+        Debug.addIndicatorString("[Rats S: " + spawnedRats + "|" + cheeseSpentSpawning + "]");
+
+        SymmetryManager.checkSym();
+    }
+
+    void move() throws GameActionException {
+        if (hasMicro || !rc.isMovementReady())
+            return;
+        MapLocation target = getTarget();
+        Debug.addIndicatorString("Target: " + target);
+        Pathfinding.moveTo(target);
+    }
+
+    MapLocation getTarget() throws GameActionException {
+        MapLocation target = null;
+
+        target = MapData.getClosestCheeseMine(rc.getLocation());
+
+        if (target == null)
+            target = Robot.centerLoc;
+
+        return target;
+    }
+
+    void trySpawn() throws GameActionException {
+        int maxRats = rc.getGlobalCheese() > 2000 ? Constants.MAX_RAT_SPAWNS_2 : Constants.MAX_RAT_SPAWNS;
+        if (estimatedMaxRats > maxRats)
+            return;
+        SpawnManager.spawn();
+    }
+
+    void tryBuild() throws GameActionException {
+        MapLocation me = rc.getLocation();
+        MapLocation cat = null;
+        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared);
+        for (RobotInfo r : robots) {
+            if (r.getType() != UnitType.CAT)
+                continue;
+            cat = r.getLocation();
+            break;
+        }
+        if (cat == null)
+            return;
+
+        Direction dir = me.directionTo(cat);
+        MapLocation dirt = me.add(dir).add(dir);
+        if (rc.canPlaceDirt(dirt))
+            rc.placeDirt(dirt);
+
+        Pathfinding.moveTo(rc.getLocation().add(dir.opposite()).add(dir.opposite()).add(dir.opposite()));
+    }
+
+    private void checkOtherRatKingsForDeath() throws GameActionException {
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (i == CommsArray.ratKingIndex)
+                continue;
+
+            MapLocation ratKingLoc = CommsArray.readRatKingLoc(i);
+            if (ratKingLoc == null) {
+                otherRatKingPreviousAlive[i] = -1;
+                otherRatKingTurnsWithoutFlip[i] = 0;
+                continue;
+            }
+
+            boolean currentAlive = CommsArray.readRatKingAlive(i);
+            int currentAliveInt = currentAlive ? 1 : 0;
+            int previousAlive = otherRatKingPreviousAlive[i];
+
+            if (previousAlive == -1) {
+                // First time seeing this rat king
+                otherRatKingPreviousAlive[i] = currentAliveInt;
+                otherRatKingTurnsWithoutFlip[i] = 0;
+            } else if (currentAliveInt == previousAlive) {
+                otherRatKingTurnsWithoutFlip[i]++;
+                if (otherRatKingTurnsWithoutFlip[i] >= 2 && Robot.turnCount > 1) {
+                    // Bro is cooked
+                    CommsArray.clearRatKingSlot(i);
+                    otherRatKingPreviousAlive[i] = -1;
+                    otherRatKingTurnsWithoutFlip[i] = 0;
+                }
+            } else {
+                // Bit flipped, rat king is alive
+                otherRatKingPreviousAlive[i] = currentAliveInt;
+                otherRatKingTurnsWithoutFlip[i] = 0;
+            }
+        }
+    }
+
+    MapLocation getThreat() throws GameActionException {
+        RobotInfo[] enemies = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        if (enemies.length == 0)
+            return null;
+
+        MapLocation bestAns = null;
+        int enemyRats = 0;
+        int bestDist = 0;
+        for (RobotInfo r : enemies) {
+            if (r.getType() != UnitType.BABY_RAT)
+                continue;
+            ++enemyRats;
+            int d = r.getLocation().distanceSquaredTo(rc.getLocation());
+            if (bestAns == null || d < bestDist) {
+                bestDist = d;
+                bestAns = r.getLocation();
+            }
+        }
+
+        RobotInfo[] allies = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
+        if (allies.length < enemyRats + 1)
+            return bestAns;
+        return null;
+    }
+
+    void trySetFormationRallyPoint() throws GameActionException {
+        if (CommsArray.ratKingIndex != 0) return;
+        if (turnCount < 20) return;
+        if (rc.getGlobalCheese() < 100) return;
+
+        MapLocation currentRally = CommsArray.readFormationRallyPoint();
+        if (currentRally != null) return;
+
+        if (estimatedMinRats < 12) return;
+
+        MapLocation rallyPoint = new MapLocation(W / 2, H / 2);
+        CommsArray.writeFormationRallyPoint(rallyPoint);
+    }
+
+    // private void pickUpNearbyCheese() throws GameActionException {
+    // MapLocation myLoc = rc.getLocation();
+    //
+    // // Scan all tiles in vision for cheese
+    // for (MapInfo info : MapData.getMapInfos()) {
+    // if (info.getCheeseAmount() > 0) {
+    // MapLocation cheeseLoc = info.getMapLocation();
+    //
+    // // Rat King is 3x3, so check if cheese is within pickup range
+    // int dx = Math.abs(cheeseLoc.x - myLoc.x);
+    // int dy = Math.abs(cheeseLoc.y - myLoc.y);
+    //
+    // // Can pick up if within reach (adjacent to our 3x3 body)
+    // if (dx <= 2 && dy <= 2) {
+    // // Pick up ALL cheese at this location (no cooldown!)
+    // while (rc.canPickUpCheese(cheeseLoc)) {
+    // rc.pickUpCheese(cheeseLoc);
+    // }
+    // }
+    // }
+    // }
+    // }
+}
