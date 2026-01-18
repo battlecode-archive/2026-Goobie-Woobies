@@ -48,6 +48,9 @@ public class SpawnManager {
             return;
         }
 
+        if (Robot.rc.getAllCheese() - Robot.rc.getCurrentRatCost() < GameConstants.RAT_KING_CHEESE_CONSUMPTION * CommsArray.livingRatKingCount)
+            return;
+
         Direction dir = getBestDir(ratCount);
         if (dir == null)
             return;

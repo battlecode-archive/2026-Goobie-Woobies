@@ -30,6 +30,7 @@ public class CommsArray {
     private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - CHEESE_MINE_SECTION_START) / CHEESE_MINE_LOCATION_BITS;
 
     public static int ratKingIndex = -1;
+    public static int livingRatKingCount = 0;
 
     private static int cheeseMineInitProgress = 0;
     private static boolean isFirstRatKing = false;
@@ -163,6 +164,18 @@ public class CommsArray {
             | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
         return flippedAliveBit;
+    }
+
+    public static int countLivingRatKings() throws GameActionException {
+        int count = 1;
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (i == CommsArray.ratKingIndex) continue;
+            MapLocation loc = CommsArray.readRatKingLoc(i);
+            if (loc != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public static boolean isRatKingAlive(int index) throws GameActionException {

@@ -110,10 +110,33 @@ public class RatKing extends Robot {
     }
 
     void trySpawn() throws GameActionException {
-        int maxRats = rc.getGlobalCheese() > 2000 ? Constants.MAX_RAT_SPAWNS_2 : Constants.MAX_RAT_SPAWNS;
+        int globalCheese = rc.getGlobalCheese();
+
+        // If above 3000 cheese, spawn regardless of limit
+        if (globalCheese >= 3000) {
+            SpawnManager.spawn();
+            return;
+        }
+
+        int maxRats = getMaxRatsForCheese(globalCheese);
+
+        // if (globalCheese < 100)
+        //     return;
+
         if (estimatedMaxRats > maxRats)
             return;
         SpawnManager.spawn();
+    }
+
+    int getMaxRatsForCheese(int globalCheese) {
+        if (globalCheese < 50) return 0;
+        if (globalCheese < 200) return 4;
+        if (globalCheese < 400) return 8;
+        if (globalCheese < 800) return 12;
+        if (globalCheese < 1400) return 16;
+        if (globalCheese < 2400) return 20;
+        // 2000-2999: continue pattern with 24
+        return 24;
     }
 
     void tryBuild() throws GameActionException {
@@ -138,6 +161,8 @@ public class RatKing extends Robot {
     }
 
     private void checkOtherRatKingsForDeath() throws GameActionException {
+        CommsArray.livingRatKingCount = 1;
+
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             if (i == CommsArray.ratKingIndex)
                 continue;
@@ -169,6 +194,7 @@ public class RatKing extends Robot {
                 // Bit flipped, rat king is alive
                 otherRatKingPreviousAlive[i] = currentAliveInt;
                 otherRatKingTurnsWithoutFlip[i] = 0;
+                ++CommsArray.livingRatKingCount;
             }
         }
     }
@@ -202,7 +228,7 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) return;
 
-        int currentKingCount = countLivingRatKings();
+        int currentKingCount = CommsArray.countLivingRatKings();
         if (currentKingCount >= 2) {
             return;
         }
@@ -249,7 +275,7 @@ public class RatKing extends Robot {
         }
 
         if (initialRatKingCount == -1) {
-            initialRatKingCount = countLivingRatKings();
+            initialRatKingCount = CommsArray.countLivingRatKings();
         }
 
         CommsArray.writeFormationRallyPoint(validRallyPoint);
@@ -329,8 +355,7 @@ public class RatKing extends Robot {
             return;
         }
 
-        int currentRatKingCount = countLivingRatKings();
-
+        int currentRatKingCount = CommsArray.countLivingRatKings();
         if (initialRatKingCount != -1 && currentRatKingCount > initialRatKingCount) {
             CommsArray.clearFormationRallyPoint();
             initialRatKingCount = -1;
@@ -351,19 +376,6 @@ public class RatKing extends Robot {
                 initialRatKingCount = -1;
             }
         }
-    }
-
-    int countLivingRatKings() throws GameActionException {
-        int count = 0;
-
-        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            MapLocation loc = CommsArray.readRatKingLoc(i);
-            if (loc != null) {
-                count++;
-            }
-        }
-
-        return count;
     }
 
     // private void pickUpNearbyCheese() throws GameActionException {
