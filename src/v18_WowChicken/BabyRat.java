@@ -50,6 +50,7 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
+        tryFormRatKing();
         // dance();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
@@ -118,6 +119,10 @@ public class BabyRat extends Robot {
         if (needReturn)
             return CommsArray.getClosestRatKing(rc.getLocation());
 
+        MapLocation formationTarget = getFormationTarget();
+        if (formationTarget != null)
+            return formationTarget;
+
         if (helpTarget != null)
             return helpTarget;
 
@@ -141,7 +146,6 @@ public class BabyRat extends Robot {
             if (target != null) {
                 Explore.earlyExploreTarget = target;
             } else {
-                // explore target or exploit target?
                 if (Explore.shouldExploitOverExplore()) {
                     target = Explore.getExploitTarget();
                 } else {
@@ -281,6 +285,65 @@ public class BabyRat extends Robot {
                     }
                 }
             }
+        }
+    }
+
+    MapLocation getFormationTarget() throws GameActionException {
+        MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
+        if (rallyPoint == null) {
+            return null;
+        }
+
+        MapLocation myLoc = rc.getLocation();
+
+        if (myLoc.distanceSquaredTo(rallyPoint) <= 2) {
+            MapLocation myTargetSlot = null;
+            int minDist = Constants.INF;
+
+            RobotInfo[] nearbyRats = rc.senseNearbyRobots(10, team);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    MapLocation slot = rallyPoint.translate(dx, dy);
+                    if (!rc.onTheMap(slot)) continue;
+
+                    boolean occupied = false;
+                    for (RobotInfo r : nearbyRats) {
+                        if (r.getLocation().equals(slot) && r.getType() == UnitType.BABY_RAT) {
+                            occupied = true;
+                            break;
+                        }
+                    }
+
+                    if (!occupied) {
+                        int dist = myLoc.distanceSquaredTo(slot);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            myTargetSlot = slot;
+                        }
+                    }
+                }
+            }
+
+            if (myTargetSlot != null && !myLoc.equals(myTargetSlot)) {
+                return myTargetSlot;
+            }
+        }
+
+        return rallyPoint;
+    }
+
+    void tryFormRatKing() throws GameActionException {
+        if (!rc.isActionReady()) {
+            return;
+        }
+
+        if (rc.getGlobalCheese() < 50) {
+            return;
+        }
+
+        if (rc.canBecomeRatKing()) {
+            rc.becomeRatKing();
+            Debug.println("FORMED RAT KING!");
         }
     }
 }

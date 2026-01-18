@@ -67,6 +67,8 @@ public class RatKing extends Robot {
     void afterTurn() throws GameActionException {
         flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
 
+        trySetFormationRallyPoint();
+
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
             if (CommsArray.isCheeseMinesInitialized()) {
@@ -192,6 +194,20 @@ public class RatKing extends Robot {
         if (allies.length < enemyRats + 1)
             return bestAns;
         return null;
+    }
+
+    void trySetFormationRallyPoint() throws GameActionException {
+        if (CommsArray.ratKingIndex != 0) return;
+        if (turnCount < 20) return;
+        if (rc.getGlobalCheese() < 100) return;
+
+        MapLocation currentRally = CommsArray.readFormationRallyPoint();
+        if (currentRally != null) return;
+
+        if (estimatedMinRats < 12) return;
+
+        MapLocation rallyPoint = new MapLocation(W / 2, H / 2);
+        CommsArray.writeFormationRallyPoint(rallyPoint);
     }
 
     // private void pickUpNearbyCheese() throws GameActionException {
