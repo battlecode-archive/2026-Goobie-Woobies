@@ -68,8 +68,8 @@ public class RatKing extends Robot {
     void afterTurn() throws GameActionException {
         flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
 
-        // trySetFormationRallyPoint();
-        // checkAndClearRallyIfNewRatKingFormed();
+        trySetFormationRallyPoint();
+        checkAndClearRallyIfNewRatKingFormed();
 
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
@@ -228,6 +228,11 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) return;
 
+        int currentKingCount = CommsArray.countLivingRatKings();
+        if (currentKingCount >= 2) {
+            return;
+        }
+
         int myHealth = rc.getHealth();
         if (myHealth >= Constants.RAT_KING_FORMATION_RALLY_HP) return;
 
@@ -239,40 +244,41 @@ public class RatKing extends Robot {
         RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(visionRadiusSquared, opponent);
         boolean underThreat = nearbyEnemies.length > 3;
 
-        MapLocation rallyPoint;
+        MapLocation preferredRallyPoint;
 
         if (underThreat) {
             Direction awayFromEnemies = getDirectionAwayFromEnemies(nearbyEnemies);
             if (awayFromEnemies != null) {
-                rallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies);
+                preferredRallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies);
             } else {
-                rallyPoint = myLoc;
+                preferredRallyPoint = myLoc;
             }
         } else {
             MapLocation nearestMine = MapData.getClosestCheeseMine(myLoc);
             if (nearestMine != null) {
                 int distToMine = myLoc.distanceSquaredTo(nearestMine);
                 if (distToMine <= 50) {
-                    rallyPoint = nearestMine;
+                    preferredRallyPoint = nearestMine;
                 } else {
                     Direction towardsMine = myLoc.directionTo(nearestMine);
-                    rallyPoint = myLoc.add(towardsMine).add(towardsMine).add(towardsMine);
+                    preferredRallyPoint = myLoc.add(towardsMine).add(towardsMine).add(towardsMine);
                 }
             } else {
-                rallyPoint = myLoc;
+                preferredRallyPoint = myLoc;
             }
         }
 
-        if (!rc.onTheMap(rallyPoint)) {
-            rallyPoint = myLoc;
+        MapLocation validRallyPoint = findValidFormationSpot(preferredRallyPoint);
+
+        if (!rc.onTheMap(validRallyPoint)) {
+            validRallyPoint = findValidFormationSpot(myLoc);
         }
 
         if (initialRatKingCount == -1) {
             initialRatKingCount = CommsArray.countLivingRatKings();
         }
 
-        CommsArray.writeFormationRallyPoint(rallyPoint);
-        Debug.println("RK: LOW HEALTH (" + myHealth + "), RALLY AT " + rallyPoint);
+        CommsArray.writeFormationRallyPoint(validRallyPoint);
     }
 
     Direction getDirectionAwayFromEnemies(RobotInfo[] enemies) {
@@ -293,6 +299,55 @@ public class RatKing extends Robot {
         return enemyCenter.directionTo(myLoc);
     }
 
+    MapLocation findValidFormationSpot(MapLocation preferredLoc) throws GameActionException {
+        if (isValidFormationCenter(preferredLoc)) {
+            return preferredLoc;
+        }
+
+        for (int radius = 1; radius <= 3; radius++) {
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dy = -radius; dy <= radius; dy++) {
+                    if (Math.abs(dx) != radius && Math.abs(dy) != radius) continue;
+
+                    MapLocation candidate = preferredLoc.translate(dx, dy);
+                    if (isValidFormationCenter(candidate)) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+
+        return preferredLoc;
+    }
+
+    boolean isValidFormationCenter(MapLocation center) throws GameActionException {
+        if (!rc.onTheMap(center)) return false;
+
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                MapLocation tile = center.translate(dx, dy);
+
+                if (!rc.onTheMap(tile)) return false;
+
+                if (MapData.isWall(tile)) return false;
+
+                if (rc.canSenseLocation(tile)) {
+                    MapInfo info = rc.senseMapInfo(tile);
+                    if (!info.isPassable()) return false;
+
+                    RobotInfo robot = rc.senseRobotAtLocation(tile);
+                    if (robot != null) {
+                        if (robot.getType() == UnitType.RAT_KING || robot.getType() == UnitType.CAT) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
+
     void checkAndClearRallyIfNewRatKingFormed() throws GameActionException {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally == null) {
@@ -304,14 +359,13 @@ public class RatKing extends Robot {
         if (initialRatKingCount != -1 && currentRatKingCount > initialRatKingCount) {
             CommsArray.clearFormationRallyPoint();
             initialRatKingCount = -1;
-            Debug.println("RK: New rat king formed! Clearing rally point.");
             return;
         }
 
-        if (rc.getHealth() > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
+        int myHealth = rc.getHealth();
+        if (myHealth > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
             CommsArray.clearFormationRallyPoint();
             initialRatKingCount = -1;
-            Debug.println("RK: Health recovered, clearing rally point.");
             return;
         }
 
@@ -320,7 +374,6 @@ public class RatKing extends Robot {
             if (enemiesAtRally.length > 5) {
                 CommsArray.clearFormationRallyPoint();
                 initialRatKingCount = -1;
-                Debug.println("RK: Rally point too dangerous, clearing.");
             }
         }
     }
