@@ -9,6 +9,7 @@ public class RatKing extends Robot {
     boolean hasMicro = false;
     static int spawnedRats = 0;
     static int cheeseSpentSpawning = 0;
+    private static int initialRatKingCount = -1;
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
@@ -68,6 +69,7 @@ public class RatKing extends Robot {
         flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
 
         // trySetFormationRallyPoint();
+        // checkAndClearRallyIfNewRatKingFormed();
 
         int spareBytecode = Clock.getBytecodesLeft() - 500;
         if (spareBytecode > 1000) {
@@ -197,17 +199,116 @@ public class RatKing extends Robot {
     }
 
     void trySetFormationRallyPoint() throws GameActionException {
-        if (CommsArray.ratKingIndex != 0) return;
-        if (turnCount < 20) return;
-        if (rc.getGlobalCheese() < 100) return;
-
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) return;
 
-        if (estimatedMinRats < 12) return;
+        int myHealth = rc.getHealth();
+        if (myHealth >= Constants.RAT_KING_FORMATION_RALLY_HP) return;
 
-        MapLocation rallyPoint = new MapLocation(W / 2, H / 2);
+        if (rc.getGlobalCheese() < 100) return;
+        if (estimatedMinRats < 8) return;
+
+        MapLocation myLoc = rc.getLocation();
+
+        RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(visionRadiusSquared, opponent);
+        boolean underThreat = nearbyEnemies.length > 3;
+
+        MapLocation rallyPoint;
+
+        if (underThreat) {
+            Direction awayFromEnemies = getDirectionAwayFromEnemies(nearbyEnemies);
+            if (awayFromEnemies != null) {
+                rallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies);
+            } else {
+                rallyPoint = myLoc;
+            }
+        } else {
+            MapLocation nearestMine = MapData.getClosestCheeseMine(myLoc);
+            if (nearestMine != null) {
+                int distToMine = myLoc.distanceSquaredTo(nearestMine);
+                if (distToMine <= 50) {
+                    rallyPoint = nearestMine;
+                } else {
+                    Direction towardsMine = myLoc.directionTo(nearestMine);
+                    rallyPoint = myLoc.add(towardsMine).add(towardsMine).add(towardsMine);
+                }
+            } else {
+                rallyPoint = myLoc;
+            }
+        }
+
+        if (!rc.onTheMap(rallyPoint)) {
+            rallyPoint = myLoc;
+        }
+
+        if (initialRatKingCount == -1) {
+            initialRatKingCount = countLivingRatKings();
+        }
+
         CommsArray.writeFormationRallyPoint(rallyPoint);
+        Debug.println("RK: LOW HEALTH (" + myHealth + "), RALLY AT " + rallyPoint);
+    }
+
+    Direction getDirectionAwayFromEnemies(RobotInfo[] enemies) {
+        if (enemies.length == 0) return null;
+
+        MapLocation myLoc = rc.getLocation();
+        int avgX = 0, avgY = 0;
+
+        for (RobotInfo enemy : enemies) {
+            avgX += enemy.getLocation().x;
+            avgY += enemy.getLocation().y;
+        }
+
+        avgX /= enemies.length;
+        avgY /= enemies.length;
+
+        MapLocation enemyCenter = new MapLocation(avgX, avgY);
+        return enemyCenter.directionTo(myLoc);
+    }
+
+    void checkAndClearRallyIfNewRatKingFormed() throws GameActionException {
+        MapLocation currentRally = CommsArray.readFormationRallyPoint();
+        if (currentRally == null) {
+            initialRatKingCount = -1;
+            return;
+        }
+
+        int currentRatKingCount = countLivingRatKings();
+        if (initialRatKingCount != -1 && currentRatKingCount > initialRatKingCount) {
+            CommsArray.clearFormationRallyPoint();
+            initialRatKingCount = -1;
+            Debug.println("RK: New rat king formed! Clearing rally point.");
+            return;
+        }
+
+        if (rc.getHealth() > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
+            CommsArray.clearFormationRallyPoint();
+            initialRatKingCount = -1;
+            Debug.println("RK: Health recovered, clearing rally point.");
+            return;
+        }
+
+        if (rc.canSenseLocation(currentRally)) {
+            RobotInfo[] enemiesAtRally = rc.senseNearbyRobots(currentRally, 8, opponent);
+            if (enemiesAtRally.length > 5) {
+                CommsArray.clearFormationRallyPoint();
+                initialRatKingCount = -1;
+                Debug.println("RK: Rally point too dangerous, clearing.");
+            }
+        }
+    }
+
+    int countLivingRatKings() throws GameActionException {
+        int count = 1;
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (i == CommsArray.ratKingIndex) continue;
+            MapLocation loc = CommsArray.readRatKingLoc(i);
+            if (loc != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     // private void pickUpNearbyCheese() throws GameActionException {
