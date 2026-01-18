@@ -3,6 +3,62 @@ package v23_Le31Comeback;
 import battlecode.common.*;
 
 public class CheeseManager {
+    static void tryTransfer() throws GameActionException {
+        int amount = Robot.rc.getRawCheese();
+        MapLocation me = Robot.rc.getLocation();
+
+        Direction d = BabyRat.closestRatKing.directionTo(me);
+        MapLocation l = BabyRat.closestRatKing.add(d);
+
+        if (me.distanceSquaredTo(l) > GameConstants.CHEESE_TRANSFER_RADIUS_SQUARED)
+            return;
+
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.NORTH);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.NORTHEAST);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.EAST);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.SOUTHEAST);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.SOUTH);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.SOUTHWEST);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.WEST);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+        l = l.add(Direction.NORTHWEST);
+        if (Robot.rc.canTransferCheese(l, amount)) {
+            Robot.rc.transferCheese(l, amount);
+            return;
+        }
+    }
+
     static void tryGrabCheese() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
             if (Robot.rc.canPickUpCheese(Robot.rc.getLocation()))

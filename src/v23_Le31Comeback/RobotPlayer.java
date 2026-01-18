@@ -18,12 +18,9 @@ public class RobotPlayer {
 
         while (true) {
             try {
-                UnitType currentType = rc.getType();
-                if ((r instanceof BabyRat && currentType == UnitType.RAT_KING)) {
-                    Debug.println("[TRANSFORM] BabyRat became RatKing! Creating new RatKing object.");
+                if ((r instanceof BabyRat && rc.getType().isRatKingType())) {
                     r = new RatKing(rc);
                 }
-
                 r.runOneTurn();
             } catch (GameActionException e) {
                 Debug.println("GameActionException");

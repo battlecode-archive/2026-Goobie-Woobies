@@ -210,8 +210,10 @@ public class MapData {
             if (king == null)
                 continue;
 
-            if (king.equals(mine))
+            if (king.distanceSquaredTo(mine) <= 8)
                 return true;
+            // if (king.isAdjacentTo(mine))
+            // return true;
         }
         return false;
     }
@@ -353,115 +355,129 @@ public class MapData {
         return !isWall(x, y) && !isDirt(x, y);
     }
 
-    static MapLocation getAnyWall(MapLocation c) {
+    static MapLocation getClosestWall(MapLocation c) {
         int x = c.x;
         int y = c.y;
 
-        if (!isPassable(x - 3, y - 3))
-            return new MapLocation(x - 3, y - 3);
-        if (!isPassable(x - 2, y - 3))
-            return new MapLocation(x - 2, y - 3);
-        if (!isPassable(x - 1, y - 3))
-            return new MapLocation(x - 1, y - 3);
-        if (!isPassable(x, y - 3))
-            return new MapLocation(x, y - 3);
-        if (!isPassable(x + 1, y - 3))
-            return new MapLocation(x + 1, y - 3);
-        if (!isPassable(x + 2, y - 3))
-            return new MapLocation(x + 2, y - 3);
-        if (!isPassable(x + 3, y - 3))
-            return new MapLocation(x + 3, y - 3);
+        MapLocation best = null;
+        int bestDist = Constants.INF;
 
-        if (!isPassable(x - 3, y - 2))
-            return new MapLocation(x - 3, y - 2);
-        if (!isPassable(x - 2, y - 2))
-            return new MapLocation(x - 2, y - 2);
-        if (!isPassable(x - 1, y - 2))
-            return new MapLocation(x - 1, y - 2);
-        if (!isPassable(x, y - 2))
-            return new MapLocation(x, y - 2);
-        if (!isPassable(x + 1, y - 2))
-            return new MapLocation(x + 1, y - 2);
-        if (!isPassable(x + 2, y - 2))
-            return new MapLocation(x + 2, y - 2);
-        if (!isPassable(x + 3, y - 2))
-            return new MapLocation(x + 3, y - 2);
+        if (y - 1 >= 0 && (map[x][y - 1] & (WALL_BIT | DIRT_BIT)) != 0) {
+            best = new MapLocation(x, y - 1);
+            bestDist = 1;
+        }
+        if (y - 2 >= 0 && (map[x][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x, y - 2);
+            bestDist = 2;
+        }
+        if (y - 3 >= 0 && (map[x][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x, y - 3);
+            bestDist = 3;
+        }
 
-        if (!isPassable(x - 3, y - 1))
-            return new MapLocation(x - 3, y - 1);
-        if (!isPassable(x - 2, y - 1))
-            return new MapLocation(x - 2, y - 1);
-        if (!isPassable(x - 1, y - 1))
-            return new MapLocation(x - 1, y - 1);
-        if (!isPassable(x, y - 1))
-            return new MapLocation(x, y - 1);
-        if (!isPassable(x + 1, y - 1))
-            return new MapLocation(x + 1, y - 1);
-        if (!isPassable(x + 2, y - 1))
-            return new MapLocation(x + 2, y - 1);
-        if (!isPassable(x + 3, y - 1))
-            return new MapLocation(x + 3, y - 1);
+        if (x + 1 < Robot.W && y - 1 >= 0 &&
+                (map[x + 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x + 1, y - 1);
+            bestDist = 1;
+        }
+        if (x + 2 < Robot.W && y - 2 >= 0 &&
+                (map[x + 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x + 2, y - 2);
+            bestDist = 2;
+        }
+        if (x + 3 < Robot.W && y - 3 >= 0 &&
+                (map[x + 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x + 3, y - 3);
+            bestDist = 3;
+        }
 
-        if (!isPassable(x - 3, y))
-            return new MapLocation(x - 3, y);
-        if (!isPassable(x - 2, y))
-            return new MapLocation(x - 2, y);
-        if (!isPassable(x - 1, y))
-            return new MapLocation(x - 1, y);
-        if (!isPassable(x, y))
-            return new MapLocation(x, y);
-        if (!isPassable(x + 1, y))
-            return new MapLocation(x + 1, y);
-        if (!isPassable(x + 2, y))
-            return new MapLocation(x + 2, y);
-        if (!isPassable(x + 3, y))
-            return new MapLocation(x + 3, y);
+        if (x + 1 < Robot.W && (map[x + 1][y] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x + 1, y);
+            bestDist = 1;
+        }
+        if (x + 2 < Robot.W && (map[x + 2][y] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x + 2, y);
+            bestDist = 2;
+        }
+        if (x + 3 < Robot.W && (map[x + 3][y] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x + 3, y);
+            bestDist = 3;
+        }
 
-        if (!isPassable(x - 3, y + 1))
-            return new MapLocation(x - 3, y + 1);
-        if (!isPassable(x - 2, y + 1))
-            return new MapLocation(x - 2, y + 1);
-        if (!isPassable(x - 1, y + 1))
-            return new MapLocation(x - 1, y + 1);
-        if (!isPassable(x, y + 1))
-            return new MapLocation(x, y + 1);
-        if (!isPassable(x + 1, y + 1))
-            return new MapLocation(x + 1, y + 1);
-        if (!isPassable(x + 2, y + 1))
-            return new MapLocation(x + 2, y + 1);
-        if (!isPassable(x + 3, y + 1))
-            return new MapLocation(x + 3, y + 1);
+        if (x + 1 < Robot.W && y + 1 < Robot.H &&
+                (map[x + 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x + 1, y + 1);
+            bestDist = 1;
+        }
+        if (x + 2 < Robot.W && y + 2 < Robot.H &&
+                (map[x + 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x + 2, y + 2);
+            bestDist = 2;
+        }
+        if (x + 3 < Robot.W && y + 3 < Robot.H &&
+                (map[x + 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x + 3, y + 3);
+            bestDist = 3;
+        }
 
-        if (!isPassable(x - 3, y + 2))
-            return new MapLocation(x - 3, y + 2);
-        if (!isPassable(x - 2, y + 2))
-            return new MapLocation(x - 2, y + 2);
-        if (!isPassable(x - 1, y + 2))
-            return new MapLocation(x - 1, y + 2);
-        if (!isPassable(x, y + 2))
-            return new MapLocation(x, y + 2);
-        if (!isPassable(x + 1, y + 2))
-            return new MapLocation(x + 1, y + 2);
-        if (!isPassable(x + 2, y + 2))
-            return new MapLocation(x + 2, y + 2);
-        if (!isPassable(x + 3, y + 2))
-            return new MapLocation(x + 3, y + 2);
+        if (y + 1 < Robot.H && (map[x][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x, y + 1);
+            bestDist = 1;
+        }
+        if (y + 2 < Robot.H && (map[x][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x, y + 2);
+            bestDist = 2;
+        }
+        if (y + 3 < Robot.H && (map[x][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x, y + 3);
+            bestDist = 3;
+        }
 
-        if (!isPassable(x - 3, y + 3))
-            return new MapLocation(x - 3, y + 3);
-        if (!isPassable(x - 2, y + 3))
-            return new MapLocation(x - 2, y + 3);
-        if (!isPassable(x - 1, y + 3))
-            return new MapLocation(x - 1, y + 3);
-        if (!isPassable(x, y + 3))
-            return new MapLocation(x, y + 3);
-        if (!isPassable(x + 1, y + 3))
-            return new MapLocation(x + 1, y + 3);
-        if (!isPassable(x + 2, y + 3))
-            return new MapLocation(x + 2, y + 3);
-        if (!isPassable(x + 3, y + 3))
-            return new MapLocation(x + 3, y + 3);
+        if (x - 1 >= 0 && y + 1 < Robot.H &&
+                (map[x - 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x - 1, y + 1);
+            bestDist = 1;
+        }
+        if (x - 2 >= 0 && y + 2 < Robot.H &&
+                (map[x - 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x - 2, y + 2);
+            bestDist = 2;
+        }
+        if (x - 3 >= 0 && y + 3 < Robot.H &&
+                (map[x - 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x - 3, y + 3);
+            bestDist = 3;
+        }
 
-        return null;
+        if (x - 1 >= 0 && (map[x - 1][y] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x - 1, y);
+            bestDist = 1;
+        }
+        if (x - 2 >= 0 && (map[x - 2][y] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x - 2, y);
+            bestDist = 2;
+        }
+        if (x - 3 >= 0 && (map[x - 3][y] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x - 3, y);
+            bestDist = 3;
+        }
+
+        if (x - 1 >= 0 && y - 1 >= 0 &&
+                (map[x - 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            best = new MapLocation(x - 1, y - 1);
+            bestDist = 1;
+        }
+        if (x - 2 >= 0 && y - 2 >= 0 &&
+                (map[x - 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            best = new MapLocation(x - 2, y - 2);
+            bestDist = 2;
+        }
+        if (x - 3 >= 0 && y - 3 >= 0 &&
+                (map[x - 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            best = new MapLocation(x - 3, y - 3);
+            bestDist = 3;
+        }
+
+        return best;
     }
 }

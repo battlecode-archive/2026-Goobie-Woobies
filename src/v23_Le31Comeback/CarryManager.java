@@ -8,7 +8,7 @@ public class CarryManager {
     static MapLocation enemy;
 
     static void tryThrow() throws GameActionException {
-        if (Robot.rc.getCarrying() == null || !Robot.rc.canThrowRat())
+        if (Robot.rc.getCarrying() == null)
             return;
 
         MapLocation me = Robot.rc.getLocation();
@@ -51,9 +51,10 @@ public class CarryManager {
         Direction dir = me.directionTo(loc);
 
         if (dir != Robot.rc.getDirection()) {
-            if (!Robot.rc.canTurn())
+            if (Robot.rc.canTurn(dir))
+                Robot.rc.turn(dir);
+            else
                 return false;
-            Robot.rc.turn(dir);
         }
 
         // idk if this actually helps
@@ -71,9 +72,6 @@ public class CarryManager {
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
 
         for (RobotInfo r : robots) {
-            if (Util.isBeingCarried(r))
-                continue;
-
             MapLocation loc = r.getLocation();
 
             if (r.getType().isRatKingType()) {
@@ -89,7 +87,8 @@ public class CarryManager {
     }
 
     static MapLocation findWall(MapLocation me) throws GameActionException {
-        MapLocation wall = MapData.getAnyWall(me);
+        MapLocation wall = MapData.getClosestWall(me);
+        Debug.addIndicatorString("closest wall: " + wall);
         if (wall != null && me.distanceSquaredTo(wall) > GameConstants.ATTACK_DISTANCE_SQUARED)
             return wall;
 
@@ -128,7 +127,7 @@ public class CarryManager {
     }
 
     static void tryPickup() throws GameActionException {
-        if (!Robot.rc.isActionReady())
+        if (!Robot.rc.isActionReady() || Robot.rc.getCarrying() != null)
             return;
 
         RobotInfo target = null;
@@ -152,7 +151,7 @@ public class CarryManager {
     static void moveAway(MapLocation me, MapLocation loc) throws GameActionException {
         if (me.distanceSquaredTo(loc) > GameConstants.ATTACK_DISTANCE_SQUARED)
             return;
-        Pathfinding.moveTo(me.add(me.directionTo(loc).opposite()));
+        Pathfinding.moveTo(me.add(loc.directionTo(me)).add(loc.directionTo(me)).add(loc.directionTo(me)));
     }
 
     static RobotInfo compare(RobotInfo A, RobotInfo B) {

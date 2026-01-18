@@ -17,9 +17,6 @@ public class AttackManager {
             if (r.getTeam() == Robot.team)
                 continue;
 
-            if (Util.isBeingCarried(r))
-                continue;
-
             if (r.getType().isRatKingType()) {
                 MapLocation loc = getAttackableLocationNear(r.getLocation());
                 if (loc == null)

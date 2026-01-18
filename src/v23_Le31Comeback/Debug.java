@@ -1,17 +1,19 @@
 package v23_Le31Comeback;
 
+import battlecode.common.Clock;
 import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 
 public class Debug {
     static final boolean VERBOSE = true;
-    public static final boolean FAIL_FAST = true;
-    public static final boolean INFO = true;
-    public static final boolean INDICATORS = true;
-    public static final boolean PATHING = true;
-    public static final boolean MICRO = true;
-    public static final boolean MAP_DATA = false;
-    public static final boolean CHECK_BYTECODE = false;
+    static final boolean FAIL_FAST = true;
+    static final boolean INFO = true;
+    static final boolean INDICATORS = true;
+    static final boolean PATHING = true;
+    static final boolean MICRO = true;
+    static final boolean MAP_DATA = false;
+    static final boolean CHECK_BYTECODE = false;
+    static final int CHECK_BYTECODE_ID = 12195;
 
     private static StringBuilder sb;
     private static int startRound = -1;
@@ -92,6 +94,12 @@ public class Debug {
     public static void println(boolean cond, String s, int id) {
         if (VERBOSE && cond && (id < 0 || (RobotPlayer.rc != null && RobotPlayer.rc.getID() == id))) {
             System.out.println(s);
+        }
+    }
+
+    public static void printBytecode(String s, int id) {
+        if (CHECK_BYTECODE && (id < 0 || (RobotPlayer.rc != null && RobotPlayer.rc.getID() == id))) {
+            System.out.println("BYTECODE: " + Clock.getBytecodeNum() + " AT " + s);
         }
     }
 

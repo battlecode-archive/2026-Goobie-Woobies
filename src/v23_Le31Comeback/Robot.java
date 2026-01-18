@@ -7,14 +7,14 @@ import java.util.Random;
 public abstract class Robot {
     public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
-        Direction.NORTH,
-        Direction.NORTHEAST,
-        Direction.EAST,
-        Direction.SOUTHEAST,
-        Direction.SOUTH,
-        Direction.SOUTHWEST,
-        Direction.WEST,
-        Direction.NORTHWEST,
+            Direction.NORTH,
+            Direction.NORTHEAST,
+            Direction.EAST,
+            Direction.SOUTHEAST,
+            Direction.SOUTH,
+            Direction.SOUTHWEST,
+            Direction.WEST,
+            Direction.NORTHWEST,
     };
 
     /**
@@ -44,7 +44,6 @@ public abstract class Robot {
 
     public Integer spawnerRatKingIndex = null;
 
-
     Robot(RobotController rc) throws GameActionException {
         Robot.rc = rc;
         ID = rc.getID();
@@ -56,22 +55,31 @@ public abstract class Robot {
         visionAngle = rc.getType().getVisionAngle();
         centerLoc = new MapLocation(W / 2, H / 2);
 
+        Debug.printBytecode("BEFORE INIT", Debug.CHECK_BYTECODE_ID);
         MapData.init();
         Pathfinding.init();
         CommsArray.init();
+        Debug.printBytecode("AFTER INIT", Debug.CHECK_BYTECODE_ID);
     }
 
     public void generalBeforeTurn() throws GameActionException {
+        Debug.printBytecode("BEFORE GENERAL TURN", Debug.CHECK_BYTECODE_ID);
+        Debug.printBytecode("BEFORE REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
+        CommsArray.checkForRewriteAndResetPointer();
+        Debug.printBytecode("AFTER REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
+
         if (rc.getType().isRatKingType()) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 CommsArray.readCheeseMinesFromSharedArray();
             }
         } else {
+            Debug.printBytecode("BEFORE CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
             CommsArray.readCheeseMinesFromSharedArray();
+            Debug.printBytecode("AFTER CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
         }
-        CommsArray.checkForRewriteAndResetPointer();
 
         calculateRatCountRange();
+        Debug.printBytecode("AFTER GENERAL TURN", Debug.CHECK_BYTECODE_ID);
     }
 
     public void generalAfterTurn() throws GameActionException {
@@ -86,14 +94,11 @@ public abstract class Robot {
     }
 
     public void runOneTurn() throws GameActionException {
-        Debug.startBytecodeCheck();
-        Debug.init();
         generalBeforeTurn();
         beforeTurn();
         turn();
         afterTurn();
         generalAfterTurn();
-        Debug.checkBytecode();
     }
 
     abstract void beforeTurn() throws GameActionException;

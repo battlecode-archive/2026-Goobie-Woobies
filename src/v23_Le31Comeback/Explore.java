@@ -110,14 +110,15 @@ public class Explore {
         return exploreTarget;
     }
 
-    static MapLocation getExploitTarget() {
-        return MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation());
-    }
+    // static MapLocation getExploitTarget() {
+    // return MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation());
+    // }
 
     static boolean shouldExploitOverExplore() throws GameActionException {
         // TODO: figure out a smarter condition
-//        return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
-        return targetsExplored > 0 && Robot.rc.getRoundNum() > (Robot.W + Robot.H) * 0.75 && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+        // return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
+        return targetsExplored > 0 && Robot.rc.getRoundNum() > (Robot.W + Robot.H) * 0.75
+                && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
     }
 
     static boolean movingOutOfMap(Direction dir) {
@@ -163,8 +164,9 @@ public class Explore {
         MapLocation me = Robot.rc.getLocation();
         int now = Robot.rc.getRoundNum();
 
+        MapLocation[] kings = CommsArray.getRatKings();
         // If we can sense our current target mine, we've arrived — blacklist it
-        if (closestMine != null && Robot.rc.canSenseLocation(closestMine)) {
+        if (closestMine != null && (me.distanceSquaredTo(closestMine) <= 4 || MapData.hasRatKing(closestMine, kings))) {
             MapData.blacklistCheeseMineForExploration(closestMine);
         }
 
@@ -176,6 +178,8 @@ public class Explore {
         for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
             MapLocation loc = MapData.knownCheeseMines.locs[i];
             if (loc == null)
+                continue;
+            if (MapData.hasRatKing(loc, kings))
                 continue;
 
             Integer until = MapData.exploreBlacklistCheeseMines.get(loc);
