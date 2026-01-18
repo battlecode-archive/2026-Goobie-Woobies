@@ -138,6 +138,8 @@ public class RatKing extends Robot {
     }
 
     private void checkOtherRatKingsForDeath() throws GameActionException {
+        CommsArray.livingRatKingCount = 1;
+
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             if (i == CommsArray.ratKingIndex)
                 continue;
@@ -169,6 +171,7 @@ public class RatKing extends Robot {
                 // Bit flipped, rat king is alive
                 otherRatKingPreviousAlive[i] = currentAliveInt;
                 otherRatKingTurnsWithoutFlip[i] = 0;
+                ++CommsArray.livingRatKingCount;
             }
         }
     }
@@ -242,7 +245,7 @@ public class RatKing extends Robot {
         }
 
         if (initialRatKingCount == -1) {
-            initialRatKingCount = countLivingRatKings();
+            initialRatKingCount = CommsArray.countLivingRatKings();
         }
 
         CommsArray.writeFormationRallyPoint(rallyPoint);
@@ -274,7 +277,7 @@ public class RatKing extends Robot {
             return;
         }
 
-        int currentRatKingCount = countLivingRatKings();
+        int currentRatKingCount = CommsArray.countLivingRatKings();
         if (initialRatKingCount != -1 && currentRatKingCount > initialRatKingCount) {
             CommsArray.clearFormationRallyPoint();
             initialRatKingCount = -1;
@@ -297,18 +300,6 @@ public class RatKing extends Robot {
                 Debug.println("RK: Rally point too dangerous, clearing.");
             }
         }
-    }
-
-    int countLivingRatKings() throws GameActionException {
-        int count = 1;
-        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (i == CommsArray.ratKingIndex) continue;
-            MapLocation loc = CommsArray.readRatKingLoc(i);
-            if (loc != null) {
-                count++;
-            }
-        }
-        return count;
     }
 
     // private void pickUpNearbyCheese() throws GameActionException {
