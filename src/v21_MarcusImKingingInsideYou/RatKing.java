@@ -227,12 +227,17 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) return;
 
-        if (CommsArray.countLivingRatKings() >= 2) {
-            return;
-        }
+        int ratKingsAlive = CommsArray.countLivingRatKings();
+
+//        if (CommsArray.countLivingRatKings() >= 2) {
+//            return;
+//        }
 
         int myHealth = rc.getHealth();
-        if (myHealth >= Constants.RAT_KING_FORMATION_RALLY_HP) return;
+        boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
+
+        if (!(myHealth < Constants.RAT_KING_FORMATION_RALLY_HP) && !ballin && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
+            return;
 
         if (rc.getGlobalCheese() < 100) return;
         if (estimatedMinRats < 8) return;
