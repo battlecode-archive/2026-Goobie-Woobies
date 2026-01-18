@@ -50,7 +50,7 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
-        tryFormRatKing();
+//        tryFormRatKing();
         // dance();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
@@ -289,6 +289,9 @@ public class BabyRat extends Robot {
     }
 
     MapLocation getFormationTarget() throws GameActionException {
+        if (rc.getRoundNum() < 10)
+            return null;
+
         MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
         if (rallyPoint == null) {
             return null;
