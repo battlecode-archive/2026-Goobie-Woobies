@@ -28,7 +28,7 @@ public class MicroManager {
             return false;
 
         alwaysInRange = false;
-        if (!rc.isActionReady())
+        if (!rc.isActionReady() || Robot.rc.getCarrying() != null)
             alwaysInRange = true;
 
         MicroInfo bestMicro = microInfo[8];
