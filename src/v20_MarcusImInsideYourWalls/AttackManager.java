@@ -8,7 +8,10 @@ public class AttackManager {
             return;
 
         RobotInfo target = null;
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(GameConstants.ATTACK_DISTANCE_SQUARED);
+        int attackRadius = GameConstants.ATTACK_DISTANCE_SQUARED;
+        if (Robot.rc.getType().isRatKingType())
+            attackRadius = GameConstants.RAT_KING_ATTACK_DISTANCE_SQUARED;
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(attackRadius);
 
         for (RobotInfo r : robots) {
             if (r.getTeam() == Robot.team)

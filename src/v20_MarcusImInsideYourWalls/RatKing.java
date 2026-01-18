@@ -110,10 +110,33 @@ public class RatKing extends Robot {
     }
 
     void trySpawn() throws GameActionException {
-        int maxRats = rc.getGlobalCheese() > 2000 ? Constants.MAX_RAT_SPAWNS_2 : Constants.MAX_RAT_SPAWNS;
+        int globalCheese = rc.getGlobalCheese();
+
+        // If above 3000 cheese, spawn regardless of limit
+        if (globalCheese >= 3000) {
+            SpawnManager.spawn();
+            return;
+        }
+
+        int maxRats = getMaxRatsForCheese(globalCheese);
+
+        // if (globalCheese < 100)
+        //     return;
+
         if (estimatedMaxRats > maxRats)
             return;
         SpawnManager.spawn();
+    }
+
+    int getMaxRatsForCheese(int globalCheese) {
+        if (globalCheese < 50) return 0;
+        if (globalCheese < 200) return 4;
+        if (globalCheese < 400) return 8;
+        if (globalCheese < 800) return 12;
+        if (globalCheese < 1400) return 16;
+        if (globalCheese < 2400) return 20;
+        // 2000-2999: continue pattern with 24
+        return 24;
     }
 
     void tryBuild() throws GameActionException {
