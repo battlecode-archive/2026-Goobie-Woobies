@@ -227,8 +227,21 @@ public class MapData {
         return closest;
     }
 
-    public static void blacklistCheeseMineForExploration(MapLocation loc) {
-        int blacklistUntilRound = Robot.rc.getRoundNum() + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+    public static void blacklistCheeseMineForExploration(MapLocation loc) throws GameActionException {
+        int baseCooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+        int cooldown = baseCooldown;
+        
+
+        MapLocation closestRatKing = CommsArray.getClosestRatKing(loc);
+        if (closestRatKing != null) {
+            int distance = Util.chebyshevDistanceTo(loc, closestRatKing);
+            
+            int maxDistance = Robot.W + Robot.H;
+            cooldown = baseCooldown + (baseCooldown * (maxDistance - distance)) / maxDistance;
+        }
+
+        
+        int blacklistUntilRound = Robot.rc.getRoundNum() + cooldown;
         exploreBlacklistCheeseMines.put(loc, blacklistUntilRound);
     }
 

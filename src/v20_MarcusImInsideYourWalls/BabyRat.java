@@ -120,6 +120,9 @@ public class BabyRat extends Robot {
         if (needReturn)
             return closestRatKing;
 
+//        if (Explore.earlyExploreTarget != null)
+//            return Explore.earlyExploreTarget;
+
         MapLocation formationTarget = getFormationTarget();
         if (formationTarget != null)
             return formationTarget;
@@ -170,7 +173,7 @@ public class BabyRat extends Robot {
 //        if (CommsSqueak.hasNewSymmetryForKing && !CommsArray.isSymmetryGloballyKnown())
 //            return true;
 
-        if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && Explore.earlyExploreTarget != null)
+        if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && Explore.earlyExploreTarget == null)
             return true;
 
         int cheeseThreshold = calculateCheeseReturnThreshold();
