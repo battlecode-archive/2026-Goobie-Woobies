@@ -165,8 +165,7 @@ public class Explore {
 
         // If we can sense our current target mine, we've arrived — blacklist it
         if (closestMine != null && Robot.rc.canSenseLocation(closestMine)) {
-            MapData.exploreBlacklistCheeseMines.put(closestMine,
-                now + Constants.CHEESE_MINE_BLACKLIST_COOLDOWN);
+            MapData.blacklistCheeseMineForExploration(closestMine);
         }
 
         // Find the closest non-blacklisted mine
