@@ -5,6 +5,7 @@ public class Constants {
     public final static int MIN_CHEESE_RETURN = 60;
     public final static int HURT_HP = 40;
     public final static int RAT_KING_HURT_HP = 200;
+    public final static int RAT_KING_FORMATION_RALLY_HP = 250;
     public final static int MAX_RAT_SPAWNS = 16;
     public final static int MAX_RAT_SPAWNS_2 = 24;
 
