@@ -96,8 +96,8 @@ public class MicroManager {
         int enemiesInRange = 0;
         int enemiesMoreHealth = 0;
         int enemiesInMoveRange = 0;
-        int alliesDist2 = 1;
-        int alliesDist5 = 1;
+        int alliesDist2 = 1 + CommsSqueak.allies2;
+        int alliesDist5 = 1 + CommsSqueak.allies5;
 
         boolean canMove = true;
 

@@ -41,6 +41,10 @@ public class AttackManager {
         if (Robot.rc.canTurn())
             Robot.rc.turn(Robot.rc.getLocation().directionTo(target.getLocation()));
 
+        if (target.getHealth() == Robot.rc.getHealth()) {
+            Robot.rc.attack(target.getLocation(), 1);
+            return;
+        }
         Robot.rc.attack(target.getLocation());
     }
 

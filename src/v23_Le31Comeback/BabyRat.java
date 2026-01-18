@@ -18,6 +18,7 @@ public class BabyRat extends Robot {
     void beforeTurn() throws GameActionException {
         Pathfinding.allowedToTurnForFun = true;
         closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
+        // Debug.println("CLOSEST RAT KING AFTER ASSIGNMENT: " + closestRatKing);
 
         if (turnCount > 0) {
             MapData.updateMapInfos();
@@ -120,21 +121,21 @@ public class BabyRat extends Robot {
         if (needReturn)
             return closestRatKing;
 
-//        if (Explore.earlyExploreTarget != null)
-//            return Explore.earlyExploreTarget;
+        // if (Explore.earlyExploreTarget != null)
+        // return Explore.earlyExploreTarget;
 
         MapLocation formationTarget = getFormationTarget();
         if (formationTarget != null)
             return formationTarget;
-
-        if (helpTarget != null)
-            return helpTarget;
 
         RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
         if (r != null) {
             lastSeenEnemy = r.getLocation();
             return lastSeenEnemy;
         }
+
+        if (helpTarget != null)
+            return helpTarget;
 
         if (target == null)
             target = lastSeenEnemy;
@@ -170,8 +171,9 @@ public class BabyRat extends Robot {
             }
         }
 
-//        if (CommsSqueak.hasNewSymmetryForKing && !CommsArray.isSymmetryGloballyKnown())
-//            return true;
+        // if (CommsSqueak.hasNewSymmetryForKing &&
+        // !CommsArray.isSymmetryGloballyKnown())
+        // return true;
 
         if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && Explore.earlyExploreTarget == null)
             return true;
@@ -202,24 +204,27 @@ public class BabyRat extends Robot {
         int dy = Math.abs(myLoc.y - closestRatKing.y);
         int chebyshevDist = Math.max(dx, dy);
 
-        // Linear interpolation: closer to king -> need more cheese to return; farther -> return sooner
+        // Linear interpolation: closer to king -> need more cheese to return; farther
+        // -> return sooner
         int distanceRange = Constants.CHEESE_TILES_TO_RETURN_MAX - Constants.CHEESE_TILES_TO_RETURN_MIN;
         int cheeseRange = Constants.MAX_CHEESE_TO_RETURN - Constants.MIN_CHEESE_TO_RETURN;
         int distFromMin = chebyshevDist - Constants.CHEESE_TILES_TO_RETURN_MIN;
         int cheeseThreshold = Constants.MAX_CHEESE_TO_RETURN - (cheeseRange * distFromMin / distanceRange);
 
-        // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or require > MAX
+        // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or
+        // require > MAX
         cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
-            Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
+                Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
-        // When global cheese is low, lower the threshold so we return with less carried cheese
+        // When global cheese is low, lower the threshold so we return with less carried
+        // cheese
         int reduction = 0;
         int global = rc.getGlobalCheese();
         if (global < Constants.CHEESE_GLOBAL_NO_EFFECT) {
             int range = Constants.CHEESE_GLOBAL_NO_EFFECT - Constants.CHEESE_GLOBAL_MAX_EFFECT;
             int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
             int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
-                - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT, Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+                    - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT, Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
             reduction = amount * maxReduction / range;
             cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR, cheeseThreshold - reduction);
         }
@@ -274,7 +279,6 @@ public class BabyRat extends Robot {
         MapLocation ratKingLoc = CommsArray.readRatKingLoc(spawnerRatKingIndex);
         if (ratKingLoc == null) {
             // Spawn rat king is dead, find closest
-            MapLocation myLoc = Robot.rc.getLocation();
             if (closestRatKing != null) {
                 for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
                     MapLocation otherRatKingLoc = CommsArray.readRatKingLoc(i);
@@ -319,11 +323,13 @@ public class BabyRat extends Robot {
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = -1; dy <= 1; dy++) {
                     MapLocation slot = rallyPoint.translate(dx, dy);
-                    if (!rc.onTheMap(slot)) continue;
+                    if (!rc.onTheMap(slot))
+                        continue;
 
                     if (rc.canSenseLocation(slot)) {
                         MapInfo info = rc.senseMapInfo(slot);
-                        if (!info.isPassable()) continue;
+                        if (!info.isPassable())
+                            continue;
                     }
 
                     boolean occupied = false;
@@ -358,7 +364,8 @@ public class BabyRat extends Robot {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 MapLocation tile = center.translate(dx, dy);
-                if (!rc.onTheMap(tile)) return true;
+                if (!rc.onTheMap(tile))
+                    return true;
 
                 if (MapData.isWall(tile)) {
                     blockedTiles++;
@@ -402,10 +409,6 @@ public class BabyRat extends Robot {
     void tryFormRatKing() throws GameActionException {
         MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
         if (rallyPoint == null) {
-            return;
-        }
-
-        if (!rc.isActionReady()) {
             return;
         }
 

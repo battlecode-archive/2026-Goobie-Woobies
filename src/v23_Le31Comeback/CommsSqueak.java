@@ -1,6 +1,7 @@
 package v23_Le31Comeback;
 
 import battlecode.common.*;
+import bot2.Fast.FastIterableLocSet;
 import v23_Le31Comeback.Fast.FastIntSet;
 
 /**
@@ -23,7 +24,8 @@ public class CommsSqueak {
     public static boolean hasNewSymmetryToRelay = false;
     public static boolean hasNewSymmetryForKing = false;
 
-    static int nearbyAllyCount;
+    static int allies2;
+    static int allies5;
     static FastIntSet processedSqueaks = new FastIntSet();
     static FastIntSet combatSqueaks = new FastIntSet();
 
@@ -58,7 +60,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[]{loc1, loc2};
+        return new int[] { loc1, loc2 };
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -71,7 +73,7 @@ public class CommsSqueak {
     public static void squeakBufferedInfo() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         boolean isRatKingInRange = myLoc.distanceSquaredTo(BabyRat.closestRatKing) <= UnitType.RAT_KING
-            .getVisionRadiusSquared();
+                .getVisionRadiusSquared();
 
         int loc1 = NULL_LOCATION_INT;
         int loc2 = NULL_LOCATION_INT;
@@ -80,9 +82,8 @@ public class CommsSqueak {
 
         // Squeak for combat as first prio
         RobotInfo[] enemies = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
-        RobotInfo[] allies = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
 
-        if (enemies.length != 0 && allies.length == 0) {
+        if (enemies.length != 0) {
             Debug.addIndicatorString(" !COMB ");
             shouldSqueak = true;
             isCombatSqueak = true;
@@ -108,10 +109,10 @@ public class CommsSqueak {
                     shouldSqueak = true;
                 }
             } else {
-//                if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
-//                    Debug.addIndicatorString(" !RSYM ");
-//                    shouldSqueak = true;
-//                }
+                // if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
+                // Debug.addIndicatorString(" !RSYM ");
+                // shouldSqueak = true;
+                // }
             }
         }
 
@@ -119,8 +120,9 @@ public class CommsSqueak {
             return;
         }
 
-        Debug.addIndicatorString(
-            "SQUEAK: K: " + hasNewSymmetryForKing + " R: " + hasNewSymmetryToRelay + " C: " + isCombatSqueak);
+        // Debug.addIndicatorString(
+        // "SQUEAK: K: " + hasNewSymmetryForKing + " R: " + hasNewSymmetryToRelay + " C:
+        // " + isCombatSqueak);
 
         int symmetryBitsToSqueak = 0;
         if (isRatKingInRange && hasNewSymmetryForKing) {
@@ -163,7 +165,7 @@ public class CommsSqueak {
 
     public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0; ) {
+        for (int i = squeaks.length; --i >= 0;) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
@@ -177,8 +179,31 @@ public class CommsSqueak {
     }
 
     static void countAllies(Message[] squeaks) throws GameActionException {
+        int rangeExtended = 8;
+
+        MapLocation me = Robot.rc.getLocation();
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
-        nearbyAllyCount = squeaks.length - robots.length;
+
+        for (Message m : squeaks) {
+            int dist = me.distanceSquaredTo(m.getSource());
+
+            if (dist <= GameConstants.ATTACK_DISTANCE_SQUARED) {
+                ++allies2;
+            } else if (dist <= rangeExtended) {
+                ++allies5;
+            }
+        }
+
+        for (RobotInfo r : robots) {
+            int dist = me.distanceSquaredTo(r.getLocation());
+
+            if (dist <= GameConstants.ATTACK_DISTANCE_SQUARED) {
+                --allies2;
+            }
+            if (dist <= rangeExtended) {
+                --allies5;
+            }
+        }
     }
 
     public static void processDualLocationSqueak(MapLocation squeakLoc, int packedSqueak) throws GameActionException {
@@ -312,7 +337,7 @@ public class CommsSqueak {
 
         if (isRatKing) {
             if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten()) {
+                    && !CommsArray.isCheeseMinesRewritten()) {
                 MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
                 if (symLoc != null) {
                     if (!CommsArray.isLocationInSharedArray(mapLoc)) {

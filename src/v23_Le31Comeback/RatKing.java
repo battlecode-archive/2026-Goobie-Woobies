@@ -19,8 +19,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-            && CommsArray.isSymmetryGloballyKnown()
-            && !CommsArray.isCheeseMinesRewritten())) {
+                && CommsArray.isSymmetryGloballyKnown()
+                && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -72,8 +72,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 1000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                    && CommsArray.isSymmetryGloballyKnown()
-                    && !CommsArray.isCheeseMinesRewritten()) {
+                        && CommsArray.isSymmetryGloballyKnown()
+                        && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -84,7 +84,7 @@ public class RatKing extends Robot {
 
         Debug.addIndicatorString("[Rats S: " + spawnedRats + "|" + cheeseSpentSpawning + "]");
 
-        SymmetryManager.checkSym();
+        // SymmetryManager.checkSym();
 
         checkOtherRatKingsForDeath();
     }
@@ -120,7 +120,7 @@ public class RatKing extends Robot {
         int maxRats = getMaxRatsForCheese(globalCheese);
 
         // if (globalCheese < 100)
-        //     return;
+        // return;
 
         if (estimatedMaxRats > maxRats)
             return;
@@ -128,12 +128,18 @@ public class RatKing extends Robot {
     }
 
     int getMaxRatsForCheese(int globalCheese) {
-        if (globalCheese < 50) return 0;
-        if (globalCheese < 200) return 4;
-        if (globalCheese < 400) return 8;
-        if (globalCheese < 800) return 12;
-        if (globalCheese < 1400) return 16;
-        if (globalCheese < 2400) return 20;
+        if (globalCheese < 50)
+            return 0;
+        if (globalCheese < 200)
+            return 4;
+        if (globalCheese < 400)
+            return 8;
+        if (globalCheese < 800)
+            return 12;
+        if (globalCheese < 1400)
+            return 16;
+        if (globalCheese < 2400)
+            return 20;
         // 2000-2999: continue pattern with 24
         return 24;
     }
@@ -224,23 +230,27 @@ public class RatKing extends Robot {
     }
 
     void trySetFormationRallyPoint() throws GameActionException {
+        if (rc.getGlobalCheese() < 100)
+            return;
+        if (estimatedMinRats < 8)
+            return;
+
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
-        if (currentRally != null) return;
+        if (currentRally != null)
+            return;
 
         int ratKingsAlive = CommsArray.countLivingRatKings();
 
-//        if (CommsArray.countLivingRatKings() >= 2) {
-//            return;
-//        }
+        // if (CommsArray.countLivingRatKings() >= 2) {
+        // return;
+        // }
 
         int myHealth = rc.getHealth();
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
 
-        if (!(myHealth < Constants.RAT_KING_FORMATION_RALLY_HP) && !ballin && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
+        if (!(myHealth < Constants.RAT_KING_HURT_HP) && !ballin
+                && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
             return;
-
-        if (rc.getGlobalCheese() < 100) return;
-        if (estimatedMinRats < 8) return;
 
         MapLocation myLoc = rc.getLocation();
 
@@ -252,37 +262,20 @@ public class RatKing extends Robot {
         if (underThreat) {
             Direction awayFromEnemies = getDirectionAwayFromEnemies(nearbyEnemies);
             if (awayFromEnemies != null) {
-                preferredRallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies);
+                preferredRallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies).add(awayFromEnemies);
             } else {
                 preferredRallyPoint = myLoc;
             }
         } else {
-            MapLocation nearestMine = MapData.getClosestCheeseMine(myLoc);
-            if (nearestMine != null) {
-                int distToMine = myLoc.distanceSquaredTo(nearestMine);
-                if (distToMine <= 50) {
-                    preferredRallyPoint = nearestMine;
-                } else {
-                    Direction towardsMine = myLoc.directionTo(nearestMine);
-                    preferredRallyPoint = myLoc.add(towardsMine).add(towardsMine).add(towardsMine);
-                }
-            } else {
-                preferredRallyPoint = myLoc;
-            }
+            preferredRallyPoint = MapData.getCheeseMineRally(myLoc);
         }
 
-        MapLocation validRallyPoint = findValidFormationSpot(preferredRallyPoint);
-
-        if (!rc.onTheMap(validRallyPoint)) {
-            validRallyPoint = findValidFormationSpot(myLoc);
-        }
-
-
-        CommsArray.writeFormationRallyPoint(validRallyPoint);
+        CommsArray.writeFormationRallyPoint(preferredRallyPoint);
     }
 
     Direction getDirectionAwayFromEnemies(RobotInfo[] enemies) {
-        if (enemies.length == 0) return null;
+        if (enemies.length == 0)
+            return null;
 
         MapLocation myLoc = rc.getLocation();
         int avgX = 0, avgY = 0;
@@ -299,55 +292,6 @@ public class RatKing extends Robot {
         return enemyCenter.directionTo(myLoc);
     }
 
-    MapLocation findValidFormationSpot(MapLocation preferredLoc) throws GameActionException {
-        if (isValidFormationCenter(preferredLoc)) {
-            return preferredLoc;
-        }
-
-        for (int radius = 1; radius <= 3; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dy = -radius; dy <= radius; dy++) {
-                    if (Math.abs(dx) != radius && Math.abs(dy) != radius) continue;
-
-                    MapLocation candidate = preferredLoc.translate(dx, dy);
-                    if (isValidFormationCenter(candidate)) {
-                        return candidate;
-                    }
-                }
-            }
-        }
-
-        return preferredLoc;
-    }
-
-    boolean isValidFormationCenter(MapLocation center) throws GameActionException {
-        if (!rc.onTheMap(center)) return false;
-
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                MapLocation tile = center.translate(dx, dy);
-
-                if (!rc.onTheMap(tile)) return false;
-
-                if (MapData.isWall(tile)) return false;
-
-                if (rc.canSenseLocation(tile)) {
-                    MapInfo info = rc.senseMapInfo(tile);
-                    if (!info.isPassable()) return false;
-
-                    RobotInfo robot = rc.senseRobotAtLocation(tile);
-                    if (robot != null) {
-                        if (robot.getType() == UnitType.RAT_KING || robot.getType() == UnitType.CAT) {
-                            return false;
-                        }
-                    }
-                }
-            }
-        }
-
-        return true;
-    }
-
     void checkAndClearRallyIfNewRatKingFormed() throws GameActionException {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally == null) {
@@ -357,15 +301,15 @@ public class RatKing extends Robot {
         // Clear rally if we've hit our max of 2 kings
         if (CommsArray.countLivingRatKings() >= 2) {
             CommsArray.clearFormationRallyPoint();
-            Debug.println("[RALLY] 2+ rat kings exist, clearing rally");
+            // Debug.println("[RALLY] 2+ rat kings exist, clearing rally");
             return;
         }
 
         // Clear rally if health recovered
         int myHealth = rc.getHealth();
-        if (myHealth > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
+        if (myHealth > Constants.RAT_KING_HURT_HP + 50) {
             CommsArray.clearFormationRallyPoint();
-            Debug.println("[RALLY] Health recovered, clearing rally");
+            // Debug.println("[RALLY] Health recovered, clearing rally");
             return;
         }
 
@@ -374,7 +318,7 @@ public class RatKing extends Robot {
             RobotInfo[] enemiesAtRally = rc.senseNearbyRobots(currentRally, 8, opponent);
             if (enemiesAtRally.length > 5) {
                 CommsArray.clearFormationRallyPoint();
-                Debug.println("[RALLY] Rally point too dangerous, clearing");
+                // Debug.println("[RALLY] Rally point too dangerous, clearing");
             }
         }
     }

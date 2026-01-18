@@ -5,9 +5,10 @@ import v23_Le31Comeback.Fast.FastIntSet;
 
 /**
  * Memory Layout:
- * [0-84]   : 5 Rat King locations (12 bits location + 4 bits health [0-500 scaled] + 1 bit alive each = 85 bits)
- * [85-87]  : Symmetry (3 bits) (one bit per symmetry type disqualified)
- * [88]     : Cheese mines rewritten flag (1 bit)
+ * [0-84] : 5 Rat King locations (12 bits location + 4 bits health [0-500
+ * scaled] + 1 bit alive each = 85 bits)
+ * [85-87] : Symmetry (3 bits) (one bit per symmetry type disqualified)
+ * [88] : Cheese mines rewritten flag (1 bit)
  * [89-100] : Formation rally point (12 bits location)
  * [101-628]: Cheese mine locations (44 × 12 bits each)
  */
@@ -24,17 +25,18 @@ public class CommsArray {
     private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
     private static final int SYMMETRY_SECTION_END = RAT_KING_SECTION_END + SYMMETRY_BITS;
     private static final int REWRITTEN_FLAG_SECTION_END = SYMMETRY_SECTION_END + REWRITTEN_FLAG_BITS;
-    private static final int FORMATION_RALLY_POINT_OFFSET = REWRITTEN_FLAG_SECTION_END;  // [89-100], 12 bits
-    private static final int CHEESE_MINE_SECTION_START = REWRITTEN_FLAG_SECTION_END + LOCATION_BITS;  // [101-...]
+    private static final int FORMATION_RALLY_POINT_OFFSET = REWRITTEN_FLAG_SECTION_END; // [89-100], 12 bits
+    private static final int CHEESE_MINE_SECTION_START = REWRITTEN_FLAG_SECTION_END + LOCATION_BITS; // [101-...]
     private static final int CHEESE_MINE_LOCATION_BITS = LOCATION_BITS;
-    private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - CHEESE_MINE_SECTION_START) / CHEESE_MINE_LOCATION_BITS;
+    private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - CHEESE_MINE_SECTION_START)
+            / CHEESE_MINE_LOCATION_BITS;
 
     public static int ratKingIndex = -1;
     public static int livingRatKingCount = 0;
 
     private static int cheeseMineInitProgress = 0;
     private static boolean isFirstRatKing = false;
-    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
+    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
     private static int cheeseMineReadingPointer = 0;
     private static final FastIntSet locationsInSharedArray = new FastIntSet();
     private static boolean isRewritingSharedArray = false;
@@ -109,7 +111,7 @@ public class CommsArray {
         }
 
         cheeseMineInitProgress = -1;
-        Debug.println("Cheese mine initialization complete");
+        // Debug.println("Cheese mine initialization complete");
     }
 
     public static boolean isCheeseMinesInitialized() {
@@ -121,7 +123,8 @@ public class CommsArray {
     // endregion
 
     // region ============= RAT KING LOCATIONS =============
-    // Bit layout: [location (12 bits)] [health (4 bits, 0-500 scaled)] [alive (1 bit)]
+    // Bit layout: [location (12 bits)] [health (4 bits, 0-500 scaled)] [alive (1
+    // bit)]
 
     public static int readRatKingHealth(int index) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS)
@@ -159,9 +162,9 @@ public class CommsArray {
 
         int encodedLoc = Util.locationToInt(myLoc);
         int healthValue = Math.min((1 << RAT_KING_HEALTH_BITS) - 1,
-            (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
+                (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
         int newCombined = (encodedLoc << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT))
-            | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
+                | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
         return flippedAliveBit;
     }
@@ -220,7 +223,7 @@ public class CommsArray {
 
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS,
-            Util.NULL_LOCATION_INT << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT));
+                Util.NULL_LOCATION_INT << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT));
     }
 
     public static MapLocation getClosestRatKing(MapLocation from) throws GameActionException {
@@ -240,6 +243,18 @@ public class CommsArray {
         }
 
         return closest;
+    }
+
+    public static MapLocation[] getRatKings() throws GameActionException {
+        MapLocation[] kings = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            MapLocation loc = readRatKingLoc(i);
+            if (loc == null)
+                continue;
+
+            kings[i] = loc;
+        }
+        return kings;
     }
 
     public static MapLocation getClosestVisibleRatKing(MapLocation from) throws GameActionException {
@@ -583,7 +598,7 @@ public class CommsArray {
                 if (loc.equals(locToKeep)) {
                     if (rewritingReadPointer != rewritingWritePointer) {
                         int writeBitOffset = CHEESE_MINE_SECTION_START
-                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                                + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                         writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                         locationsInSharedArray.add(locToKeepInt);
                         if (rewritingReadPointer < rewritingWritePointer) {
@@ -596,7 +611,7 @@ public class CommsArray {
                 } else {
                     clearCheeseMineLoc(rewritingReadPointer);
                     int writeBitOffset = CHEESE_MINE_SECTION_START
-                        + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                     writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                     locationsInSharedArray.add(locToKeepInt);
                     rewritingWritePointer++;
@@ -623,7 +638,8 @@ public class CommsArray {
         }
 
         if (hitEnd || rewritingReadPointer >= MAX_CHEESE_MINE_LOCATIONS) {
-            // Reading pointers will be reset in checkForRewriteAndResetPointer() when rewrite is detected
+            // Reading pointers will be reset in checkForRewriteAndResetPointer() when
+            // rewrite is detected
             isRewritingSharedArray = false;
             setCheeseMinesRewritten();
             shouldPrintRewrittenCheeseMines = true;

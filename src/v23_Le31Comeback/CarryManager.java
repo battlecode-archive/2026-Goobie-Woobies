@@ -160,6 +160,10 @@ public class CarryManager {
             return B;
         if (B == null)
             return A;
+        if (A.getCarryingRobot() != null && A.getCarryingRobot().getTeam() == Robot.team)
+            return A;
+        if (B.getCarryingRobot() != null && B.getCarryingRobot().getTeam() == Robot.team)
+            return B;
         if (A.getHealth() < B.getHealth())
             return A;
         return B;

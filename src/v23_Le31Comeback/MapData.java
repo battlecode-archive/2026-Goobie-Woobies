@@ -9,8 +9,9 @@ public class MapData {
     final static int SEEN_BIT = 1;
     final static int CHEESE_MINE_BIT = 2;
     final static int WALL_BIT = 4;
+    final static int DIRT_BIT = 8;
 
-    static int[][] persistentMap;
+    static int[][] map;
 
     // Cache of known cheese mines - avoids O(W*H) scan
     // Uses FastIterableLocSet for efficient iteration over MapLocations
@@ -24,7 +25,7 @@ public class MapData {
     private static final FastIterableLocSet enemySidedCheeseMines = new FastIterableLocSet(100);
 
     public static void init() {
-        persistentMap = new int[Robot.W][Robot.H];
+        map = new int[Robot.W][Robot.H];
     }
 
     public static void updateMapInfos() throws GameActionException {
@@ -55,7 +56,7 @@ public class MapData {
 
                 // Populate friendly/enemy sided structures if symmetry is known globally
                 if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                    && CommsArray.isCheeseMinesRewritten()) {
+                        && CommsArray.isCheeseMinesRewritten()) {
                     CommsArray.addToSidedCheeseMines(loc);
                     if (symLoc != null) {
                         CommsArray.addToSidedCheeseMines(symLoc);
@@ -70,7 +71,7 @@ public class MapData {
                 // Rat king writes to shared array
                 if (Robot.rc.getType().isRatKingType()) {
                     if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                            && !CommsArray.isCheeseMinesRewritten()) {
                         if (symLoc != null) {
                             if (!CommsArray.isLocationInSharedArray(loc)) {
                                 CommsArray.writeCheeseMineToSharedArray(loc);
@@ -93,20 +94,31 @@ public class MapData {
 
             // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can
             // check it)
-            persistentMap[x][y] |= SEEN_BIT;
+            map[x][y] |= SEEN_BIT;
 
             if (info.isWall()) {
-                persistentMap[x][y] |= WALL_BIT;
+                map[x][y] |= WALL_BIT;
+            }
+
+            int d = map[x][y] & DIRT_BIT;
+            if (info.isDirt()) {
+                if (d == 0) {
+                    map[x][y] |= DIRT_BIT;
+                }
+            } else {
+                if (d != 0) {
+                    map[x][y] &= ~DIRT_BIT;
+                }
             }
         }
     }
 
     public static boolean hasSeen(MapLocation loc) {
-        return (persistentMap[loc.x][loc.y] & SEEN_BIT) != 0;
+        return (map[loc.x][loc.y] & SEEN_BIT) != 0;
     }
 
     public static boolean hasCheeseMine(MapLocation loc) {
-        return (persistentMap[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
+        return (map[loc.x][loc.y] & CHEESE_MINE_BIT) != 0;
     }
 
     public static int getKnownCheeseMinesCount() {
@@ -118,14 +130,14 @@ public class MapData {
         int y = loc.y;
 
         // Bounds check to prevent ArrayIndexOutOfBoundsException
-        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
-            Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + persistentMap.length + "x"
-                + (persistentMap.length > 0 ? persistentMap[0].length : 0) + ")");
+        if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
+            Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + map.length + "x"
+                    + (map.length > 0 ? map[0].length : 0) + ")");
             return;
         }
 
-        if ((persistentMap[x][y] & CHEESE_MINE_BIT) == 0) {
-            persistentMap[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
+        if ((map[x][y] & CHEESE_MINE_BIT) == 0) {
+            map[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
             // Add to FastIterableLocSet cache
             knownCheeseMines.add(loc);
             knownCheeseMinesNeedsUpdate = true; // Mark that array needs updating
@@ -159,6 +171,49 @@ public class MapData {
         }
 
         return closest;
+    }
+
+    public static MapLocation getCheeseMineRally(MapLocation from) throws GameActionException {
+        if (knownCheeseMines.size == 0)
+            return null;
+
+        MapLocation[] kings = CommsArray.getRatKings();
+
+        MapLocation closest = null;
+        int minDist = Constants.INF;
+
+        knownCheeseMines.updateIterable();
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null)
+                continue;
+
+            if (hasRatKing(mineLoc, kings))
+                continue;
+
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        return closest;
+    }
+
+    static boolean hasRatKing(MapLocation mine, MapLocation[] kings) {
+        if (kings == null)
+            return false;
+
+        for (int i = 0; i < kings.length; i++) {
+            MapLocation king = kings[i];
+            if (king == null)
+                continue;
+
+            if (king.equals(mine))
+                return true;
+        }
+        return false;
     }
 
     public static MapLocation getClosestNonBlacklistedCheeseMine(MapLocation from) {
@@ -220,7 +275,7 @@ public class MapData {
         if (closest != null) {
             if (!hasCheeseMine(closest)) {
                 Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
-                    + " but hasCheeseMine() returns false!");
+                        + " but hasCheeseMine() returns false!");
             }
         }
 
@@ -230,17 +285,15 @@ public class MapData {
     public static void blacklistCheeseMineForExploration(MapLocation loc) throws GameActionException {
         int baseCooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
         int cooldown = baseCooldown;
-        
 
         MapLocation closestRatKing = CommsArray.getClosestRatKing(loc);
         if (closestRatKing != null) {
             int distance = Util.chebyshevDistanceTo(loc, closestRatKing);
-            
+
             int maxDistance = Robot.W + Robot.H;
             cooldown = baseCooldown + (baseCooldown * (maxDistance - distance)) / maxDistance;
         }
 
-        
         int blacklistUntilRound = Robot.rc.getRoundNum() + cooldown;
         exploreBlacklistCheeseMines.put(loc, blacklistUntilRound);
     }
@@ -264,134 +317,149 @@ public class MapData {
 
     public static boolean isWall(MapLocation loc) {
         int x = loc.x, y = loc.y;
-        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
+        if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
             return false;
         }
-        return (persistentMap[x][y] & WALL_BIT) != 0;
+        return (map[x][y] & WALL_BIT) != 0;
     }
 
     public static boolean isWall(int x, int y) {
-        if (x < 0 || x >= persistentMap.length || y < 0 || y >= persistentMap[0].length) {
+        if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
             return false;
         }
-        return (persistentMap[x][y] & WALL_BIT) != 0;
+        return (map[x][y] & WALL_BIT) != 0;
     }
 
-    public static void addWall(MapLocation loc) {
-        persistentMap[loc.x][loc.y] |= WALL_BIT | SEEN_BIT;
+    public static boolean isDirt(MapLocation loc) {
+        int x = loc.x, y = loc.y;
+        if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
+            return false;
+        }
+        return (map[x][y] & DIRT_BIT) != 0;
+    }
+
+    public static boolean isDirt(int x, int y) {
+        if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
+            return false;
+        }
+        return (map[x][y] & DIRT_BIT) != 0;
     }
 
     public static boolean isPassable(MapLocation loc) {
-        return !isWall(loc);
+        return !isWall(loc) && !isDirt(loc);
+    }
+
+    public static boolean isPassable(int x, int y) {
+        return !isWall(x, y) && !isDirt(x, y);
     }
 
     static MapLocation getAnyWall(MapLocation c) {
         int x = c.x;
         int y = c.y;
 
-        if (isWall(x - 3, y - 3))
+        if (!isPassable(x - 3, y - 3))
             return new MapLocation(x - 3, y - 3);
-        if (isWall(x - 2, y - 3))
+        if (!isPassable(x - 2, y - 3))
             return new MapLocation(x - 2, y - 3);
-        if (isWall(x - 1, y - 3))
+        if (!isPassable(x - 1, y - 3))
             return new MapLocation(x - 1, y - 3);
-        if (isWall(x, y - 3))
+        if (!isPassable(x, y - 3))
             return new MapLocation(x, y - 3);
-        if (isWall(x + 1, y - 3))
+        if (!isPassable(x + 1, y - 3))
             return new MapLocation(x + 1, y - 3);
-        if (isWall(x + 2, y - 3))
+        if (!isPassable(x + 2, y - 3))
             return new MapLocation(x + 2, y - 3);
-        if (isWall(x + 3, y - 3))
+        if (!isPassable(x + 3, y - 3))
             return new MapLocation(x + 3, y - 3);
 
-        if (isWall(x - 3, y - 2))
+        if (!isPassable(x - 3, y - 2))
             return new MapLocation(x - 3, y - 2);
-        if (isWall(x - 2, y - 2))
+        if (!isPassable(x - 2, y - 2))
             return new MapLocation(x - 2, y - 2);
-        if (isWall(x - 1, y - 2))
+        if (!isPassable(x - 1, y - 2))
             return new MapLocation(x - 1, y - 2);
-        if (isWall(x, y - 2))
+        if (!isPassable(x, y - 2))
             return new MapLocation(x, y - 2);
-        if (isWall(x + 1, y - 2))
+        if (!isPassable(x + 1, y - 2))
             return new MapLocation(x + 1, y - 2);
-        if (isWall(x + 2, y - 2))
+        if (!isPassable(x + 2, y - 2))
             return new MapLocation(x + 2, y - 2);
-        if (isWall(x + 3, y - 2))
+        if (!isPassable(x + 3, y - 2))
             return new MapLocation(x + 3, y - 2);
 
-        if (isWall(x - 3, y - 1))
+        if (!isPassable(x - 3, y - 1))
             return new MapLocation(x - 3, y - 1);
-        if (isWall(x - 2, y - 1))
+        if (!isPassable(x - 2, y - 1))
             return new MapLocation(x - 2, y - 1);
-        if (isWall(x - 1, y - 1))
+        if (!isPassable(x - 1, y - 1))
             return new MapLocation(x - 1, y - 1);
-        if (isWall(x, y - 1))
+        if (!isPassable(x, y - 1))
             return new MapLocation(x, y - 1);
-        if (isWall(x + 1, y - 1))
+        if (!isPassable(x + 1, y - 1))
             return new MapLocation(x + 1, y - 1);
-        if (isWall(x + 2, y - 1))
+        if (!isPassable(x + 2, y - 1))
             return new MapLocation(x + 2, y - 1);
-        if (isWall(x + 3, y - 1))
+        if (!isPassable(x + 3, y - 1))
             return new MapLocation(x + 3, y - 1);
 
-        if (isWall(x - 3, y))
+        if (!isPassable(x - 3, y))
             return new MapLocation(x - 3, y);
-        if (isWall(x - 2, y))
+        if (!isPassable(x - 2, y))
             return new MapLocation(x - 2, y);
-        if (isWall(x - 1, y))
+        if (!isPassable(x - 1, y))
             return new MapLocation(x - 1, y);
-        if (isWall(x, y))
+        if (!isPassable(x, y))
             return new MapLocation(x, y);
-        if (isWall(x + 1, y))
+        if (!isPassable(x + 1, y))
             return new MapLocation(x + 1, y);
-        if (isWall(x + 2, y))
+        if (!isPassable(x + 2, y))
             return new MapLocation(x + 2, y);
-        if (isWall(x + 3, y))
+        if (!isPassable(x + 3, y))
             return new MapLocation(x + 3, y);
 
-        if (isWall(x - 3, y + 1))
+        if (!isPassable(x - 3, y + 1))
             return new MapLocation(x - 3, y + 1);
-        if (isWall(x - 2, y + 1))
+        if (!isPassable(x - 2, y + 1))
             return new MapLocation(x - 2, y + 1);
-        if (isWall(x - 1, y + 1))
+        if (!isPassable(x - 1, y + 1))
             return new MapLocation(x - 1, y + 1);
-        if (isWall(x, y + 1))
+        if (!isPassable(x, y + 1))
             return new MapLocation(x, y + 1);
-        if (isWall(x + 1, y + 1))
+        if (!isPassable(x + 1, y + 1))
             return new MapLocation(x + 1, y + 1);
-        if (isWall(x + 2, y + 1))
+        if (!isPassable(x + 2, y + 1))
             return new MapLocation(x + 2, y + 1);
-        if (isWall(x + 3, y + 1))
+        if (!isPassable(x + 3, y + 1))
             return new MapLocation(x + 3, y + 1);
 
-        if (isWall(x - 3, y + 2))
+        if (!isPassable(x - 3, y + 2))
             return new MapLocation(x - 3, y + 2);
-        if (isWall(x - 2, y + 2))
+        if (!isPassable(x - 2, y + 2))
             return new MapLocation(x - 2, y + 2);
-        if (isWall(x - 1, y + 2))
+        if (!isPassable(x - 1, y + 2))
             return new MapLocation(x - 1, y + 2);
-        if (isWall(x, y + 2))
+        if (!isPassable(x, y + 2))
             return new MapLocation(x, y + 2);
-        if (isWall(x + 1, y + 2))
+        if (!isPassable(x + 1, y + 2))
             return new MapLocation(x + 1, y + 2);
-        if (isWall(x + 2, y + 2))
+        if (!isPassable(x + 2, y + 2))
             return new MapLocation(x + 2, y + 2);
-        if (isWall(x + 3, y + 2))
+        if (!isPassable(x + 3, y + 2))
             return new MapLocation(x + 3, y + 2);
 
-        if (isWall(x - 3, y + 3))
+        if (!isPassable(x - 3, y + 3))
             return new MapLocation(x - 3, y + 3);
-        if (isWall(x - 2, y + 3))
+        if (!isPassable(x - 2, y + 3))
             return new MapLocation(x - 2, y + 3);
-        if (isWall(x - 1, y + 3))
+        if (!isPassable(x - 1, y + 3))
             return new MapLocation(x - 1, y + 3);
-        if (isWall(x, y + 3))
+        if (!isPassable(x, y + 3))
             return new MapLocation(x, y + 3);
-        if (isWall(x + 1, y + 3))
+        if (!isPassable(x + 1, y + 3))
             return new MapLocation(x + 1, y + 3);
-        if (isWall(x + 2, y + 3))
+        if (!isPassable(x + 2, y + 3))
             return new MapLocation(x + 2, y + 3);
-        if (isWall(x + 3, y + 3))
+        if (!isPassable(x + 3, y + 3))
             return new MapLocation(x + 3, y + 3);
 
         return null;
