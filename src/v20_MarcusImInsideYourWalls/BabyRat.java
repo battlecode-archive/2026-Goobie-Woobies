@@ -301,6 +301,13 @@ public class BabyRat extends Robot {
             return null;
         }
 
+        if (rc.canSenseLocation(rallyPoint) && isRallyBlocked(rallyPoint)) {
+            MapLocation nearbyValidSpot = findNearbyValidFormationSpot(rallyPoint);
+            if (nearbyValidSpot != null) {
+                rallyPoint = nearbyValidSpot;
+            }
+        }
+
         if (myLoc.distanceSquaredTo(rallyPoint) <= 2) {
             MapLocation myTargetSlot = null;
             int minDist = Constants.INF;
@@ -310,6 +317,11 @@ public class BabyRat extends Robot {
                 for (int dy = -1; dy <= 1; dy++) {
                     MapLocation slot = rallyPoint.translate(dx, dy);
                     if (!rc.onTheMap(slot)) continue;
+
+                    if (rc.canSenseLocation(slot)) {
+                        MapInfo info = rc.senseMapInfo(slot);
+                        if (!info.isPassable()) continue;
+                    }
 
                     boolean occupied = false;
                     for (RobotInfo r : nearbyRats) {
@@ -335,6 +347,53 @@ public class BabyRat extends Robot {
         }
 
         return rallyPoint;
+    }
+
+    boolean isRallyBlocked(MapLocation center) throws GameActionException {
+        int blockedTiles = 0;
+
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                MapLocation tile = center.translate(dx, dy);
+                if (!rc.onTheMap(tile)) return true;
+
+                if (MapData.isWall(tile)) {
+                    blockedTiles++;
+                    continue;
+                }
+
+                if (rc.canSenseLocation(tile)) {
+                    MapInfo info = rc.senseMapInfo(tile);
+                    if (!info.isPassable()) {
+                        blockedTiles++;
+                    }
+
+                    RobotInfo robot = rc.senseRobotAtLocation(tile);
+                    if (robot != null && (robot.getType() == UnitType.RAT_KING || robot.getType() == UnitType.CAT)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return blockedTiles > 2;
+    }
+
+    MapLocation findNearbyValidFormationSpot(MapLocation blockedCenter) throws GameActionException {
+        for (int radius = 1; radius <= 2; radius++) {
+            for (Direction dir : DIRECTIONS) {
+                MapLocation candidate = blockedCenter.add(dir);
+                if (radius == 2) {
+                    candidate = candidate.add(dir);
+                }
+
+                if (rc.canSenseLocation(candidate) && !isRallyBlocked(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
     }
 
     void tryFormRatKing() throws GameActionException {
