@@ -85,29 +85,15 @@ public abstract class Robot {
         Debug.flush();
     }
 
-    public void run() {
-        while (true) {
-            try {
-                Debug.startBytecodeCheck();
-                Debug.init();
-                generalBeforeTurn();
-                beforeTurn();
-                turn();
-                afterTurn();
-                generalAfterTurn();
-
-                Debug.checkBytecode();
-            } catch (GameActionException e) {
-                Debug.println("GameActionException");
-                e.printStackTrace();
-            } catch (Exception e) {
-                Debug.println("Exception");
-                e.printStackTrace();
-            } finally {
-                turnCount++;
-                Clock.yield();
-            }
-        }
+    public void runOneTurn() throws GameActionException {
+        Debug.startBytecodeCheck();
+        Debug.init();
+        generalBeforeTurn();
+        beforeTurn();
+        turn();
+        afterTurn();
+        generalAfterTurn();
+        Debug.checkBytecode();
     }
 
     abstract void beforeTurn() throws GameActionException;

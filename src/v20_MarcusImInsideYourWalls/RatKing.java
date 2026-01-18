@@ -202,6 +202,11 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) return;
 
+        int currentKingCount = countLivingRatKings();
+        if (currentKingCount >= 2) {
+            return;
+        }
+
         int myHealth = rc.getHealth();
         if (myHealth >= Constants.RAT_KING_FORMATION_RALLY_HP) return;
 
@@ -248,7 +253,6 @@ public class RatKing extends Robot {
         }
 
         CommsArray.writeFormationRallyPoint(validRallyPoint);
-        Debug.println("RK: LOW HEALTH (" + myHealth + "), RALLY AT " + validRallyPoint);
     }
 
     Direction getDirectionAwayFromEnemies(RobotInfo[] enemies) {
@@ -326,17 +330,17 @@ public class RatKing extends Robot {
         }
 
         int currentRatKingCount = countLivingRatKings();
+
         if (initialRatKingCount != -1 && currentRatKingCount > initialRatKingCount) {
             CommsArray.clearFormationRallyPoint();
             initialRatKingCount = -1;
-            Debug.println("RK: New rat king formed! Clearing rally point.");
             return;
         }
 
-        if (rc.getHealth() > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
+        int myHealth = rc.getHealth();
+        if (myHealth > Constants.RAT_KING_FORMATION_RALLY_HP + 50) {
             CommsArray.clearFormationRallyPoint();
             initialRatKingCount = -1;
-            Debug.println("RK: Health recovered, clearing rally point.");
             return;
         }
 
@@ -345,20 +349,20 @@ public class RatKing extends Robot {
             if (enemiesAtRally.length > 5) {
                 CommsArray.clearFormationRallyPoint();
                 initialRatKingCount = -1;
-                Debug.println("RK: Rally point too dangerous, clearing.");
             }
         }
     }
 
     int countLivingRatKings() throws GameActionException {
-        int count = 1;
+        int count = 0;
+
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (i == CommsArray.ratKingIndex) continue;
             MapLocation loc = CommsArray.readRatKingLoc(i);
             if (loc != null) {
                 count++;
             }
         }
+
         return count;
     }
 

@@ -397,6 +397,11 @@ public class BabyRat extends Robot {
     }
 
     void tryFormRatKing() throws GameActionException {
+        MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
+        if (rallyPoint == null) {
+            return;
+        }
+
         if (!rc.isActionReady()) {
             return;
         }
@@ -407,7 +412,7 @@ public class BabyRat extends Robot {
 
         if (rc.canBecomeRatKing()) {
             rc.becomeRatKing();
-            Debug.println("FORMED RAT KING!");
+            CommsArray.init();
         }
     }
 }
