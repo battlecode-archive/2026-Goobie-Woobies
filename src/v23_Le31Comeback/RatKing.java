@@ -19,8 +19,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -69,11 +69,11 @@ public class RatKing extends Robot {
         checkAndClearRallyIfNewRatKingFormed();
 
         int spareBytecode = Clock.getBytecodesLeft() - 500;
-        if (spareBytecode > 1000) {
+        if (spareBytecode > 2000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -86,7 +86,9 @@ public class RatKing extends Robot {
 
         // SymmetryManager.checkSym();
 
-        checkOtherRatKingsForDeath();
+        if (turnCount > 0) {
+            checkOtherRatKingsForDeath();
+        }
     }
 
     void move() throws GameActionException {
@@ -249,7 +251,7 @@ public class RatKing extends Robot {
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
 
         if (!(myHealth < Constants.RAT_KING_HURT_HP) && !ballin
-                && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
+            && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
             return;
 
         MapLocation myLoc = rc.getLocation();
