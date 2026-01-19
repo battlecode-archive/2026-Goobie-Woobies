@@ -36,7 +36,6 @@ public class CommsArray {
 
     private static int cheeseMineInitProgress = 0;
     private static boolean isFirstRatKing = false;
-    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
     private static int cheeseMineReadingPointer = 0;
     private static final FastIntSet locationsInSharedArray = new FastIntSet();
     private static boolean isRewritingSharedArray = false;
@@ -179,31 +178,15 @@ public class CommsArray {
         return count;
     }
 
+    /**
+     * Checks if a rat king is currently alive based on location.
+     */
     public static boolean isRatKingAlive(int index) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS)
             return false;
 
-        int bitOffset = index * RAT_KING_LOCATION_BITS;
-        int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
-        int currentBit = combined & RAT_KING_ALIVE_BIT;
-        int encodedLoc = combined >> (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT);
-        if (encodedLoc == Util.NULL_LOCATION_INT || encodedLoc >= 0xFFC) {
-            previousAliveBits[index] = -1;
-            return false;
-        }
-
-        int previousBit = previousAliveBits[index];
-        if (previousBit == -1) {
-            previousAliveBits[index] = currentBit;
-            return true;
-        }
-
-        if (currentBit != previousBit) {
-            previousAliveBits[index] = currentBit;
-            return true;
-        }
-
-        return false;
+        MapLocation loc = readRatKingLoc(index);
+        return loc != null;
     }
 
     public static MapLocation readRatKingLoc(int index) throws GameActionException {

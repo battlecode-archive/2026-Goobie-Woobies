@@ -3,9 +3,10 @@ package v24_Glubtubble;
 import battlecode.common.*;
 
 public class RatKing extends Robot {
-    private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
-    private static final int[] otherRatKingTurnsWithoutFlip = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
     private int flippedAliveBitThisTurn = -1;
+    // Track previous alive bits and turns without flip for OTHER rat kings (not self)
+    private static final int[] otherRatKingPreviousAliveBits = new int[] { -1, -1, -1, -1, -1 };
+    private static final int[] otherRatKingTurnsWithoutFlip = new int[] { 0, 0, 0, 0, 0 };
     boolean hasMicro = false;
     static int spawnedRats = 0;
     static int cheeseSpentSpawning = 0;
@@ -86,8 +87,10 @@ public class RatKing extends Robot {
 
         // SymmetryManager.checkSym();
 
+        // Check and clear dead rat kings (tracks OTHER rat kings, not self)
         if (turnCount > 0) {
-            checkOtherRatKingsForDeath();
+            checkAndClearDeadRatKings();
+            CommsArray.livingRatKingCount = CommsArray.countLivingRatKings();
         }
     }
 
@@ -167,41 +170,45 @@ public class RatKing extends Robot {
         Pathfinding.moveTo(rc.getLocation().add(dir.opposite()).add(dir.opposite()).add(dir.opposite()));
     }
 
-    private void checkOtherRatKingsForDeath() throws GameActionException {
-        CommsArray.livingRatKingCount = 1;
-
+    /**
+     * Checks and clears dead rat kings (those that haven't flipped their alive bit for 2 turns).
+     */
+    private void checkAndClearDeadRatKings() throws GameActionException {
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (i == CommsArray.ratKingIndex)
+            // Skip our own index
+            if (i == CommsArray.ratKingIndex) {
                 continue;
+            }
 
             MapLocation ratKingLoc = CommsArray.readRatKingLoc(i);
             if (ratKingLoc == null) {
-                otherRatKingPreviousAlive[i] = -1;
+                // Slot is already empty, reset tracking
+                otherRatKingPreviousAliveBits[i] = -1;
                 otherRatKingTurnsWithoutFlip[i] = 0;
                 continue;
             }
 
             boolean currentAlive = CommsArray.readRatKingAlive(i);
             int currentAliveInt = currentAlive ? 1 : 0;
-            int previousAlive = otherRatKingPreviousAlive[i];
+            int previousAlive = otherRatKingPreviousAliveBits[i];
 
             if (previousAlive == -1) {
                 // First time seeing this rat king
-                otherRatKingPreviousAlive[i] = currentAliveInt;
+                otherRatKingPreviousAliveBits[i] = currentAliveInt;
                 otherRatKingTurnsWithoutFlip[i] = 0;
             } else if (currentAliveInt == previousAlive) {
+                // Bit didn't flip, ncrement counter
                 otherRatKingTurnsWithoutFlip[i]++;
                 if (otherRatKingTurnsWithoutFlip[i] >= 2 && Robot.turnCount > 1) {
                     // Bro is cooked
                     CommsArray.clearRatKingSlot(i);
-                    otherRatKingPreviousAlive[i] = -1;
+                    otherRatKingPreviousAliveBits[i] = -1;
                     otherRatKingTurnsWithoutFlip[i] = 0;
                 }
             } else {
                 // Bit flipped, rat king is alive
-                otherRatKingPreviousAlive[i] = currentAliveInt;
+                otherRatKingPreviousAliveBits[i] = currentAliveInt;
                 otherRatKingTurnsWithoutFlip[i] = 0;
-                ++CommsArray.livingRatKingCount;
             }
         }
     }
