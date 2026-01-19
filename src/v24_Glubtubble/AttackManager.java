@@ -8,6 +8,10 @@ public class AttackManager {
             return;
 
         RobotInfo target = null;
+        MapLocation targetLoc = null;
+        int myHealth = Robot.rc.getHealth();
+        int rawCheese = Robot.rc.getRawCheese();
+
         int attackRadius = GameConstants.ATTACK_DISTANCE_SQUARED;
         if (Robot.rc.getType().isRatKingType())
             attackRadius = GameConstants.RAT_KING_ATTACK_DISTANCE_SQUARED;
@@ -22,27 +26,54 @@ public class AttackManager {
                 if (loc == null)
                     continue;
 
-                Robot.rc.attack(loc);
+                if (myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
+                    if (rawCheese >= TrapType.RAT_TRAP.buildCost && rawCheese < TrapType.RAT_TRAP.buildCost * 2 && Robot.rc.canPlaceRatTrap(loc)) {
+                        Robot.rc.placeRatTrap(loc);
+                    } else {
+                        Robot.rc.attack(loc, rawCheese);
+                    }
+                } else {
+                    Robot.rc.attack(loc);
+                }
                 return;
             }
 
-            if (!Robot.rc.canAttack(r.getLocation()))
+            if (r.getType().isCatType()) {
+                MapLocation catLoc = getAttackableCatLocation(r.location);
+                if (catLoc == null)
+                    continue;
+                Debug.addIndicatorString(String.format("WE ATTACKIN A CAT AT (%d, %d)", catLoc.x, catLoc.y));
+            } else if (!Robot.rc.canAttack(r.getLocation()))
                 continue;
 
             target = compare(target, r);
+            if (target.equals(r) && r.getType().isCatType()) {
+                targetLoc = getAttackableCatLocation(r.location);
+            } else {
+                targetLoc = target.location;
+            }
         }
 
         if (target == null)
             return;
 
         if (Robot.rc.canTurn())
-            Robot.rc.turn(Robot.rc.getLocation().directionTo(target.getLocation()));
+            Robot.rc.turn(Robot.rc.getLocation().directionTo(targetLoc));
 
         if (target.getHealth() == Robot.rc.getHealth()) {
-            Robot.rc.attack(target.getLocation(), 1);
+            Robot.rc.attack(targetLoc, 1);
             return;
         }
-        Robot.rc.attack(target.getLocation());
+
+        if (!target.getType().isCatType() && myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
+            if (rawCheese >= TrapType.RAT_TRAP.buildCost && rawCheese < TrapType.RAT_TRAP.buildCost * 2 && Robot.rc.canPlaceRatTrap(targetLoc)) {
+                Robot.rc.placeRatTrap(targetLoc);
+            } else {
+                Robot.rc.attack(targetLoc, rawCheese);
+            }
+        } else {
+            Robot.rc.attack(targetLoc);
+        }
     }
 
     static RobotInfo compare(RobotInfo A, RobotInfo B) {
@@ -65,6 +96,25 @@ public class AttackManager {
                 return adj;
             }
         }
+        return null;
+    }
+
+    static MapLocation getAttackableCatLocation(MapLocation catLoc) {
+        if (Robot.rc.canAttack(catLoc))
+            return catLoc;
+
+        MapLocation newLoc = catLoc.add(Direction.NORTH);
+        if (Robot.rc.canAttack(newLoc))
+            return newLoc;
+
+        newLoc = catLoc.add(Direction.EAST);
+        if (Robot.rc.canAttack(newLoc))
+            return newLoc;
+
+        newLoc = catLoc.add(Direction.NORTHEAST);
+        if (Robot.rc.canAttack(newLoc))
+            return newLoc;
+
         return null;
     }
 }

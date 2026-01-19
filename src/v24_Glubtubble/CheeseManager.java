@@ -17,45 +17,44 @@ public class CheeseManager {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.NORTH);
+        l = BabyRat.closestRatKing.add(Direction.NORTH);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.NORTHEAST);
+        l = BabyRat.closestRatKing.add(Direction.NORTHEAST);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.EAST);
+        l = BabyRat.closestRatKing.add(Direction.EAST);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.SOUTHEAST);
+        l = BabyRat.closestRatKing.add(Direction.SOUTHEAST);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.SOUTH);
+        l = BabyRat.closestRatKing.add(Direction.SOUTH);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.SOUTHWEST);
+        l = BabyRat.closestRatKing.add(Direction.SOUTHWEST);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.WEST);
+        l = BabyRat.closestRatKing.add(Direction.WEST);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
             return;
         }
-        l = l.add(Direction.NORTHWEST);
+        l = BabyRat.closestRatKing.add(Direction.NORTHWEST);
         if (Robot.rc.canTransferCheese(l, amount)) {
             Robot.rc.transferCheese(l, amount);
-            return;
         }
     }
 

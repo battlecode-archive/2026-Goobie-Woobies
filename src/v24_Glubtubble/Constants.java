@@ -18,4 +18,6 @@ public class Constants {
     public final static int CHEESE_GLOBAL_RETURN_FLOOR = 10;
 
     public final static int CHEESE_MINE_BLACKLIST_COOLDOWN = (Robot.W + Robot.H) / 4;
+
+    public final static int USE_ALL_CHEESE_THRESHOLD = 20;
 }
