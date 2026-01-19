@@ -233,22 +233,24 @@ public class RatKing extends Robot {
 
     void trySetFormationRallyPoint() throws GameActionException {
         int ratKingsAlive = CommsArray.livingRatKingCount;
-        if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS)
-            return;
-        if (rc.getGlobalCheese() < 100)
-            return;
-        if (estimatedMinRats < 8)
-            return;
+        if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS
+            || rc.getGlobalCheese() < 100
+            || estimatedMinRats < 8
+            || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
 
-        if (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND) {
             if (CommsArray.readFormationRallyPoint() != null)
                 CommsArray.clearFormationRallyPoint();
             return;
         }
 
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
-        if (currentRally != null)
-            return;
+        if (currentRally != null) {
+            if (rc.canSenseRobotAtLocation(currentRally) && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+                CommsArray.clearFormationRallyPoint();
+            } else {
+                return;
+            }
+        }
 
         int myHealth = rc.getHealth();
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
