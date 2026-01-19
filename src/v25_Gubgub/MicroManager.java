@@ -39,8 +39,11 @@ public class MicroManager {
         }
 
         Debug.addIndicatorString("best micro: " + bestMicro.dir);
-        if (bestMicro.dir == Direction.CENTER)
-            return true;
+        if (bestMicro.dir == Direction.CENTER) {
+            MapLocation myLoc = Robot.rc.getLocation();
+            Direction myDir = Robot.rc.getDirection();
+            return Robot.rc.sensePassability(myLoc.add(myDir)) || Robot.rc.sensePassability(myLoc.add(myDir.rotateLeft())) || Robot.rc.sensePassability(myLoc.add(myDir.rotateRight()));
+        }
 
         if (rc.canMove(bestMicro.dir)) {
             rc.move(bestMicro.dir);

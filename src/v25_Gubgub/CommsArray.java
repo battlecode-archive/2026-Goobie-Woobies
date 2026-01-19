@@ -168,15 +168,18 @@ public class CommsArray {
         return flippedAliveBit;
     }
 
-    public static int countLivingRatKings() throws GameActionException {
-        int count = 0;
+    public static void updateLivingRatKings() throws GameActionException {
+        livingRatKingCount = 0;
+        Debug.addIndicatorString("KL");
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
             MapLocation loc = readRatKingLoc(i);
             if (loc != null) {
-                count++;
+                Debug.addIndicatorString(loc.x + "," + loc.y);
+                livingRatKingCount++;
+            } else {
+                Debug.addIndicatorString("NIL");
             }
         }
-        return count;
     }
 
     public static boolean isRatKingAlive(int index) throws GameActionException {

@@ -67,6 +67,7 @@ public abstract class Robot {
         Debug.printBytecode("BEFORE REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
         CommsArray.checkForRewriteAndResetPointer();
         Debug.printBytecode("AFTER REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
+        CommsArray.updateLivingRatKings();
 
         if (rc.getType().isRatKingType()) {
             if (CommsArray.isCheeseMinesInitialized()) {

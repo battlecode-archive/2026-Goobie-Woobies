@@ -232,7 +232,7 @@ public class RatKing extends Robot {
     }
 
     void trySetFormationRallyPoint() throws GameActionException {
-        int ratKingsAlive = CommsArray.countLivingRatKings();
+        int ratKingsAlive = CommsArray.livingRatKingCount;
         if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS)
             return;
         if (rc.getGlobalCheese() < 100)
