@@ -2,21 +2,6 @@ package v27_MrDenmark;
 
 import battlecode.common.*;
 
-// public class MovementManager {
-//     static boolean canMove(Direction dir) {
-//         if (!Robot.rc.canMove(dir))
-//             return false;
-//         return true;
-//     }
-//
-//     static void move(Direction dir) throws GameActionException {
-//         if (dir == Direction.CENTER)
-//             return;
-//         if (Robot.rc.canTurn() && dir != Robot.rc.getDirection())
-//             Robot.rc.turn(dir);
-//         Robot.rc.move(dir);
-//     }
-// }
 public class MovementManager {
     static final int PASSABLE = 0;
     static final int DIG_PASSABLE = 1;

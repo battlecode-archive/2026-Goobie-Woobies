@@ -33,6 +33,7 @@ public class CarryManager {
 
         if (attemptThrow(enemy))
             return;
+
     }
 
     static boolean attemptThrow(MapLocation loc) throws GameActionException {
@@ -57,8 +58,8 @@ public class CarryManager {
                 return false;
         }
 
-        // idk if this actually helps
-        moveAway(me, loc);
+        if (Robot.rc.canMove(dir.opposite()) && me.isAdjacentTo(loc))
+            Robot.rc.move(dir.opposite());
 
         if (Robot.rc.canThrowRat()) {
             Robot.rc.throwRat();
@@ -89,7 +90,7 @@ public class CarryManager {
     static MapLocation findWall(MapLocation me) throws GameActionException {
         MapLocation wall = MapData.getClosestWall(me);
         Debug.addIndicatorString("closest wall: " + wall);
-        if (wall != null && me.distanceSquaredTo(wall) > GameConstants.ATTACK_DISTANCE_SQUARED)
+        if (wall != null)
             return wall;
 
         MapInfo[] infos = Robot.rc.senseNearbyMapInfos(Robot.visionRadiusSquared);
@@ -148,12 +149,6 @@ public class CarryManager {
         pickupRound = Robot.rc.getRoundNum();
     }
 
-    static void moveAway(MapLocation me, MapLocation loc) throws GameActionException {
-        if (me.distanceSquaredTo(loc) > GameConstants.ATTACK_DISTANCE_SQUARED)
-            return;
-        Pathfinding.moveTo(me.add(loc.directionTo(me)).add(loc.directionTo(me)).add(loc.directionTo(me)));
-    }
-
     static RobotInfo compare(RobotInfo A, RobotInfo B) {
         if (A == null)
             return B;
@@ -163,7 +158,7 @@ public class CarryManager {
             return A;
         if (B.getCarryingRobot() != null && B.getCarryingRobot().getTeam() == Robot.team)
             return B;
-        if (A.getHealth() < B.getHealth())
+        if (A.getHealth() > B.getHealth())
             return A;
         return B;
     }

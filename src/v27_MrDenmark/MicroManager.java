@@ -20,7 +20,7 @@ public class MicroManager {
     }
 
     static boolean doMicro() throws GameActionException {
-        if (!rc.isMovementReady())
+        if (!rc.isMovementReady() || Robot.rc.getCarrying() != null)
             return false;
 
         RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
@@ -42,7 +42,9 @@ public class MicroManager {
         if (bestMicro.dir == Direction.CENTER) {
             MapLocation myLoc = Robot.rc.getLocation();
             Direction myDir = Robot.rc.getDirection();
-            return Robot.rc.sensePassability(myLoc.add(myDir)) || Robot.rc.sensePassability(myLoc.add(myDir.rotateLeft())) || Robot.rc.sensePassability(myLoc.add(myDir.rotateRight()));
+            return Robot.rc.sensePassability(myLoc.add(myDir))
+                    || Robot.rc.sensePassability(myLoc.add(myDir.rotateLeft()))
+                    || Robot.rc.sensePassability(myLoc.add(myDir.rotateRight()));
         }
 
         if (rc.canMove(bestMicro.dir)) {
@@ -97,7 +99,6 @@ public class MicroManager {
         int minDistToEnemy = Constants.INF;
         boolean catInRange = false;
         int enemiesInRange = 0;
-        int enemiesMoreHealth = 0;
         int enemiesInMoveRange = 0;
         int alliesDist2 = 1 + CommsSqueak.allies2;
         int alliesDist5 = 1 + CommsSqueak.allies5;
@@ -122,8 +123,6 @@ public class MicroManager {
                 if (r.getType().isCatType())
                     catInRange = true;
             }
-            if (r.getHealth() > rc.getHealth() && !r.getType().isCatType())
-                ++enemiesMoreHealth;
         }
 
         void updateAlly(RobotInfo r) {
@@ -137,8 +136,6 @@ public class MicroManager {
         int safe() {
             if (!canMove)
                 return -1;
-            if (enemiesMoreHealth > 1 && alliesDist2 <= 1)
-                return 0;
             if (alliesDist2 <= 1 && enemiesInRange > 1)
                 return 0;
             if (enemiesInRange > 2)

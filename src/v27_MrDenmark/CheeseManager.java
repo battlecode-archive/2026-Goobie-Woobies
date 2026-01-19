@@ -59,11 +59,8 @@ public class CheeseManager {
     }
 
     static void tryGrabCheese() throws GameActionException {
-        if (Robot.rc.getType().isRatKingType() && Robot.rc.getGlobalCheese() >= Constants.RAT_KING_NEED_CHEESE_THRESHOLD) {
-            if (Robot.rc.canPickUpCheese(Robot.rc.getLocation()))
-                Robot.rc.pickUpCheese(Robot.rc.getLocation());
+        if (Robot.rc.getType().isRatKingType() && Robot.rc.getGlobalCheese() > Constants.RAT_KING_NEED_CHEESE_THRESHOLD)
             return;
-        }
 
         MapInfo[] infos = Robot.rc.senseNearbyMapInfos(GameConstants.CHEESE_PICK_UP_RADIUS_SQUARED);
         for (MapInfo info : infos) {

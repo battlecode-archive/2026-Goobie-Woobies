@@ -348,6 +348,8 @@ public class MapData {
     }
 
     public static boolean isPassable(MapLocation loc) {
+        if (loc == null)
+            return false;
         return !isWall(loc) && !isDirt(loc);
     }
 

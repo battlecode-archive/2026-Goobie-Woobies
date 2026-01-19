@@ -44,6 +44,8 @@ public abstract class Robot {
 
     public Integer spawnerRatKingIndex = null;
 
+    static boolean right;
+
     Robot(RobotController rc) throws GameActionException {
         Robot.rc = rc;
         ID = rc.getID();
@@ -54,10 +56,10 @@ public abstract class Robot {
         visionRadiusSquared = rc.getType().visionConeRadiusSquared;
         visionAngle = rc.getType().getVisionAngle();
         centerLoc = new MapLocation(W / 2, H / 2);
+        right = rc.getID() % 2 == 0;
 
         Debug.printBytecode("BEFORE INIT", Debug.CHECK_BYTECODE_ID);
         MapData.init();
-        Pathfinding.init();
         CommsArray.init();
         Debug.printBytecode("AFTER INIT", Debug.CHECK_BYTECODE_ID);
     }

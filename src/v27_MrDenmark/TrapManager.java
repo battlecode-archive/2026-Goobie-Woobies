@@ -60,6 +60,9 @@ public class TrapManager {
     }
 
     public static boolean fuzzyPlaceCatTrap(MapLocation loc) throws GameActionException {
+        if (!Robot.rc.isCooperation())
+            return false;
+
         MapLocation tryLoc;
         for (Direction dir : directions) {
             tryLoc = loc.add(dir);

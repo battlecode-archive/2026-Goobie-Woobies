@@ -59,7 +59,9 @@ public class RatKing extends Robot {
         trySpawn();
         AttackManager.attack();
         CheeseManager.tryGrabCheese();
+        tryDig();
         move();
+        tryDig();
     }
 
     @Override
@@ -96,13 +98,13 @@ public class RatKing extends Robot {
             return;
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
-        Pathfinding.moveTo(target);
+        BugNav.moveTo(target);
     }
 
     MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
 
-        if(Robot.rc.getGlobalCheese() < Constants.RAT_KING_NEED_CHEESE_THRESHOLD) {
+        if (Robot.rc.getGlobalCheese() < Constants.RAT_KING_NEED_CHEESE_THRESHOLD) {
             target = CheeseManager.findNearestCheese();
             if (target != null)
                 return target;
@@ -158,8 +160,8 @@ public class RatKing extends Robot {
         RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared);
         for (RobotInfo r : robots) {
             if (r.getType() != UnitType.CAT)
-                continue;
-            cat = r.getLocation();
+                // continue;
+                cat = r.getLocation();
             break;
         }
         if (cat == null)
@@ -170,7 +172,7 @@ public class RatKing extends Robot {
         if (rc.canPlaceDirt(dirt))
             rc.placeDirt(dirt);
 
-        Pathfinding.moveTo(rc.getLocation().add(dir.opposite()).add(dir.opposite()).add(dir.opposite()));
+        BugNav.moveTo(rc.getLocation().add(dir.opposite()).add(dir.opposite()).add(dir.opposite()));
     }
 
     private void checkOtherRatKingsForDeath() throws GameActionException {
@@ -240,9 +242,10 @@ public class RatKing extends Robot {
     void trySetFormationRallyPoint() throws GameActionException {
         int ratKingsAlive = CommsArray.livingRatKingCount;
         if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS
-            || rc.getGlobalCheese() < 100
-            || estimatedMinRats < 8
-            || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
+                || rc.getGlobalCheese() < 500
+                || estimatedMinRats < 8
+                || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
+                        && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
 
             if (CommsArray.readFormationRallyPoint() != null)
                 CommsArray.clearFormationRallyPoint();
@@ -251,7 +254,8 @@ public class RatKing extends Robot {
 
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) {
-            if (rc.canSenseRobotAtLocation(currentRally) && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+            if (rc.canSenseRobotAtLocation(currentRally)
+                    && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
                 CommsArray.clearFormationRallyPoint();
             } else {
                 return;
@@ -306,26 +310,26 @@ public class RatKing extends Robot {
         return enemyCenter.directionTo(myLoc);
     }
 
-    // private void pickUpNearbyCheese() throws GameActionException {
-    // MapLocation myLoc = rc.getLocation();
-    //
-    // // Scan all tiles in vision for cheese
-    // for (MapInfo info : MapData.getMapInfos()) {
-    // if (info.getCheeseAmount() > 0) {
-    // MapLocation cheeseLoc = info.getMapLocation();
-    //
-    // // Rat King is 3x3, so check if cheese is within pickup range
-    // int dx = Math.abs(cheeseLoc.x - myLoc.x);
-    // int dy = Math.abs(cheeseLoc.y - myLoc.y);
-    //
-    // // Can pick up if within reach (adjacent to our 3x3 body)
-    // if (dx <= 2 && dy <= 2) {
-    // // Pick up ALL cheese at this location (no cooldown!)
-    // while (rc.canPickUpCheese(cheeseLoc)) {
-    // rc.pickUpCheese(cheeseLoc);
-    // }
-    // }
-    // }
-    // }
-    // }
+    void tryDig() throws GameActionException {
+        Direction dir = Robot.rc.getDirection();
+        MapLocation me = Robot.rc.getLocation();
+        MapLocation front = me.add(dir);
+        MapLocation frontFront = front.add(dir);
+        MapLocation frontLeft = front.add(dir.rotateLeft());
+        MapLocation frontRight = front.add(dir.rotateRight());
+
+        if (Robot.rc.canRemoveDirt(frontFront)) {
+            Robot.rc.removeDirt(frontFront);
+            return;
+        }
+
+        if (Robot.rc.canRemoveDirt(frontLeft)) {
+            Robot.rc.removeDirt(frontLeft);
+            return;
+        }
+
+        if (Robot.rc.canRemoveDirt(frontRight)) {
+            Robot.rc.removeDirt(frontRight);
+        }
+    }
 }
