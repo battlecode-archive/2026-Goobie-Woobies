@@ -20,8 +20,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -72,8 +72,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 2000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -84,11 +84,11 @@ public class RatKing extends Robot {
 
         Debug.addIndicatorString("[Rats S: " + spawnedRats + "|" + cheeseSpentSpawning + "]");
 
-        // SymmetryManager.checkSym();
-
-        if (turnCount > 0) {
+        if (turnCount > 1) {
             checkOtherRatKingsForDeath();
         }
+
+        // SymmetryManager.checkSym();
     }
 
     void move() throws GameActionException {
@@ -102,7 +102,7 @@ public class RatKing extends Robot {
     MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
 
-        if(Robot.rc.getGlobalCheese() < Constants.RAT_KING_NEED_CHEESE_THRESHOLD) {
+        if (Robot.rc.getGlobalCheese() < Constants.RAT_KING_NEED_CHEESE_THRESHOLD) {
             target = CheeseManager.findNearestCheese();
             if (target != null)
                 return target;
@@ -262,7 +262,7 @@ public class RatKing extends Robot {
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
 
         if (!(myHealth < Constants.RAT_KING_HURT_HP && !spawnedRatKing) && !ballin
-                && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
+            && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
             return;
 
         MapLocation myLoc = rc.getLocation();

@@ -27,12 +27,19 @@ public class CarryManager {
         if (attemptThrow(loc))
             return;
 
-        loc = findWall(me);
-        if (attemptThrow(loc))
-            return;
+//        loc = findWall(me);
+//        if (attemptThrow(loc))
+//            return;
+//
+//        if (attemptThrow(enemy)) {
+//        }
 
         if (attemptThrow(enemy))
             return;
+
+        loc = findWall(me);
+        if (attemptThrow(loc)) {
+        }
     }
 
     static boolean attemptThrow(MapLocation loc) throws GameActionException {
@@ -176,10 +183,7 @@ public class CarryManager {
             return true;
         if (dy == 0)
             return true;
-        if (Math.abs(dx) == Math.abs(dy))
-            return true;
-
-        return false;
+        return Math.abs(dx) == Math.abs(dy);
     }
 
     static boolean isAlignedRatKing(MapLocation me, MapLocation center) {

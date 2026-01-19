@@ -66,7 +66,8 @@ public class AttackManager {
         }
 
         if (!target.getType().isCatType() && myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
-            if (rawCheese < TrapType.RAT_TRAP.buildCost || rawCheese >= TrapType.RAT_TRAP.buildCost * 2 || !TrapManager.fuzzyPlaceRatTrap(targetLoc))
+//            if (rawCheese < TrapType.RAT_TRAP.buildCost || rawCheese >= TrapType.RAT_TRAP.buildCost * 2 || !TrapManager.fuzzyPlaceRatTrap(targetLoc))
+            if (!(rawCheese >= TrapType.RAT_TRAP.buildCost && TrapManager.fuzzyPlaceRatTrap(targetLoc)))
                 Robot.rc.attack(targetLoc, rawCheese);
         } else if (!target.getType().isCatType() || !TrapManager.fuzzyPlaceCatTrap(targetLoc))
             Robot.rc.attack(targetLoc);
