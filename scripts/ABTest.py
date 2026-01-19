@@ -5,6 +5,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 from argparse import ArgumentParser
 from collections import Counter
 from dataclasses import dataclass, field
@@ -253,26 +254,70 @@ def run_match(state: State, map: str, reverse: bool) -> None:
     state.print()
 
 
+def normalize_player_name(player_input: str) -> str:
+    """Extract player name from either a path or a direct name."""
+    # If it looks like a path (contains path separators), extract the directory name
+    if "/" in player_input or "\\" in player_input:
+        # Remove trailing separators and get the last component
+        path = Path(player_input.rstrip("/\\"))
+        return path.name
+    # Otherwise, treat it as a direct player name
+    return player_input
+
+
 def main() -> None:
     parser = ArgumentParser(description="Compare the performance of two players.")
-    parser.add_argument("player1", type=str, help="name of the first player")
-    parser.add_argument("player2", type=str, help="name of the second player")
+    parser.add_argument("player1", type=str, help="name or path of the first player")
+    parser.add_argument("player2", type=str, help="name or path of the second player")
+    parser.add_argument("--bc_maps", action="store_true", help="include default and sprint_1 maps")
+    parser.add_argument("--com_maps", action="store_true", help="include only community maps")
 
     args = parser.parse_args()
+    
+    # Normalize player names (extract from paths if needed)
+    player1 = normalize_player_name(args.player1)
+    player2 = normalize_player_name(args.player2)
 
     # build_proc = subprocess.run([str(Path(__file__).parent.parent / "gradlew"), "build", "-x", "checkForUpdates"])
     # if build_proc.returncode != 0:
     #     sys.exit(build_proc.returncode)
 
-    maps = [
-        # Default
+    # maps = [
+    #     # Default
+    #     "DefaultSmall",
+    #     "DefaultMedium",
+    #     "DefaultLarge",
+    #     "cheeseguardians",
+    #     "evileye",
+
+    #     # Sprint 1
+    #     "cheesefarm",
+    #     "rift",
+    #     "ZeroDay",
+    #     "pipes",
+    #     "Nofreecheese",
+    #     "wallsofparadis",
+    #     "dirtpassageway",
+    #     "trapped",
+    #     "Meow",
+    #     "arrows",
+    #     "starvation",
+    #     "keepout",
+    #     "dirtfulcat",
+    #     "popthecork",
+    #     "sittingducks",
+    #     "thunderdome",
+    # ]
+    
+    default_maps = [
         "DefaultSmall",
         "DefaultMedium",
         "DefaultLarge",
+    ]
+    
+    sprint1_maps = [
         "cheeseguardians",
         "evileye",
-
-        # Sprint 1
         "cheesefarm",
         "rift",
         "ZeroDay",
@@ -290,11 +335,28 @@ def main() -> None:
         "sittingducks",
         "thunderdome",
     ]
+    
+    # Get all map files from maps directory and extract map names (without .map26 extension)
+    maps_dir = Path(__file__).parent.parent / "maps"
+    all_map_files = [f.stem for f in maps_dir.glob("*.map26")]
+    
+    # Community maps are all maps that aren't in default or sprint1
+    bc_maps_set = set(default_maps + sprint1_maps)
+    community_maps = [m for m in all_map_files if m not in bc_maps_set]
+    
+    # Determine which maps to use based on CLI arguments
+    if args.com_maps:
+        maps = community_maps
+    elif args.bc_maps:
+        maps = default_maps + sprint1_maps
+    else:
+        # Default: include all maps
+        maps = default_maps + sprint1_maps + community_maps
 
     console = Console(highlight=False)
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
-    state = State(args.player1, args.player2, maps, [], console, timestamp)
+    state = State(player1, player2, maps, [], console, timestamp)
     state.print()
 
     matches = []
@@ -302,8 +364,39 @@ def main() -> None:
         for reverse in [False, True]:
             matches.append((state, map, reverse))
 
+    start_time = time.time()
     with ThreadPool(NUM_THREADS) as pool:
         pool.starmap(run_match, matches)
+    end_time = time.time()
+    
+    # Calculate timing statistics
+    elapsed_time = end_time - start_time
+    num_matches = len(matches)
+    avg_time_per_match = elapsed_time / num_matches if num_matches > 0 else 0
+    
+    # Format time nicely
+    def format_time(seconds: float) -> str:
+        if seconds < 60:
+            return f"{seconds:.2f}s"
+        elif seconds < 3600:
+            minutes = int(seconds // 60)
+            secs = seconds % 60
+            return f"{minutes}m {secs:.2f}s"
+        else:
+            hours = int(seconds // 3600)
+            minutes = int((seconds % 3600) // 60)
+            secs = seconds % 60
+            return f"{hours}h {minutes}m {secs:.2f}s"
+    
+    # Print timing information
+    console.print()
+    timing_table = Table(title="Timing Statistics", show_header=True, header_style="bold")
+    timing_table.add_column("Metric", style="bold")
+    timing_table.add_column("Value", justify="right")
+    timing_table.add_row("Total matches", str(num_matches))
+    timing_table.add_row("Total elapsed time", format_time(elapsed_time))
+    timing_table.add_row("Average time per match", format_time(avg_time_per_match))
+    console.print(timing_table)
 
 
 if __name__ == "__main__":
