@@ -153,10 +153,12 @@ public class CommsArray {
         MapLocation myLoc = Robot.rc.getLocation();
         int bitOffset = ratKingIndex * RAT_KING_LOCATION_BITS;
         int combined = readBits(bitOffset, RAT_KING_LOCATION_BITS);
-        int flippedAliveBit = prevAliveBit;
+        int flippedAliveBit;
         if (prevAliveBit == -1) {
             int currentAliveBit = combined & RAT_KING_ALIVE_BIT;
             flippedAliveBit = currentAliveBit ^ 1;
+        } else {
+            flippedAliveBit = prevAliveBit ^ 1;
         }
 
         int encodedLoc = Util.locationToInt(myLoc);
