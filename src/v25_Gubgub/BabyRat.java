@@ -430,8 +430,6 @@ public class BabyRat extends Robot {
 
     void tryFormRatKing() throws GameActionException {
         Debug.addIndicatorString("Living Kings: " + CommsArray.livingRatKingCount);
-        if (CommsArray.livingRatKingCount >= 2)
-            return;
         MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
         if (rallyPoint == null) {
             return;

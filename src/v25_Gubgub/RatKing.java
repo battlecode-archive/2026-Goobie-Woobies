@@ -239,6 +239,7 @@ public class RatKing extends Robot {
             return;
         if (estimatedMinRats < 8)
             return;
+
         if (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND) {
             if (CommsArray.readFormationRallyPoint() != null)
                 CommsArray.clearFormationRallyPoint();
