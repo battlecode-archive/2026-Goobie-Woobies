@@ -20,8 +20,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -74,8 +74,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 2000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -135,6 +135,10 @@ public class RatKing extends Robot {
         if (estimatedMaxRats > maxRats)
             return;
         SpawnManager.spawn();
+
+        // TODO: if we still have action cooldown, then spawn FAILED, and we need to:
+        //  - Try spawn on every single spawnable tile
+        //  - If that fails, then SURELY blocked by dirt, so clear a dirt (any works, maybe just closest to center idk)
     }
 
     int getMaxRatsForCheese(int globalCheese) {
@@ -242,10 +246,10 @@ public class RatKing extends Robot {
     void trySetFormationRallyPoint() throws GameActionException {
         int ratKingsAlive = CommsArray.livingRatKingCount;
         if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS
-                || rc.getGlobalCheese() < 100
-                || estimatedMinRats < 8
-                || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
-                        && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
+            || rc.getGlobalCheese() < 100
+            || estimatedMinRats < 8
+            || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
+            && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
 
             if (CommsArray.readFormationRallyPoint() != null)
                 CommsArray.clearFormationRallyPoint();
@@ -255,7 +259,7 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) {
             if (rc.canSenseRobotAtLocation(currentRally)
-                    && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+                && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
                 CommsArray.clearFormationRallyPoint();
             } else {
                 return;
@@ -266,7 +270,7 @@ public class RatKing extends Robot {
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
 
         if (!(myHealth < Constants.RAT_KING_HURT_HP && !spawnedRatKing) && !ballin
-                && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
+            && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
             return;
 
         MapLocation myLoc = rc.getLocation();

@@ -1,7 +1,7 @@
 package v31_GoopeyDaMenace;
 
 import battlecode.common.*;
-import v31_GoopeyDaMenace.Fast.FastIntSet;
+import v31_GoopeyDaMenace.Fast.*;
 
 /**
  * Squeak Layout:
@@ -27,6 +27,7 @@ public class CommsSqueak {
     static int allies5;
     static FastIntSet processedSqueaks = new FastIntSet();
     static FastIntSet combatSqueaks = new FastIntSet();
+    static FastIterableLocSet enemies = new FastIterableLocSet();
 
     public static boolean trySqueak(int data) throws GameActionException {
         return Robot.rc.squeak(data);
@@ -59,7 +60,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[]{loc1, loc2};
+        return new int[] { loc1, loc2 };
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -164,7 +165,7 @@ public class CommsSqueak {
 
     public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0; ) {
+        for (int i = squeaks.length; --i >= 0;) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
@@ -224,6 +225,8 @@ public class CommsSqueak {
                 MapLocation enemyLoc = Util.intToLocation(loc1);
                 if (enemyLoc != null) {
                     Robot.helpTarget = enemyLoc;
+                    if (!enemies.contains(enemyLoc) && !Robot.rc.canSenseLocation(enemyLoc))
+                        enemies.add(enemyLoc);
                 }
             }
             // Don't process loc1/loc2 as POI locations for combat squeaks

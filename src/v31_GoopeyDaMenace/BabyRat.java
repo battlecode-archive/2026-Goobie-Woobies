@@ -36,6 +36,7 @@ public class BabyRat extends Robot {
         if (turnCount > 0) {
             CommsArray.syncSymmetryFromGlobalArray();
             CommsSqueak.purgeKingBuffersAtStartOfTurn();
+            CommsSqueak.enemies.clear();
             CommsSqueak.readSqueaks();
         }
         Debug.printBytecode("AFTER COMMS", Debug.CHECK_BYTECODE_ID);

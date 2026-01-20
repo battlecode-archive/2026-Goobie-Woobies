@@ -165,10 +165,15 @@ public class Explore {
     // }
 
     static boolean shouldExploitOverExplore() throws GameActionException {
-        // TODO: figure out a smarter condition
-        // return CommsArray.isSymmetryGloballyKnown() && Robot.rc.getRoundNum() > 100;
-        return targetsExplored > 0 && Robot.rc.getRoundNum() > (Robot.W + Robot.H) * 0.75
-                && MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+        boolean exploredEnoughTargets = targetsExplored > 0;
+        boolean notTooEarlyToExploit = Robot.rc.getRoundNum() > (Robot.W + Robot.H) * 0.75;
+//        boolean tooLateToExplore = Robot.rc.getRoundNum() > 200 + ((Robot.W + Robot.H) * 7);
+//        boolean tooLateToExplore = Robot.rc.getRoundNum() > 1000 + (Robot.W + Robot.H) * 2;
+        boolean haveCheeseMineToExploit = MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+
+        boolean res = notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit;
+        Debug.addIndicatorString("Exploit? " + (notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit));
+        return res;
     }
 
     static boolean movingOutOfMap(Direction dir) {

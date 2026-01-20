@@ -56,7 +56,7 @@ public class MapData {
 
                 // Populate friendly/enemy sided structures if symmetry is known globally
                 if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isCheeseMinesRewritten()) {
                     CommsArray.addToSidedCheeseMines(loc);
                     if (symLoc != null) {
                         CommsArray.addToSidedCheeseMines(symLoc);
@@ -71,7 +71,7 @@ public class MapData {
                 // Rat king writes to shared array
                 if (Robot.rc.getType().isRatKingType()) {
                     if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                            && !CommsArray.isCheeseMinesRewritten()) {
+                        && !CommsArray.isCheeseMinesRewritten()) {
                         if (symLoc != null) {
                             if (!CommsArray.isLocationInSharedArray(loc)) {
                                 CommsArray.writeCheeseMineToSharedArray(loc);
@@ -132,7 +132,7 @@ public class MapData {
         // Bounds check to prevent ArrayIndexOutOfBoundsException
         if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
             Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + map.length + "x"
-                    + (map.length > 0 ? map[0].length : 0) + ")");
+                + (map.length > 0 ? map[0].length : 0) + ")");
             return;
         }
 
@@ -274,12 +274,12 @@ public class MapData {
             }
         }
 
-        if (closest != null) {
-            if (!hasCheeseMine(closest)) {
-                Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
-                        + " but hasCheeseMine() returns false!");
-            }
-        }
+//        if (closest != null) {
+//            if (!hasCheeseMine(closest)) {
+//                Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
+//                        + " but hasCheeseMine() returns false!");
+//            }
+//        }
 
         return closest;
     }
@@ -378,17 +378,17 @@ public class MapData {
         }
 
         if (x + 1 < Robot.W && y - 1 >= 0 &&
-                (map[x + 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            (map[x + 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x + 1, y - 1);
             bestDist = 1;
         }
         if (x + 2 < Robot.W && y - 2 >= 0 &&
-                (map[x + 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            (map[x + 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x + 2, y - 2);
             bestDist = 2;
         }
         if (x + 3 < Robot.W && y - 3 >= 0 &&
-                (map[x + 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            (map[x + 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x + 3, y - 3);
             bestDist = 3;
         }
@@ -407,17 +407,17 @@ public class MapData {
         }
 
         if (x + 1 < Robot.W && y + 1 < Robot.H &&
-                (map[x + 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            (map[x + 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x + 1, y + 1);
             bestDist = 1;
         }
         if (x + 2 < Robot.W && y + 2 < Robot.H &&
-                (map[x + 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            (map[x + 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x + 2, y + 2);
             bestDist = 2;
         }
         if (x + 3 < Robot.W && y + 3 < Robot.H &&
-                (map[x + 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            (map[x + 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x + 3, y + 3);
             bestDist = 3;
         }
@@ -436,17 +436,17 @@ public class MapData {
         }
 
         if (x - 1 >= 0 && y + 1 < Robot.H &&
-                (map[x - 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            (map[x - 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x - 1, y + 1);
             bestDist = 1;
         }
         if (x - 2 >= 0 && y + 2 < Robot.H &&
-                (map[x - 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            (map[x - 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x - 2, y + 2);
             bestDist = 2;
         }
         if (x - 3 >= 0 && y + 3 < Robot.H &&
-                (map[x - 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            (map[x - 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x - 3, y + 3);
             bestDist = 3;
         }
@@ -465,17 +465,17 @@ public class MapData {
         }
 
         if (x - 1 >= 0 && y - 1 >= 0 &&
-                (map[x - 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+            (map[x - 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x - 1, y - 1);
             bestDist = 1;
         }
         if (x - 2 >= 0 && y - 2 >= 0 &&
-                (map[x - 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+            (map[x - 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x - 2, y - 2);
             bestDist = 2;
         }
         if (x - 3 >= 0 && y - 3 >= 0 &&
-                (map[x - 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+            (map[x - 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x - 3, y - 3);
             bestDist = 3;
         }
