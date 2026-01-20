@@ -179,13 +179,10 @@ public class MapData {
 
         MapLocation[] kings = CommsArray.getRatKings();
 
+        MapLocation closest = null;
+        int minDist = Constants.INF;
+
         knownCheeseMines.updateIterable();
-
-        // MIDDLE CONTROL: For rally points, prefer mines closer to center
-        MapLocation center = Robot.centerLoc;
-        MapLocation best = null;
-        int bestScore = Integer.MIN_VALUE;
-
         for (int i = 0; i < knownCheeseMines.size; i++) {
             MapLocation mineLoc = knownCheeseMines.locs[i];
             if (mineLoc == null)
@@ -194,18 +191,14 @@ public class MapData {
             if (hasRatKing(mineLoc, kings))
                 continue;
 
-            int distFromUs = Util.chebyshevDistanceTo(from, mineLoc);
-            int distToCenter = Util.chebyshevDistanceTo(mineLoc, center);
-
-            int score = -distToCenter * 3 - distFromUs;
-
-            if (score > bestScore) {
-                bestScore = score;
-                best = mineLoc;
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
             }
         }
 
-        return best;
+        return closest;
     }
 
     static boolean hasRatKing(MapLocation mine, MapLocation[] kings) {
