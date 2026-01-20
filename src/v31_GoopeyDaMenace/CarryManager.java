@@ -8,7 +8,7 @@ public class CarryManager {
     static MapLocation enemy;
 
     static void tryThrow() throws GameActionException {
-        if (Robot.rc.getCarrying() == null)
+        if (Robot.rc.getCarrying() == null || !Robot.rc.isActionReady())
             return;
 
         MapLocation me = Robot.rc.getLocation();
@@ -20,25 +20,45 @@ public class CarryManager {
 
         updateEnemy(me);
 
-        if (attemptThrow(ratKing))
+        MapLocation target = chooseThrowTarget(me);
+        if (target == null)
             return;
+        attemptThrow(target);
+    }
 
-        MapLocation loc = getCat();
-        if (attemptThrow(loc))
-            return;
+    static MapLocation chooseThrowTarget(MapLocation me) throws GameActionException {
+        if (ratKing != null) {
+            Debug.addIndicatorString("Throw Target: RAT KING at " + ratKing);
+            return ratKing;
+        }
 
-        // loc = findWall(me);
-        // if (attemptThrow(loc))
-        // return;
-        //
-        // if (attemptThrow(enemy)) {
-        // }
+        MapLocation cat = getCat();
+        if (cat != null) {
+            Debug.addIndicatorString("Throw Target: CAT at " + cat);
+            return cat;
+        }
 
-        if (attemptThrow(enemy))
-            return;
+        MapLocation wall = findWall(me);
 
-        loc = findWall(me);
-        if (attemptThrow(loc)) {
+        if (enemy == null) {
+            Debug.addIndicatorString("Throw Target: WALL at " + wall + " (no enemy)");
+            return wall;
+        }
+
+        if (wall == null) {
+            Debug.addIndicatorString("Throw Target: ENEMY at " + enemy + " (no wall)");
+            return enemy;
+        }
+
+        int d1 = me.distanceSquaredTo(enemy);
+        int d2 = me.distanceSquaredTo(wall);
+
+        if (d1 <= d2) {
+            Debug.addIndicatorString("Throw Target: ENEMY at " + enemy + " (closer than wall)");
+            return enemy;
+        } else {
+            Debug.addIndicatorString("Throw Target: WALL at " + wall + " (closer than enemy)");
+            return wall;
         }
     }
 
@@ -47,90 +67,36 @@ public class CarryManager {
             return false;
 
         MapLocation me = Robot.rc.getLocation();
-        if (loc.equals(ratKing)) {
-            if (!isAlignedRatKing(me, loc))
-                return false;
-        } else {
-            if (!isAligned(me, loc))
-                return false;
-        }
-
         Direction dir = me.directionTo(loc);
 
-        if (dir != Robot.rc.getDirection()) {
-            if (Robot.rc.canTurn(dir))
-                Robot.rc.turn(dir);
-            else
+        boolean aligned = loc.equals(ratKing)
+                ? isAlignedRatKing(me, loc)
+                : isAligned(me, loc);
+
+        if (!aligned) {
+            if (!Robot.rc.canTurn())
                 return false;
+            Robot.rc.turn(dir);
         }
 
-        if (Robot.rc.canMove(dir.opposite()) && me.isAdjacentTo(loc))
-            Robot.rc.move(dir.opposite());
-
-        if (Robot.rc.canThrowRat()) {
-            Robot.rc.throwRat();
-            return true;
+        if (Robot.rc.getDirection() != dir) {
+            if (!Robot.rc.canTurn(dir))
+                return false;
+            Robot.rc.turn(dir);
         }
 
-        return false;
-    }
-
-    static void updateEnemy(MapLocation me) throws GameActionException {
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
-
-        for (RobotInfo r : robots) {
-            MapLocation loc = r.getLocation();
-
-            if (r.getType().isRatKingType()) {
-                ratKing = loc;
-                continue;
-            }
-
-            if (me.distanceSquaredTo(loc) <= GameConstants.ATTACK_DISTANCE_SQUARED)
-                continue;
-
-            enemy = loc;
-        }
-    }
-
-    static MapLocation findWall(MapLocation me) throws GameActionException {
-        MapLocation wall = MapData.getClosestWall(me);
-        Debug.addIndicatorString("closest wall: " + wall);
-        if (wall != null && me.distanceSquaredTo(wall) > GameConstants.ATTACK_DISTANCE_SQUARED)
-            return wall;
-
-        MapInfo[] infos = Robot.rc.senseNearbyMapInfos(Robot.visionRadiusSquared);
-
-        for (MapInfo info : infos) {
-            if (info.isPassable())
-                continue;
-
-            MapLocation loc = info.getMapLocation();
-            RobotInfo r = Robot.rc.senseRobotAtLocation(loc);
-
-            if (r != null && r.getTeam() == Robot.team)
-                continue;
-
-            if (me.distanceSquaredTo(loc) <= GameConstants.ATTACK_DISTANCE_SQUARED)
-                continue;
-
-            return loc;
+        if (me.isAdjacentTo(loc)) {
+            Direction d = dir.opposite();
+            if (!Robot.rc.canMove(d))
+                return false;
+            Robot.rc.move(d);
         }
 
-        return null;
-    }
+        if (!Robot.rc.canThrowRat())
+            return false;
 
-    static MapLocation getCat() throws GameActionException {
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
-
-        for (RobotInfo r : robots) {
-            if (!r.getType().isCatType())
-                continue;
-
-            return r.getLocation();
-        }
-
-        return null;
+        Robot.rc.throwRat();
+        return true;
     }
 
     static void tryPickup() throws GameActionException {
@@ -160,22 +126,82 @@ public class CarryManager {
             return B;
         if (B == null)
             return A;
-        if (A.getCarryingRobot() != null && A.getCarryingRobot().getTeam() == Robot.team)
+
+        if (A.getCarryingRobot() != null
+                && A.getCarryingRobot().getTeam() == Robot.team)
             return A;
-        if (B.getCarryingRobot() != null && B.getCarryingRobot().getTeam() == Robot.team)
+        if (B.getCarryingRobot() != null
+                && B.getCarryingRobot().getTeam() == Robot.team)
             return B;
+
         if (A.getHealth() < B.getHealth())
             return A;
         return B;
+    }
+
+    static void updateEnemy(MapLocation me) throws GameActionException {
+        enemy = null;
+        ratKing = null;
+
+        int minDist = Constants.INF;
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+
+        for (RobotInfo r : robots) {
+            MapLocation loc = r.getLocation();
+
+            if (r.getType().isRatKingType()) {
+                ratKing = loc;
+                continue;
+            }
+
+            int d = me.distanceSquaredTo(loc);
+            if (enemy == null || d < minDist) {
+                enemy = loc;
+                minDist = d;
+            }
+        }
+    }
+
+    static MapLocation getCat() throws GameActionException {
+        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
+
+        for (RobotInfo r : robots) {
+            if (r.getType().isCatType())
+                return r.getLocation();
+        }
+        return null;
+    }
+
+    static MapLocation findWall(MapLocation me) throws GameActionException {
+        MapLocation wall = MapData.getClosestWall(me);
+        if (wall != null)
+            return wall;
+
+        int minDist = Constants.INF;
+        MapLocation cWall = null;
+        MapInfo[] infos = Robot.rc.senseNearbyMapInfos(Robot.visionRadiusSquared);
+
+        for (MapInfo info : infos) {
+            if (info.isPassable())
+                continue;
+
+            MapLocation loc = info.getMapLocation();
+
+            int d = me.distanceSquaredTo(loc);
+            if (cWall == null || d < minDist) {
+                cWall = loc;
+                minDist = d;
+            }
+        }
+
+        return cWall;
     }
 
     static boolean isAligned(MapLocation me, MapLocation target) {
         int dx = target.x - me.x;
         int dy = target.y - me.y;
 
-        if (dx == 0)
-            return true;
-        if (dy == 0)
+        if (dx == 0 || dy == 0)
             return true;
         return Math.abs(dx) == Math.abs(dy);
     }
@@ -186,13 +212,11 @@ public class CarryManager {
 
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
-                MapLocation tile = new MapLocation(center.x + dx, center.y + dy);
-                if (isAligned(me, tile)) {
+                if (isAligned(me,
+                        new MapLocation(center.x + dx, center.y + dy)))
                     return true;
-                }
             }
         }
         return false;
     }
-
 }

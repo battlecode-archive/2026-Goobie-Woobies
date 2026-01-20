@@ -63,15 +63,11 @@ public class BugNav {
         // going directly to the target
         if (bugStackIndex == 0) {
             Direction dirToTarget = me.directionTo(loc);
-            Debug.addIndicatorString("DIR TO TARGET: " + dirToTarget);
             Direction bestDir = null;
             int bestScore = -9999;
             int score1 = tileScore(me.add(dirToTarget));
             int score2 = tileScore(me.add(dirToTarget.rotateLeft()));
             int score3 = tileScore(me.add(dirToTarget.rotateRight()));
-            Debug.addIndicatorString(
-                    dirToTarget + "s1: " + score1 + " , " + me.add(dirToTarget.rotateLeft()) + " s2: " + score2
-                            + " , " + me.add(dirToTarget.rotateRight()) + " s3: " + score3);
 
             // jiggle if cardinal
             if (dirToTarget.ordinal() % 2 == 0 && me.distanceSquaredTo(loc) > 50) {
