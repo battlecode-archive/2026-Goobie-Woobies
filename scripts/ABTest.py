@@ -117,8 +117,7 @@ class State:
                 losses = 0
 
                 for reverse in [False, True]:
-                    match = next((match for match in self.matches if match.map == map and match.reverse == reverse),
-                                 None)
+                    match = next((match for match in self.matches if match.map == map and match.reverse == reverse), None)
                     if match is None:
                         row.append("")
                     elif match.player1_wins != reverse:
@@ -188,23 +187,18 @@ class State:
                 player2_stats.draw_maps += 1
 
         conditions = set(player1_stats.wins_by_condition.keys()) | set(player2_stats.wins_by_condition.keys())
-        conditions = sorted(conditions,
-                            key=lambda c: player1_stats.wins_by_condition[c] + player2_stats.wins_by_condition[c],
-                            reverse=True)
+        conditions = sorted(conditions, key=lambda c: player1_stats.wins_by_condition[c] + player2_stats.wins_by_condition[c], reverse=True)
         for condition in conditions:
             table.add_column(condition, overflow="fold")
 
         match_count = len(self.matches)
 
-        for name, stats, other_stats in [
-            (self.player1, player1_stats, player2_stats),
-            (self.player2, player2_stats, player1_stats)
-        ]:
+        for name, stats, other_stats in [(self.player1, player1_stats, player2_stats), (self.player2, player2_stats, player1_stats)]:
             row = [
                 name,
                 f"[green]{stats.wins}[/]/[red]{match_count - stats.wins}[/]",
                 f"{stats.wins / match_count * 100 if match_count > 0 else 0:,.2f}%",
-                f"[green]{stats.win_maps}[/]/[yellow]{stats.draw_maps}[/]/[red]{stats.lose_maps}[/]"
+                f"[green]{stats.win_maps}[/]/[yellow]{stats.draw_maps}[/]/[red]{stats.lose_maps}[/]",
             ]
 
             for condition in conditions:
@@ -226,20 +220,25 @@ def run_match(state: State, map: str, reverse: bool) -> None:
 
     replay_name = f"replays/run-{state.timestamp}-{player1}-vs-{player2}-on-{map}.bc26"
 
-    process = subprocess.run([
-        str(Path(__file__).parent.parent / gradle_command),
-        "run",
-        "-x", "unpackClient",
-        f"-PteamA={player1}",
-        f"-PteamB={player2}",
-        f"-Pmaps={map}",
-        f"-PreplayPath={replay_name}"
-    ], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=str(Path(__file__).parent.parent))
+    process = subprocess.run(
+        [
+            str(Path(__file__).parent.parent / gradle_command),
+            "run",
+            "-x",
+            "unpackClient",
+            f"-PteamA={player1}",
+            f"-PteamB={player2}",
+            f"-Pmaps={map}",
+            f"-PreplayPath={replay_name}",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        cwd=str(Path(__file__).parent.parent),
+    )
     stdout = process.stdout.decode("utf-8")
 
     if process.returncode != 0:
-        print(
-            f"Gradle exited with status code {process.returncode} after running {player1} vs. {player2} on {map}\n{stdout}")
+        print(f"Gradle exited with status code {process.returncode} after running {player1} vs. {player2} on {map}\n{stdout}")
         sys.exit(process.returncode)
 
     lines = stdout.splitlines()
@@ -269,11 +268,13 @@ def main() -> None:
     parser = ArgumentParser(description="Compare the performance of two players.")
     parser.add_argument("player1", type=str, help="name or path of the first player")
     parser.add_argument("player2", type=str, help="name or path of the second player")
-    parser.add_argument("--bc_maps", action="store_true", help="include default and sprint_1 maps")
+    parser.add_argument("--bc_sprint1", action="store_true", help="include sprint 1 maps")
+    parser.add_argument("--bc_sprint2", action="store_true", help="include sprint 2 maps")
+    parser.add_argument("--bc_maps", action="store_true", help="include default, sprint1, and sprint2 maps")
     parser.add_argument("--com_maps", action="store_true", help="include only community maps")
 
     args = parser.parse_args()
-    
+
     # Normalize player names (extract from paths if needed)
     player1 = normalize_player_name(args.player1)
     player2 = normalize_player_name(args.player2)
@@ -282,39 +283,12 @@ def main() -> None:
     # if build_proc.returncode != 0:
     #     sys.exit(build_proc.returncode)
 
-    # maps = [
-    #     # Default
-    #     "DefaultSmall",
-    #     "DefaultMedium",
-    #     "DefaultLarge",
-    #     "cheeseguardians",
-    #     "evileye",
-
-    #     # Sprint 1
-    #     "cheesefarm",
-    #     "rift",
-    #     "ZeroDay",
-    #     "pipes",
-    #     "Nofreecheese",
-    #     "wallsofparadis",
-    #     "dirtpassageway",
-    #     "trapped",
-    #     "Meow",
-    #     "arrows",
-    #     "starvation",
-    #     "keepout",
-    #     "dirtfulcat",
-    #     "popthecork",
-    #     "sittingducks",
-    #     "thunderdome",
-    # ]
-    
     default_maps = [
         "DefaultSmall",
         "DefaultMedium",
         "DefaultLarge",
     ]
-    
+
     sprint1_maps = [
         "cheeseguardians",
         "evileye",
@@ -335,23 +309,53 @@ def main() -> None:
         "sittingducks",
         "thunderdome",
     ]
-    
+
+    sprint2_maps = [
+        "5t4rv4t10n_1337",
+        "EscapeTheNight",
+        "TheHeist",
+        "averyfineline",
+        "averystrangespace",
+        "canyoudig",
+        "cheesebottles",
+        "closeup",
+        "corridorofdoomanddespair",
+        "hatefullattice",
+        "jail",
+        "knifefight",
+        "mercifullattice",
+        "minimaze",
+        "peaceinourtime",
+        "safelycontained",
+        "streetsofnewyork",
+        "tiny",
+        "toomuchcheese",
+        "uneruesansfin",
+        "whatsthecatdoin",
+        "whereisthecheese",
+    ]
+
     # Get all map files from maps directory and extract map names (without .map26 extension)
     maps_dir = Path(__file__).parent.parent / "maps"
     all_map_files = [f.stem for f in maps_dir.glob("*.map26")]
-    
-    # Community maps are all maps that aren't in default or sprint1
-    bc_maps_set = set(default_maps + sprint1_maps)
-    community_maps = [m for m in all_map_files if m not in bc_maps_set]
-    
+
+    # All explicitly named maps (default, sprint1, sprint2)
+    all_named_maps = set(default_maps + sprint1_maps + sprint2_maps)
+    # Community maps are all maps that aren't explicitly named
+    community_maps = [m for m in all_map_files if m not in all_named_maps]
+
     # Determine which maps to use based on CLI arguments
     if args.com_maps:
         maps = community_maps
+    elif args.bc_sprint1:
+        maps = sprint1_maps
+    elif args.bc_sprint2:
+        maps = sprint2_maps
     elif args.bc_maps:
-        maps = default_maps + sprint1_maps
+        maps = default_maps + sprint1_maps + sprint2_maps
     else:
-        # Default: include all maps
-        maps = default_maps + sprint1_maps + community_maps
+        # Default: include all maps (default + sprint1 + sprint2 + community)
+        maps = default_maps + sprint1_maps + sprint2_maps + community_maps
 
     console = Console(highlight=False)
     timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
@@ -368,12 +372,12 @@ def main() -> None:
     with ThreadPool(NUM_THREADS) as pool:
         pool.starmap(run_match, matches)
     end_time = time.time()
-    
+
     # Calculate timing statistics
     elapsed_time = end_time - start_time
     num_matches = len(matches)
     avg_time_per_match = elapsed_time / num_matches if num_matches > 0 else 0
-    
+
     # Format time nicely
     def format_time(seconds: float) -> str:
         if seconds < 60:
@@ -387,7 +391,7 @@ def main() -> None:
             minutes = int((seconds % 3600) // 60)
             secs = seconds % 60
             return f"{hours}h {minutes}m {secs:.2f}s"
-    
+
     # Print timing information
     console.print()
     timing_table = Table(title="Timing Statistics", show_header=True, header_style="bold")
