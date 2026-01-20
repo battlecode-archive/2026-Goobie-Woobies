@@ -210,7 +210,8 @@ public class BugNav {
             return false;
 
         MapLocation checkLoc = loc;
-        while (!checkLoc.equals(target)) {
+        int i = 8;
+        while (--i >= 0) {
             if (!Robot.rc.onTheMap(checkLoc) || !MapData.isPassable(checkLoc)) {
                 return false;
             }
