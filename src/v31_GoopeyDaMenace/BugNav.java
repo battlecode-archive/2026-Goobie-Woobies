@@ -37,6 +37,29 @@ public class BugNav {
         }
 
         MapLocation me = Robot.rc.getLocation();
+
+        if (me.equals(lastLocation)) {
+            stuckTurns++;
+            if (stuckTurns >= 6) {
+                Debug.addIndicatorString("STUCK! Random escape");
+                bugStack = new Direction[MAX_STACK_SIZE];
+                bugStackIndex = 0;
+                stuckTurns = 0;
+
+                Direction[] dirs = Direction.values();
+                for (int i = 0; i < 8; i++) {
+                    int randomIdx = (int)(Math.random() * 8);
+                    Direction randomDir = dirs[randomIdx];
+                    if (randomDir != Direction.CENTER && MovementManager.canMove(randomDir)) {
+                        MovementManager.move(randomDir);
+                        return;
+                    }
+                }
+            }
+        } else {
+            stuckTurns = 0;
+        }
+
         lastLocation = currentLocation;
         currentLocation = me;
         if (lastTargetLocation == null || lastTargetLocation.distanceSquaredTo(loc) > 8
@@ -165,43 +188,7 @@ public class BugNav {
         int score = 0;
         if (MapData.isDirt(loc))
             score -= 20;
-        // if (tooCloseToEnemyTower(loc)) {
-        // score -= 20;
-        // }
-        // if (mapData.enemyDefenseTowers.size() != 0) {
-        // for (RobotInfo enemyTower : mapData.enemyDefenseTowers.getArray()) {
-        // if (enemyTower.location.distanceSquaredTo(loc) <=
-        // enemyTower.type.actionRadiusSquared) {
-        // score -= 10000;
-        // break;
-        // }
-        // }
-        // }
 
-        // if (info.getPaint().isAlly()) {
-        // score -= mapData.getAdjacentAllies(loc);
-        // return score;
-        // }
-        // boolean allyBehind = false;
-        // if (checkAllyBehind) {
-        // Direction dirToTile = me.directionTo(loc);
-        // MapLocation loc1 = loc.add(dirToTile);
-        // MapLocation loc2 = loc.add(dirToTile.rotateLeft());
-        // MapLocation loc3 = loc.add(dirToTile.rotateRight());
-        // allyBehind = (Robot.rc.onTheMap(loc1) &&
-        // mapData.getMapInfo(loc1).getPaint().isAlly()) ||
-        // (Robot.rc.onTheMap(loc2) && mapData.getMapInfo(loc2).getPaint().isAlly()) ||
-        // (Robot.rc.onTheMap(loc3) && mapData.getMapInfo(loc3).getPaint().isAlly());
-        // }
-        // if (info.getPaint() == PaintType.EMPTY) {
-        // score -= mapData.getAdjacentAllies(loc);
-        // if (!allyBehind)
-        // score -= emptyPenalty;
-        // } else {
-        // score -= 2 * mapData.getAdjacentAllies(loc);
-        // if (!allyBehind)
-        // score -= 2;
-        // }
         return score;
     }
 
