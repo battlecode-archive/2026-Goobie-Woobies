@@ -172,7 +172,7 @@ public class Explore {
         boolean haveCheeseMineToExploit = MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
 
         boolean res = notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit;
-        Debug.addIndicatorString("Exploit? " + (notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit));
+        Debug.addIndicatorString("Exploit? " + res);
         return res;
     }
 
