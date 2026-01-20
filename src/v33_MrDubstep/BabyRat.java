@@ -181,6 +181,9 @@ public class BabyRat extends Robot {
                 if (Explore.shouldExploitOverExplore()) {
                     // target = Explore.getExploitTarget();
                     target = Explore.closestMine;
+
+                    if (target == null)
+                        return Explore.getExploreTarget();
                 } else {
                     target = Explore.getExploreTarget();
                 }
