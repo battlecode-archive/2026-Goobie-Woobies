@@ -20,11 +20,61 @@ public class Explore {
 
     static void getExploreDir() throws GameActionException {
         MapLocation ratKing = CommsArray.getClosestVisibleRatKing(rc.getLocation());
+        MapLocation myLoc = rc.getLocation();
+
         if (ratKing != null) {
-            assignExploreDir(ratKing.directionTo(rc.getLocation()));
+            // Bias away from rat king and also consider unexplored areas
+            Direction fromKing = ratKing.directionTo(myLoc);
+
+            // If we're close to rat king, strongly prefer moving away
+            if (myLoc.distanceSquaredTo(ratKing) < 25) {
+                assignExploreDir(fromKing);
+                return;
+            }
+
+            // Otherwise, pick a direction that's generally away from king but also covers map
+            // Prefer directions that haven't been explored much
+            Direction best = fromKing;
+            int bestScore = -1;
+
+            for (Direction d : new Direction[]{fromKing, fromKing.rotateLeft(), fromKing.rotateRight()}) {
+                int score = getExplorationScore(myLoc, d);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = d;
+                }
+            }
+            assignExploreDir(best);
         } else {
-            assignExploreDir(directions[(int) (Math.random() * 8)]);
+            // No rat king visible - pick direction toward least explored quadrant
+            Direction best = directions[(int) (Math.random() * 8)];
+            int bestScore = -1;
+
+            for (Direction d : directions) {
+                if (d == Direction.CENTER) continue;
+                int score = getExplorationScore(myLoc, d);
+                if (score > bestScore) {
+                    bestScore = score;
+                    best = d;
+                }
+            }
+            assignExploreDir(best);
         }
+    }
+
+    // Score a direction based on how unexplored it is
+    static int getExplorationScore(MapLocation from, Direction dir) {
+        int unexploredCount = 0;
+        int checkDist = Math.min(15, Math.min(Robot.W, Robot.H) / 3);
+
+        for (int i = 1; i <= checkDist; i++) {
+            MapLocation check = from.translate(dir.dx * i, dir.dy * i);
+            if (!rc.onTheMap(check)) break;
+            if (!MapData.hasSeen(check)) {
+                unexploredCount++;
+            }
+        }
+        return unexploredCount;
     }
 
     static MapLocation getEarlySymTarget() {
