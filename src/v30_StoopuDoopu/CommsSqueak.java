@@ -1,7 +1,6 @@
 package v30_StoopuDoopu;
 
 import battlecode.common.*;
-import bot2.Fast.FastIterableLocSet;
 import v30_StoopuDoopu.Fast.FastIntSet;
 
 /**
@@ -60,7 +59,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -165,7 +164,7 @@ public class CommsSqueak {
 
     public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
