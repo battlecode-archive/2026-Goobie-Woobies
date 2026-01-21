@@ -116,7 +116,7 @@ def update_unranked_accepting_teams_json():
 
 
 def get_teams_to_test(mode):
-    """Load team data and select 5 or 10 teams above your team."""
+    """Load team data and select teams. Prefers teams above, fills with teams below if needed."""
     try:
         with open("unranked_accepted_teams_rating.json", "r") as json_file:
             team_data = json.load(json_file)
@@ -127,9 +127,19 @@ def get_teams_to_test(mode):
 
         team_index = next((i for i, team in enumerate(sorted_teams) if team[0] == TEAM_NAME), None)
         if team_index is not None:
+            # Get teams above us
             start_index = max(0, team_index - count)
             higher_teams = sorted_teams[start_index:team_index]
-            return [{"name": team[0], **team[1]} for team in higher_teams]
+
+            # If not enough teams above, also get teams below
+            needed = count - len(higher_teams)
+            if needed > 0:
+                lower_teams = sorted_teams[team_index + 1:team_index + 1 + needed]
+                all_teams = higher_teams + lower_teams
+            else:
+                all_teams = higher_teams
+
+            return [{"name": team[0], **team[1]} for team in all_teams]
 
         my_profile = fetch_team_profile(TEAM_NAME)
         if not my_profile or my_profile.get("rating") is None:
@@ -138,6 +148,7 @@ def get_teams_to_test(mode):
 
         my_rating = my_profile["rating"]
 
+        # Get teams above us
         higher_teams = [
             team for team in sorted_teams
             if team[1].get("rating") is not None and team[1]["rating"] > my_rating
@@ -145,7 +156,20 @@ def get_teams_to_test(mode):
         higher_teams = sorted(higher_teams, key=lambda team: (team[1]["rating"] - my_rating, team[0]))
         higher_teams = higher_teams[:count]
 
-        return [{"name": team[0], **team[1]} for team in higher_teams]
+        # If not enough teams above, also get teams below
+        needed = count - len(higher_teams)
+        if needed > 0:
+            lower_teams = [
+                team for team in sorted_teams
+                if team[1].get("rating") is not None and team[1]["rating"] < my_rating
+            ]
+            lower_teams = sorted(lower_teams, key=lambda team: (my_rating - team[1]["rating"], team[0]))
+            lower_teams = lower_teams[:needed]
+            all_teams = higher_teams + lower_teams
+        else:
+            all_teams = higher_teams
+
+        return [{"name": team[0], **team[1]} for team in all_teams]
 
     except FileNotFoundError:
         print("The file 'unranked_accepted_teams_rating.json' was not found. Run the script to update it first.")
