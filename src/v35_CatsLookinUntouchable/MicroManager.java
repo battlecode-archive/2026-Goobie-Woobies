@@ -8,15 +8,12 @@ public class MicroManager {
     static RobotController rc;
     static int myRange;
     static boolean alwaysInRange = false;
+    static boolean canAct = true;
     static MicroInfo[] microInfo;
     static Direction[] dirs = Direction.values();
     static int rangeExtended = 8;
     static RobotInfo[] sensedCats = new RobotInfo[MAX_SENSED_CATS];
     static int sensedCatsIdx = 0;
-
-    static boolean hurt() {
-        return rc.getHealth() <= Constants.HURT_HP;
-    }
 
     static void init() {
         rc = Robot.rc;
@@ -27,10 +24,12 @@ public class MicroManager {
         if (!rc.isMovementReady())
             return false;
 
-        if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0 && CommsSqueak.enemies.size == 0)
+        if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0
+                && CommsSqueak.enemies.size == 0)
             return false;
 
         alwaysInRange = !rc.isActionReady() || rc.getCarrying() != null;
+        canAct = rc.isActionReady();
 
         MicroInfo bestMicro = microInfo[8];
 
@@ -39,9 +38,6 @@ public class MicroManager {
                 bestMicro = microInfo[i];
         }
         Debug.addIndicatorString("best micro: " + bestMicro.dir);
-
-        if (rc.canTurn())
-            rc.turn(rc.getLocation().directionTo(bestMicro.closestEnemy));
 
         if (bestMicro.dir == Direction.CENTER) {
             MapLocation myLoc = rc.getLocation();
@@ -55,6 +51,8 @@ public class MicroManager {
 
         if (rc.canMove(bestMicro.dir)) {
             rc.move(bestMicro.dir);
+            if (rc.canTurn())
+                rc.turn(rc.getLocation().directionTo(bestMicro.closestEnemy));
             return true;
         }
 
@@ -124,11 +122,6 @@ public class MicroManager {
         microInfo[6].checkIfInCatExclusionZone();
         microInfo[7].checkIfInCatExclusionZone();
         microInfo[8].checkIfInCatExclusionZone();
-
-//        for (MicroInfo info : microInfo) {
-//            int safe = info.safe();
-//            Debug.setIndicatorDot(info.loc, (int)(-Math.max(-5, safe) / 5.0 * 255), (int)(Math.min(5, safe) / 5.0 * 255), 0);
-//        }
     }
 
     static class MicroInfo {
@@ -136,7 +129,7 @@ public class MicroManager {
         MapLocation loc;
         int minDistToEnemy = Constants.INF;
         MapLocation closestEnemy;
-        boolean ratNapThreat = false;
+        boolean canRatNap = false;
         boolean catInRange = false;
         boolean inCatExclusionZone = false;
         int enemiesInRange = 0;
@@ -167,6 +160,9 @@ public class MicroManager {
                     catInRange = true;
                 }
             }
+
+            canRatNap = !r.location.isWithinDistanceSquared(loc, Robot.visionRadiusSquared, r.direction,
+                    Robot.visionAngle) && loc.isAdjacentTo(r.location);
         }
 
         void updateLoc(MapLocation r) {
@@ -195,12 +191,12 @@ public class MicroManager {
                 score -= 5;
             if (inCatExclusionZone)
                 score -= 2;
-//            if (catInRange)
-//                score -= 1;
-//            if (alliesDist2 <= 1 && enemiesInRange > 1)
-//                return 0;
-//            if (enemiesInRange > 2)
-//                return 0;
+            // if (catInRange)
+            // score -= 1;
+            // if (alliesDist2 <= 1 && enemiesInRange > 1)
+            // return 0;
+            // if (enemiesInRange > 2)
+            // return 0;
             if (alliesDist2 > enemiesInRange)
                 score += 1;
             if (enemiesInMoveRange > alliesDist5)
@@ -225,6 +221,13 @@ public class MicroManager {
                 return true;
             if (!inRange() && M.inRange())
                 return false;
+
+            if (inRange() && canAct) {
+                if (canRatNap && !M.canRatNap)
+                    return true;
+                if (!canRatNap && M.canRatNap)
+                    return false;
+            }
 
             if (!inRange()) {
                 if (minDistToEnemy < M.minDistToEnemy)
@@ -259,34 +262,13 @@ public class MicroManager {
         void checkIfInCatExclusionZone() {
             for (int i = 0; i < sensedCatsIdx; i++) {
                 // Maybe change vision angle to CAT instead of BABY_RAT?
-                if (sensedCats[i].location.isWithinDistanceSquared(loc, UnitType.CAT.visionConeRadiusSquared, sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
+                if (sensedCats[i].location.isWithinDistanceSquared(loc, UnitType.CAT.visionConeRadiusSquared,
+                        sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
                     inCatExclusionZone = true;
                     return;
                 }
             }
             inCatExclusionZone = false;
-        }
-
-        void checkIfInCatExclusionZoneB() {
-            for (int i = 0; i < sensedCatsIdx; i++) {
-                RobotInfo cat = sensedCats[i];
-                int deltaX = loc.x - cat.location.x;
-                int deltaY = loc.y - cat.location.y;
-
-                inCatExclusionZone = switch (cat.direction) {
-                    case NORTH -> deltaX >= 0 && deltaX <= 1 && deltaY >= 0 && deltaY <= 3;
-                    case SOUTH -> deltaX >= 0 && deltaX <= 1 && deltaY >= -2 && deltaY <= 0;
-                    case EAST -> deltaX >= 0 && deltaX <= 3 && deltaY >= 0 && deltaY <= 1;
-                    case WEST -> deltaX >= -3 && deltaX <= 0 && deltaY >= 0 && deltaY <= 1;
-                    case NORTHEAST -> deltaX >= 1 && deltaX <= 3 && deltaY >= 1 && deltaY <= 3;
-                    case SOUTHEAST -> deltaX >= 1 && deltaX <= 3 && deltaY >= -2 && deltaY <= 0;
-                    case SOUTHWEST -> deltaX >= -2 && deltaX <= 0 && deltaY >= -2 && deltaY <= 0;
-                    case NORTHWEST -> deltaX >= -2 && deltaX <= 0 && deltaY >= 1 && deltaY <= 3;
-                    default -> false;
-                };
-
-                if (inCatExclusionZone) return;
-            }
         }
     }
 }
