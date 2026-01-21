@@ -217,7 +217,7 @@ public class Explore {
 
     static void updateClosestMineTarget() throws GameActionException {
         MapLocation me = Robot.rc.getLocation();
-        int now = Robot.rc.getRoundNum();
+//        int now = Robot.rc.getRoundNum();
 
         MapLocation[] kings = CommsArray.getRatKings();
         // If we can sense our current target mine, we've arrived — blacklist it
@@ -225,30 +225,32 @@ public class Explore {
             MapData.blacklistCheeseMineForExploration(closestMine);
         }
 
-        // Find the closest non-blacklisted mine
-        closestMine = null;
-        closestMineDist = Constants.INF;
+        closestMine = MapData.getClosestNonBlacklistedCheeseMine(me);
 
-        MapData.knownCheeseMines.updateIterable();
-        for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
-            MapLocation loc = MapData.knownCheeseMines.locs[i];
-            if (loc == null)
-                continue;
-            if (MapData.hasRatKing(loc, kings))
-                continue;
-
-            Integer until = MapData.exploreBlacklistCheeseMines.get(loc);
-            if (until != null) {
-                if (until > now)
-                    continue;
-                MapData.exploreBlacklistCheeseMines.remove(loc);
-            }
-
-            int d = me.distanceSquaredTo(loc);
-            if (closestMine == null || d < closestMineDist) {
-                closestMine = loc;
-                closestMineDist = d;
-            }
-        }
+//        // Find the closest non-blacklisted mine
+//        closestMine = null;
+//        closestMineDist = Constants.INF;
+//
+//        MapData.knownCheeseMines.updateIterable();
+//        for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
+//            MapLocation loc = MapData.knownCheeseMines.locs[i];
+//            if (loc == null)
+//                continue;
+//            if (MapData.hasRatKing(loc, kings))
+//                continue;
+//
+//            Integer until = MapData.exploreBlacklistCheeseMines.get(loc);
+//            if (until != null) {
+//                if (until > now)
+//                    continue;
+//                MapData.exploreBlacklistCheeseMines.remove(loc);
+//            }
+//
+//            int d = me.distanceSquaredTo(loc);
+//            if (closestMine == null || d < closestMineDist) {
+//                closestMine = loc;
+//                closestMineDist = d;
+//            }
+//        }
     }
 }
