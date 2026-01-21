@@ -21,7 +21,10 @@ public class MicroManager {
     }
 
     static boolean doMicro() throws GameActionException {
-        if (!rc.isMovementReady())
+        boolean canMove = rc.isMovementReady();
+        boolean canTurn = rc.canTurn();
+
+        if (!canMove && !canTurn)
             return false;
 
         if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0
@@ -32,28 +35,31 @@ public class MicroManager {
         canAct = rc.isActionReady();
 
         MicroInfo bestMicro = microInfo[8];
-
         for (int i = 8; i >= 0; --i) {
             if (microInfo[i].isBetter(bestMicro))
                 bestMicro = microInfo[i];
         }
+
         Debug.addIndicatorString("best micro: " + bestMicro.dir);
 
-        if (bestMicro.dir == Direction.CENTER) {
+        Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
+        if (canTurn && bestMicro.closestEnemy != null && d != Direction.CENTER)
+            rc.turn(d);
+
+        if (canMove && bestMicro.dir != Direction.CENTER && rc.canMove(bestMicro.dir)) {
+            rc.move(bestMicro.dir);
+            return true;
+        }
+
+        if (canMove && bestMicro.dir == Direction.CENTER) {
             MapLocation myLoc = rc.getLocation();
             Direction myDir = rc.getDirection();
             MapLocation l1 = myLoc.add(myDir);
             MapLocation l2 = myLoc.add(myDir.rotateLeft());
             MapLocation l3 = myLoc.add(myDir.rotateRight());
-            return (rc.onTheMap(l1) && rc.sensePassability(l1)) || (rc.onTheMap(l2) && rc.sensePassability(l2))
+            return (rc.onTheMap(l1) && rc.sensePassability(l1))
+                    || (rc.onTheMap(l2) && rc.sensePassability(l2))
                     || (rc.onTheMap(l3) && rc.sensePassability(l3));
-        }
-
-        if (rc.canMove(bestMicro.dir)) {
-            rc.move(bestMicro.dir);
-            if (rc.canTurn())
-                rc.turn(rc.getLocation().directionTo(bestMicro.closestEnemy));
-            return true;
         }
 
         return false;
@@ -83,18 +89,21 @@ public class MicroManager {
             microInfo[8].updateEnemy(r);
         }
 
-        CommsSqueak.enemies.updateIterable();
         for (int i = 0; i < CommsSqueak.enemies.size; i++) {
-            MapLocation r = CommsSqueak.enemies.locs[i];
-            microInfo[0].updateLoc(r);
-            microInfo[1].updateLoc(r);
-            microInfo[2].updateLoc(r);
-            microInfo[3].updateLoc(r);
-            microInfo[4].updateLoc(r);
-            microInfo[5].updateLoc(r);
-            microInfo[6].updateLoc(r);
-            microInfo[7].updateLoc(r);
-            microInfo[8].updateLoc(r);
+            int c = CommsSqueak.enemies.keys.charAt(i);
+            int li = c & 0xFFF;
+            int di = (c >> 12) & 0x7;
+            MapLocation l = Util.intToLocation(li);
+            Direction d = dirs[di];
+            microInfo[0].updateEnemy(l, d);
+            microInfo[1].updateEnemy(l, d);
+            microInfo[2].updateEnemy(l, d);
+            microInfo[3].updateEnemy(l, d);
+            microInfo[4].updateEnemy(l, d);
+            microInfo[5].updateEnemy(l, d);
+            microInfo[6].updateEnemy(l, d);
+            microInfo[7].updateEnemy(l, d);
+            microInfo[8].updateEnemy(l, d);
         }
 
         if (robots.length == 0 && CommsSqueak.enemies.size == 0)
@@ -122,6 +131,51 @@ public class MicroManager {
         microInfo[6].checkIfInCatExclusionZone();
         microInfo[7].checkIfInCatExclusionZone();
         microInfo[8].checkIfInCatExclusionZone();
+
+        for (int i = 0; i < microInfo.length; i++) {
+            MicroInfo m = microInfo[i];
+            if (!Robot.rc.onTheMap(m.loc))
+                continue;
+
+            int r = 0, g = 0, b = 0;
+            switch (m.safe()) {
+                case -2:
+                    r = 128;
+                    g = 128;
+                    b = 128;
+                    break; // gray = blocked
+                case -1:
+                    r = 255;
+                    g = 0;
+                    b = 0;
+                    break; // red = cat
+                case 0:
+                    r = 255;
+                    g = 128;
+                    b = 0;
+                    break; // orange = dangerous
+                case 1:
+                    r = 255;
+                    g = 255;
+                    b = 0;
+                    break; // yellow = okay
+                case 2:
+                    r = 0;
+                    g = 255;
+                    b = 0;
+                    break; // green = best
+            }
+            Debug.setIndicatorDot(m.loc, r, g, b);
+            Debug.println(
+                    "Dir: " + m.dir +
+                            " | safe=" + m.safe() +
+                            " | minDist=" + m.minDistToEnemy +
+                            " | enemiesR=" + m.enemiesInRange +
+                            " | enemiesMR=" + m.enemiesInMoveRange +
+                            " | allies2=" + m.alliesDist2 +
+                            " | allies5=" + m.alliesDist5 +
+                            " | catZone=" + m.inCatExclusionZone);
+        }
     }
 
     static class MicroInfo {
@@ -148,6 +202,9 @@ public class MicroManager {
 
         void updateEnemy(RobotInfo r) {
             int dist = r.location.distanceSquaredTo(loc);
+            boolean isFacingMe = r.location.isWithinDistanceSquared(loc, Robot.visionRadiusSquared, r.direction,
+                    Robot.visionAngle);
+
             if (dist < minDistToEnemy) {
                 minDistToEnemy = dist;
                 closestEnemy = r.location;
@@ -161,20 +218,23 @@ public class MicroManager {
                 }
             }
 
-            canRatNap = !r.location.isWithinDistanceSquared(loc, Robot.visionRadiusSquared, r.direction,
-                    Robot.visionAngle) && loc.isAdjacentTo(r.location);
+            canRatNap = !isFacingMe && dist <= myRange;
         }
 
-        void updateLoc(MapLocation r) {
-            int dist = r.distanceSquaredTo(loc);
+        void updateEnemy(MapLocation l, Direction d) {
+            int dist = l.distanceSquaredTo(loc);
+            boolean isFacingMe = l.isWithinDistanceSquared(loc, Robot.visionRadiusSquared, d, Robot.visionAngle);
+
             if (dist < minDistToEnemy) {
                 minDistToEnemy = dist;
-                closestEnemy = r;
+                closestEnemy = l;
             }
             if (dist <= myRange)
                 ++enemiesInRange;
             if (dist <= rangeExtended)
                 ++enemiesInMoveRange;
+
+            canRatNap = !isFacingMe && dist <= myRange;
         }
 
         void updateAlly(RobotInfo r) {
@@ -186,22 +246,17 @@ public class MicroManager {
         }
 
         int safe() {
-            int score = 0;
             if (!canMove)
-                score -= 5;
-            if (inCatExclusionZone)
-                score -= 2;
-            // if (catInRange)
-            // score -= 1;
-            // if (alliesDist2 <= 1 && enemiesInRange > 1)
-            // return 0;
-            // if (enemiesInRange > 2)
-            // return 0;
-            if (alliesDist2 > enemiesInRange)
-                score += 1;
+                return -2;
+            if (catInRange)
+                return -1;
+            if (alliesDist2 <= 1 && enemiesInRange > 1)
+                return 0;
+            if (enemiesInRange > 2)
+                return 0;
             if (enemiesInMoveRange > alliesDist5)
-                score += 1;
-            return score;
+                return 1;
+            return 2;
         }
 
         boolean inRange() {
@@ -229,12 +284,12 @@ public class MicroManager {
                     return false;
             }
 
-            if (!inRange()) {
-                if (minDistToEnemy < M.minDistToEnemy)
-                    return true;
-                if (minDistToEnemy > M.minDistToEnemy)
-                    return false;
-            }
+            // if (!inRange()) {
+            // if (minDistToEnemy < M.minDistToEnemy)
+            // return true;
+            // if (minDistToEnemy > M.minDistToEnemy)
+            // return false;
+            // }
 
             if (enemiesInRange < M.enemiesInRange)
                 return true;

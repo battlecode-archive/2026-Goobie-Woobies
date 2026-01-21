@@ -75,4 +75,23 @@ public class Util {
 
         return target;
     }
+
+    public static RobotInfo getClosestEnemyRobot(RobotInfo[] robots) {
+        RobotInfo target = null;
+        MapLocation me = Robot.rc.getLocation();
+        int minDist = Constants.INF;
+
+        for (RobotInfo r : robots) {
+            int i = Util.locationToInt(r.location);
+            if (CommsSqueak.enemies.contains(i))
+                continue;
+            int dist = me.distanceSquaredTo(r.getLocation());
+            if (target == null || dist < minDist) {
+                target = r;
+                minDist = dist;
+            }
+        }
+
+        return target;
+    }
 }

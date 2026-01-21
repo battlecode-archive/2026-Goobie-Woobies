@@ -27,7 +27,8 @@ public class AttackManager {
                     continue;
 
                 if (myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
-                    if (rawCheese >= TrapType.RAT_TRAP.buildCost && rawCheese < TrapType.RAT_TRAP.buildCost * 2 && Robot.rc.canPlaceRatTrap(loc)) {
+                    if (rawCheese >= TrapType.RAT_TRAP.buildCost && rawCheese < TrapType.RAT_TRAP.buildCost * 2
+                            && Robot.rc.canPlaceRatTrap(loc)) {
                         Robot.rc.placeRatTrap(loc);
                     } else {
                         Robot.rc.attack(loc, rawCheese);
@@ -61,19 +62,37 @@ public class AttackManager {
         if (Robot.rc.canTurn())
             Robot.rc.turn(Robot.rc.getLocation().directionTo(targetLoc));
 
-        if (!target.getType().isCatType() && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD && TrapManager.fuzzyPlaceRatTrap(targetLoc))
+        if (!target.getType().isCatType() && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
+                && TrapManager.fuzzyPlaceRatTrap(targetLoc))
             return;
 
-        if (target.getHealth() == Robot.rc.getHealth() || target.getHealth() == Robot.rc.getHealth() + 11) {
-            Robot.rc.attack(targetLoc, 1);
+        int enemyHP = target.getHealth();
+
+        int cheeseToSpend = 0;
+        if (!target.getType().isCatType() && rawCheese > 0) {
+            int needed = cheeseToAvoidPickup(enemyHP, myHealth, rawCheese);
+            if (needed != Integer.MAX_VALUE && needed > 0) {
+                cheeseToSpend = needed;
+            }
+
+            if (needed > 0 && myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
+                cheeseToSpend = Math.max(cheeseToSpend, rawCheese);
+            }
+        }
+
+        if (!target.getType().isCatType()
+                && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
+                && TrapManager.fuzzyPlaceRatTrap(targetLoc)) {
             return;
         }
 
-        if (!target.getType().isCatType() && myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
-//            if (rawCheese < TrapType.RAT_TRAP.buildCost || rawCheese >= TrapType.RAT_TRAP.buildCost * 2 || !TrapManager.fuzzyPlaceRatTrap(targetLoc))
-            if (!(rawCheese >= TrapType.RAT_TRAP.buildCost && TrapManager.fuzzyPlaceRatTrap(targetLoc)))
-                Robot.rc.attack(targetLoc, rawCheese);
-        } else if (!target.getType().isCatType() || !TrapManager.fuzzyPlaceCatTrap(targetLoc)) {
+        if (target.getType().isCatType() && TrapManager.fuzzyPlaceCatTrap(targetLoc)) {
+            return;
+        }
+
+        if (cheeseToSpend > 0) {
+            Robot.rc.attack(targetLoc, cheeseToSpend);
+        } else {
             Robot.rc.attack(targetLoc);
         }
     }
@@ -118,5 +137,29 @@ public class AttackManager {
             return newLoc;
 
         return null;
+    }
+
+    static int cheeseToAvoidPickup(int enemyHP, int myHealth, int availableCheese) {
+        int baseDamage = 10;
+
+        if (enemyHP == myHealth) {
+            if (availableCheese < 5)
+                return 1;
+            if (availableCheese < 10)
+                return 2;
+            return 4;
+        }
+
+        int requiredDamage = enemyHP - myHealth + 1;
+        if (requiredDamage <= baseDamage)
+            return 0;
+
+        int extraNeeded = requiredDamage - baseDamage;
+
+        int cheese = extraNeeded * extraNeeded;
+        if (cheese > availableCheese)
+            return Integer.MAX_VALUE;
+
+        return cheese;
     }
 }
