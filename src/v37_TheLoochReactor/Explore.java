@@ -165,12 +165,24 @@ public class Explore {
     // }
 
     static boolean shouldExploitOverExplore() throws GameActionException {
-        boolean exploredEnoughTargets = targetsExplored > 0;
-        boolean notTooEarlyToExploit = Robot.rc.getRoundNum() > (Robot.W + Robot.H) * 0.75;
-//        boolean tooLateToExplore = Robot.rc.getRoundNum() > 200 + ((Robot.W + Robot.H) * 7);
-//        boolean tooLateToExplore = Robot.rc.getRoundNum() > 1000 + (Robot.W + Robot.H) * 2;
+        int round = Robot.rc.getRoundNum();
+        boolean notTooEarlyToExploit = round > (Robot.W + Robot.H) * 0.75;
         boolean haveCheeseMineToExploit = MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
 
+        // Periodic re-exploration: every ~150-250 rounds, force some rats to explore
+        int explorationCycle = 200;
+        int explorePhaseLength = 50;
+        boolean inExplorationPhase = (round % explorationCycle) < explorePhaseLength;
+
+        // Use robot ID to stagger which rats explore during the exploration phase
+        boolean myTurnToExplore = (Robot.rc.getID() % 3) == ((round / explorePhaseLength) % 3);
+
+        if (inExplorationPhase && myTurnToExplore) {
+            Debug.addIndicatorString("Exploit? false (exploration phase)");
+            return false;
+        }
+
+        boolean exploredEnoughTargets = targetsExplored > 0;
         boolean res = notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit;
         Debug.addIndicatorString("Exploit? " + res);
         return res;
