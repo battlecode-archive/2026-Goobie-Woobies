@@ -30,12 +30,18 @@ public class MapData {
 
     public static void updateMapInfos() throws GameActionException {
         MapInfo[] infos = Robot.rc.senseNearbyMapInfos();
+        MapLocation myLoc = Robot.rc.getLocation();
 
+        MapLocation loc;
+        int x;
+        int y;
+        MapLocation symLoc;
         for (MapInfo info : infos) {
-            MapLocation loc = info.getMapLocation();
-            int x = loc.x;
-            int y = loc.y;
+            loc = info.getMapLocation();
+            x = loc.x;
+            y = loc.y;
 
+//            if (info.hasCheeseMine() && Util.chebyshevDistanceTo(myLoc, info.getMapLocation()) <= 3) {
             if (info.hasCheeseMine()) {
                 // Check seen bit and add to buffer BEFORE setting seen bit
                 if (!hasSeen(loc)) {
@@ -45,7 +51,7 @@ public class MapData {
 
                 addCheeseMineToCache(loc);
 
-                MapLocation symLoc = null;
+                symLoc = null;
                 // add symmetric loc too if we know symmetry locally
                 if (SymmetryManager.isSymmetryDetermined()) {
                     symLoc = SymmetryManager.getSymmetric(loc);
