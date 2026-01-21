@@ -297,8 +297,9 @@ def save_results_table(results: dict, output_path: Path) -> None:
             f.write(f"CONSTANT: {const_name}\n")
             f.write("=" * 100 + "\n")
             f.write(f"Baseline Value: {const_data['baseline_value']}\n")
-            f.write(f"Best Value: {const_data['best_value']}")
-            if const_data['best_value'] != const_data['baseline_value']:
+            f.write(f"Best Tested Value: {const_data['best_value']}\n")
+            f.write(f"Recommended Value: {const_data['recommended_value']}")
+            if const_data['recommended_value'] != const_data['baseline_value']:
                 f.write(f"  ← RECOMMENDED CHANGE from {const_data['baseline_value']}")
             f.write("\n\n")
 
@@ -343,10 +344,10 @@ def save_results_table(results: dict, output_path: Path) -> None:
         has_changes = False
         for const_name, const_data in results['constants'].items():
             baseline = const_data['baseline_value']
-            best = const_data['best_value']
+            recommended = const_data['recommended_value']
 
-            if best != baseline:
-                f.write(f"✓ {const_name:40s}: {baseline:>5} → {best:<5}\n")
+            if recommended != baseline:
+                f.write(f"✓ {const_name:40s}: {baseline:>5} → {recommended:<5}\n")
                 has_changes = True
             else:
                 f.write(f"○ {const_name:40s}: {baseline:>5} (no change)\n")
@@ -524,7 +525,21 @@ def main() -> None:
         best_result = max(const_results, key=lambda r: (r["win_rate"], r["wins"]))
         best_value = best_result["value"]
 
-        # Mark best result with star
+        # Get baseline result if it was tested
+        baseline_result = next((r for r in const_results if r["value"] == baseline_value), None)
+
+        # Determine the recommended value
+        # If baseline was tested: use its actual win rate
+        # If baseline was NOT tested: assume 50% win rate (fair for head-to-head)
+        baseline_win_rate = baseline_result["win_rate"] if baseline_result else 0.5
+
+        # Only recommend change if best tested value beats baseline (or assumed 50%)
+        if best_result["win_rate"] > baseline_win_rate:
+            recommended_value = best_value
+        else:
+            recommended_value = baseline_value
+
+        # Mark best result with star (highest win rate among tested values)
         for r in const_results:
             r["is_best"] = (r["value"] == best_value)
             if r["is_best"]:
@@ -533,6 +548,7 @@ def main() -> None:
         all_results["constants"][const_name] = {
             "baseline_value": baseline_value,
             "best_value": best_value,
+            "recommended_value": recommended_value,
             "results": const_results
         }
 
@@ -586,10 +602,17 @@ def main() -> None:
         console.print()
         console.print(table)
 
-        if best_value != baseline_value:
-            console.print(f"\n[bold green]Recommendation: Change {const_name} from {baseline_value} to {best_value}[/bold green]")
+        if recommended_value != baseline_value:
+            console.print(f"\n[bold green]Recommendation: Change {const_name} from {baseline_value} to {recommended_value}[/bold green]")
+            if not baseline_result:
+                console.print(f"[dim](Baseline {baseline_value} not tested, assumed 50% win rate)[/dim]")
         else:
             console.print(f"\n[bold yellow]Recommendation: Keep {const_name} at {baseline_value}[/bold yellow]")
+            if best_value != baseline_value:
+                if baseline_result:
+                    console.print(f"[dim](Best tested value {best_value} with {best_result['win_rate']*100:.1f}% does not beat baseline {baseline_result['win_rate']*100:.1f}%)[/dim]")
+                else:
+                    console.print(f"[dim](Best tested value {best_value} with {best_result['win_rate']*100:.1f}% does not beat assumed baseline 50.0%)[/dim]")
 
     total_elapsed = time.time() - total_start_time
     all_results["total_elapsed_time"] = total_elapsed
@@ -605,10 +628,10 @@ def main() -> None:
     console.print(f"\n[bold]Final Recommendations:[/bold]")
     for const_name, const_data in all_results["constants"].items():
         baseline = const_data["baseline_value"]
-        best = const_data["best_value"]
+        recommended = const_data["recommended_value"]
 
-        if best != baseline:
-            console.print(f"  [green]✓[/green] {const_name}: {baseline} → {best}")
+        if recommended != baseline:
+            console.print(f"  [green]✓[/green] {const_name}: {baseline} → {recommended}")
         else:
             console.print(f"  [yellow]○[/yellow] {const_name}: {baseline} (no change)")
 
