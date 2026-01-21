@@ -61,11 +61,15 @@ public abstract class Robot {
         Debug.printBytecode("BEFORE INIT", Debug.CHECK_BYTECODE_ID);
         MapData.init();
         CommsArray.init();
-        BFS.init();
         Debug.printBytecode("AFTER INIT", Debug.CHECK_BYTECODE_ID);
     }
 
     public void generalBeforeTurn() throws GameActionException {
+        System.out.println(Clock.getBytecodesLeft());
+        if (Clock.getBytecodesLeft() > 1000) {
+            System.out.println("INITIALIZING!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+            BFS.init();
+        }
         Debug.printBytecode("BEFORE GENERAL TURN", Debug.CHECK_BYTECODE_ID);
         Debug.printBytecode("BEFORE REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
         CommsArray.checkForRewriteAndResetPointer();

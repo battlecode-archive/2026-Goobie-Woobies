@@ -1,11 +1,12 @@
 package EXPERIMENTAL_v35_Pathfinder;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
-import battlecode.common.*;
 import EXPERIMENTAL_v35_Pathfinder.Fast.FastIntSet;
+import battlecode.common.Clock;
+import battlecode.common.Direction;
+import battlecode.common.GameActionException;
+import battlecode.common.MapLocation;
 
 public class BFS {
     // Constants
@@ -65,7 +66,7 @@ public class BFS {
         Direction[] dirs = BFS.bfPathfind(map2Longs(testmap), new MapLocation(0, 30), new MapLocation(0, 0), 51);
         if (dirs != null) {
             for (Direction dir : dirs) {
-                Debug.println("DIRECTION: " + dir, 3);
+                System.out.println("DIRECTION: " + dir);
             }
         }
         Robot.rc.resign();
@@ -148,27 +149,6 @@ public class BFS {
     // ******** Pathfinding Code ********
     // **********************************
 
-    // Convolve a long map with 3x3 kernel
-    private static long convolve(long map) {
-        long leftMask = 0b1111111011111110111111101111111011111110111111101111111011111110L; // mask for (map<<1)
-        long rightMask = 0b0111111101111111011111110111111101111111011111110111111101111111L; // mask for (map>>1)
-        long h_shift = (((map << 1) & leftMask) | ((map >>> 1) & rightMask)) | map;
-        return h_shift | (h_shift >>> 8) | (h_shift << 8);
-    }
-
-    private static long bitmask(long paths, long passability) {
-        return paths & passability;
-    }
-
-    // helpers for encoding coordinates into a single code
-    private static int toCode(int y, int x) {
-        return y * 10 + x;
-    }
-
-    private static int[] fromCode(int code) {
-        return new int[]{code / 10, code % 10};
-    }
-
     // Pathfinding using 2D array of longs
     public static Direction[] bfPathfind(long[][] longsMap, MapLocation start, MapLocation end, int maxSteps) throws GameActionException {
         Debug.printBytecode("BEFORE PATHFINDING", 3);
@@ -204,20 +184,27 @@ public class BFS {
         int[] convList = new int[H * W];
         FastIntSet convSet = new FastIntSet();
         int convListIdx = 0;
-        convList[convListIdx] = toCode(startLongY, startLongX);
+        convList[convListIdx] = (startLongY << 8) | startLongX;
         convSet.add(convList[convListIdx++]);
+
+        int avg = 0;
+        int convs = 0;
 
         for (int step = 0; step < maxSteps; step++) {
             for (int idx = 0; idx < convListIdx; idx++) {
-                int[] pos = fromCode(convList[idx]);
-                int y = pos[0];
-                int x = pos[1];
+                ++convs;
+                int bc = Clock.getBytecodesLeft();
+                // 12 Bytecode
+                int y = convList[idx] >>> 8;
+                int x = convList[idx] & 0xFF;
+                long l = paths[step][y][x];
 
-                paths[step + 1][y][x] = convolve(paths[step][y][x]);
+                long hShift = (((l << 1) & 0b1111111011111110111111101111111011111110111111101111111011111110L) | ((l >>> 1) & 0b0111111101111111011111110111111101111111011111110111111101111111L)) | l;
+                paths[step + 1][y][x] = hShift | (hShift >>> 8) | (hShift << 8);
 
                 // up
                 if (y > 0) {
-                    int upCode = toCode(y - 1, x);
+                    int upCode = ((y - 1) << 8) | x;
                     if (convSet.contains(upCode)) {
                         paths[step + 1][y][x] |= (paths[step][y - 1][x] << 56) & TOP_EDGE;
                     } else if ((paths[step][y][x] & TOP_EDGE) != 0) {
@@ -229,7 +216,7 @@ public class BFS {
 
                 // down
                 if (y < H - 1) {
-                    int downCode = toCode(y + 1, x);
+                    int downCode = ((y + 1) << 8) | x;
                     if (convSet.contains(downCode)) {
                         paths[step + 1][y][x] |= (paths[step][y + 1][x] >>> 56) & BOTTOM_EDGE;
                     } else if ((paths[step][y][x] & BOTTOM_EDGE) != 0) {
@@ -241,7 +228,7 @@ public class BFS {
 
                 // left
                 if (x > 0) {
-                    int leftCode = toCode(y, x - 1);
+                    int leftCode = (y << 8) | (x - 1);
                     if (convSet.contains(leftCode)) {
                         paths[step + 1][y][x] |= (paths[step][y][x - 1] << 7) & LEFT_EDGE;
                     } else if ((paths[step][y][x] & LEFT_EDGE) != 0) {
@@ -253,7 +240,7 @@ public class BFS {
 
                 // right
                 if (x < W - 1) {
-                    int rightCode = toCode(y, x + 1);
+                    int rightCode = (y << 8) | (x + 1);
                     if (convSet.contains(rightCode)) {
                         paths[step + 1][y][x] |= (paths[step][y][x + 1] >>> 7) & RIGHT_EDGE;
                     } else if ((paths[step][y][x] & RIGHT_EDGE) != 0) {
@@ -264,9 +251,14 @@ public class BFS {
                 }
 
                 // apply passability mask for this long
-                paths[step + 1][y][x] = bitmask(paths[step + 1][y][x], longsMap[y][x]);
+                paths[step + 1][y][x] = paths[step + 1][y][x] & longsMap[y][x];
+
+                int diff = bc - Clock.getBytecodesLeft();
+                System.out.println(diff);
+                avg += diff;
+                System.out.println("Current average: " + avg);
+                if (Clock.getBytecodesLeft() < 500) Clock.yield();
             }
-//                Thread.sleep(1000);
 
             if (((paths[step + 1][endLongY][endLongX] << endBitIndex) & TOP_LEFT) != 0) {
                 Direction[] dirs = Direction.values();
@@ -297,14 +289,17 @@ public class BFS {
                         }
                     }
                     if (!found) {
+                        System.out.println("Average: " + (avg / convs) + " for " + convs + " convolution iterations.");
                         Debug.printBytecode("AFTER PATHFINDING", 3);
                         return null;
                     }
                 }
+                System.out.println("Average: " + (avg / convs) + " for " + convs + " convolution iterations.");
                 Debug.printBytecode("AFTER PATHFINDING", 3);
                 return directions;
             }
         }
+        System.out.println("Average: " + (avg / convs) + " for " + convs + " convolution iterations.");
         Debug.printBytecode("AFTER PATHFINDING", 3);
         return null;
     }
