@@ -206,3 +206,7 @@ engine_version.txt
 client_version.txt
 .env
 unranked_accepted_teams_rating.json
+
+# optimization tests (folders ending in _test and _baseline)
+**/*_test/
+**/*_baseline/

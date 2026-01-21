@@ -283,10 +283,6 @@ public class BabyRat extends Robot {
         return target;
     }
 
-    boolean isFull() {
-        return rc.getRawCheese() >= Constants.MIN_CHEESE_RETURN;
-    }
-
     void updateHelpTarget() {
         if (helpTarget == null || !rc.canSenseLocation(helpTarget))
             return;

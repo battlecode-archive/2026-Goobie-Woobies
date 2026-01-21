@@ -2,7 +2,6 @@ package v35_CatsLookinUntouchable;
 
 public class Constants {
     public final static int INF = 1000000000;
-    public final static int MIN_CHEESE_RETURN = 60;
     public final static int RAT_KING_HURT_HP = 150;
     public final static int RAT_KING_NEED_CHEESE_THRESHOLD = 300;
     public final static int MAX_RAT_SPAWNS = 16;
