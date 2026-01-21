@@ -91,8 +91,11 @@ public class BabyRat extends Robot {
         if (!hasMicro)
             CheeseManager.tryGrabCheese();
         Debug.printBytecode("AFTER CHEESE 2", Debug.CHECK_BYTECODE_ID);
-        // TrapManager.placeRatTrap();
-        Debug.printBytecode("BEFORE CHEESE 2", Debug.CHECK_BYTECODE_ID);
+
+        // Place traps around cheese mines (only when we have spare cheese)
+        TrapManager.tryPlaceTrapNearMine();
+
+        Debug.printBytecode("BEFORE TRANSFER", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryTransfer();
         Debug.printBytecode("AFTER TURN", Debug.CHECK_BYTECODE_ID);
 
