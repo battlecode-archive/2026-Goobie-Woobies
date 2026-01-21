@@ -102,15 +102,15 @@ public class RatKing extends Robot {
     }
 
     MapLocation getTarget() throws GameActionException {
-        MapLocation target = null;
+        MapLocation target = MapData.getClosestCheeseMine(rc.getLocation());
+        MapLocation cheeseTarget = CheeseManager.findNearestCheese();
+        Debug.addIndicatorString("closeCheeseMine: " + target);
 
-        if (Robot.rc.getGlobalCheese() < Constants.RAT_KING_NEED_CHEESE_THRESHOLD) {
-            target = CheeseManager.findNearestCheese();
-            if (target != null)
-                return target;
+        if (cheeseTarget != null) {
+            if (target != null && Util.chebyshevDistanceTo(cheeseTarget, target) >= 2) {
+                target = cheeseTarget;
+            }
         }
-
-        target = MapData.getClosestCheeseMine(rc.getLocation());
 
         if (target == null)
             target = Robot.centerLoc;

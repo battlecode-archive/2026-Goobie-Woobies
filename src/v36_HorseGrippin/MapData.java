@@ -36,7 +36,7 @@ public class MapData {
             int x = loc.x;
             int y = loc.y;
 
-            if (info.hasCheeseMine()) {
+            if (info.hasCheeseMine() && Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) <= 3) {
                 // Check seen bit and add to buffer BEFORE setting seen bit
                 if (!hasSeen(loc)) {
                     Debug.addIndicatorString("POI: " + info.getMapLocation());
@@ -286,7 +286,7 @@ public class MapData {
 
     public static void blacklistCheeseMineForExploration(MapLocation loc) throws GameActionException {
         int baseCooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
-        int cooldown = baseCooldown;
+        int cooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
 
         MapLocation closestRatKing = CommsArray.getClosestRatKing(loc);
         if (closestRatKing != null) {
