@@ -5,15 +5,15 @@ import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 
 public class Debug {
-    static final boolean VERBOSE = true;
-    static final boolean FAIL_FAST = true;
-    static final boolean INFO = true;
-    static final boolean INDICATORS = true;
+    static final boolean VERBOSE = false;
+    static final boolean FAIL_FAST = false;
+    static final boolean INFO = false;
+    static final boolean INDICATORS = false;
     static final boolean PATHING = true;
     static final boolean MICRO = true;
     static final boolean MAP_DATA = false;
     static final boolean CHECK_BYTECODE = false;
-    static final int CHECK_BYTECODE_ID = 12195;
+    static final int CHECK_BYTECODE_ID = 500;
 
     private static StringBuilder sb;
     private static int startRound = -1;

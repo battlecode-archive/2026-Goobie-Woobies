@@ -24,12 +24,9 @@ public class MicroManager {
             return false;
 
         RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
-        if (robots.length == 0 && CommsSqueak.enemies.size == 0)
+        if (robots.length == 0 && CommsSqueak.enemiesFromSqueak.size == 0)
             return false;
-
-        alwaysInRange = false;
-        if (!rc.isActionReady() || rc.getCarrying() != null)
-            alwaysInRange = true;
+        alwaysInRange = !rc.isActionReady() || rc.getCarrying() != null;
 
         MicroInfo bestMicro = microInfo[8];
 
@@ -49,7 +46,7 @@ public class MicroManager {
             MapLocation l2 = myLoc.add(myDir.rotateLeft());
             MapLocation l3 = myLoc.add(myDir.rotateRight());
             return (rc.onTheMap(l1) && rc.sensePassability(l1)) || (rc.onTheMap(l2) && rc.sensePassability(l2))
-                    || (rc.onTheMap(l3) && rc.sensePassability(l3));
+                || (rc.onTheMap(l3) && rc.sensePassability(l3));
         }
 
         if (rc.canMove(bestMicro.dir)) {
@@ -81,9 +78,9 @@ public class MicroManager {
             microInfo[8].updateEnemy(r);
         }
 
-        CommsSqueak.enemies.updateIterable();
-        for (int i = 0; i < CommsSqueak.enemies.size; i++) {
-            MapLocation r = CommsSqueak.enemies.locs[i];
+        CommsSqueak.enemiesFromSqueak.updateIterable();
+        for (int i = 0; i < CommsSqueak.enemiesFromSqueak.size; i++) {
+            MapLocation r = CommsSqueak.enemiesFromSqueak.locs[i];
             microInfo[0].updateLoc(r);
             microInfo[1].updateLoc(r);
             microInfo[2].updateLoc(r);
@@ -95,7 +92,7 @@ public class MicroManager {
             microInfo[8].updateLoc(r);
         }
 
-        if (robots.length == 0 && CommsSqueak.enemies.size == 0)
+        if (robots.length == 0 && CommsSqueak.enemiesFromSqueak.size == 0)
             return;
 
         robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
@@ -224,10 +221,7 @@ public class MicroManager {
 
             if (dir == Direction.CENTER)
                 return true;
-            if (M.dir == Direction.CENTER)
-                return false;
-
-            return true;
+            return M.dir != Direction.CENTER;
         }
     }
 }
