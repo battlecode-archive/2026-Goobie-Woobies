@@ -5,13 +5,15 @@ import v33_MrDubstep.Fast.*;
 
 /**
  * Squeak Layout:
- * [bits 0-11: first location] [bits 12-23: second location] [bit 24: combat]
- * [bits 25-28: unused] [bits 29-31: symmetry]
+ * Non-combat: [bits 0-11: first location] [bits 12-23: second location] [bits 24-27: unused] [bit 28: combat] [bits 29-31: symmetry]
+ * Combat: [bits 0-11: location] [bits 12-14: direction] [bits 15-27: unused] [bit 28: combat] [bits 29-31: symmetry]
  */
 public class CommsSqueak {
     private static final int LOCATION_MASK = 0xFFF; // 12 bits: (1 << 12) - 1
     private static final int SECOND_LOC_SHIFT = 12;
-    private static final int COMBAT_BIT_POSITION = 24;
+    private static final int COMBAT_BIT_POSITION = 28;
+    private static final int DIR_SHIFT = 12;
+    private static final int DIR_MASK = 0x7; // 3 bits: (1 << 3) - 1
     private static final int SYMMETRY_SHIFT = 29;
     private static final int SYMMETRY_MASK = 0x7; // 3 bits: (1 << 3) - 1
 
@@ -38,6 +40,14 @@ public class CommsSqueak {
         if (isCombat) {
             packed |= 1 << COMBAT_BIT_POSITION;
         }
+        packed |= (symmetryBits & SYMMETRY_MASK) << SYMMETRY_SHIFT;
+        return packed;
+    }
+
+    private static int packCombatSqueak(int loc, int dir, int symmetryBits) {
+        // Pack: 12 bits loc + 3 bits dir in bits 0-14
+        int packed = (loc & LOCATION_MASK) | ((dir & DIR_MASK) << DIR_SHIFT);
+        packed |= 1 << COMBAT_BIT_POSITION;
         packed |= (symmetryBits & SYMMETRY_MASK) << SYMMETRY_SHIFT;
         return packed;
     }
@@ -83,14 +93,22 @@ public class CommsSqueak {
         // Squeak for combat as first prio
         RobotInfo[] enemies = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
 
+        RobotInfo closestEnemyInfo = null;
         if (enemies.length != 0) {
             Debug.addIndicatorString(" !COMB ");
             shouldSqueak = true;
             isCombatSqueak = true;
-            // Encode the closest enemy location in loc1
-            MapLocation enemyLoc = Util.getClosestEnemy(enemies);
-            if (enemyLoc != null) {
-                loc1 = Util.locationToInt(enemyLoc);
+            // Find closest enemy and get their location and facing direction
+            int minDist = Constants.INF;
+            for (RobotInfo enemy : enemies) {
+                int dist = myLoc.distanceSquaredTo(enemy.getLocation());
+                if (closestEnemyInfo == null || dist < minDist) {
+                    closestEnemyInfo = enemy;
+                    minDist = dist;
+                }
+            }
+            if (closestEnemyInfo != null) {
+                loc1 = Util.locationToInt(closestEnemyInfo.getLocation());
             }
         } else {
             // Squeak for king POI and symm as second prio
@@ -131,7 +149,17 @@ public class CommsSqueak {
             symmetryBitsToSqueak = getSymmetryBitsForSqueak();
         }
 
-        int packed = packDualLocationsWithSymmetry(loc1, loc2, symmetryBitsToSqueak, isCombatSqueak);
+        int packed;
+        if (isCombatSqueak) {
+            // For combat squeaks, pack loc + enemy's facing direction
+            int dir = 0;
+            if (closestEnemyInfo != null) {
+                dir = closestEnemyInfo.getDirection().ordinal();
+            }
+            packed = packCombatSqueak(loc1, dir, symmetryBitsToSqueak);
+        } else {
+            packed = packDualLocationsWithSymmetry(loc1, loc2, symmetryBitsToSqueak, isCombatSqueak);
+        }
         if (trySqueak(packed)) {
             if (symmetryBitsToSqueak != 0) {
                 if (isRatKingInRange) {
@@ -216,26 +244,36 @@ public class CommsSqueak {
         }
 
         int symmetryBits = extractSymmetryBits(packedSqueak);
-        int loc1 = packedSqueak & LOCATION_MASK;
-        int loc2 = (packedSqueak >> SECOND_LOC_SHIFT) & LOCATION_MASK;
 
         if (combatBit != 0) {
-            // Combat squeak: loc1 contains the enemy location
-            if (loc1 != NULL_LOCATION_INT && loc1 < 0xFFC) {
-                MapLocation enemyLoc = Util.intToLocation(loc1);
+            // Combat squeak: bits 0-11 contain location, bits 12-14 contain direction
+            int loc = packedSqueak & LOCATION_MASK;
+            int dir = (packedSqueak >> DIR_SHIFT) & DIR_MASK;
+            
+            if (loc != NULL_LOCATION_INT && loc < 0xFFC) {
+                MapLocation enemyLoc = Util.intToLocation(loc);
                 if (enemyLoc != null) {
                     Robot.helpTarget = enemyLoc;
                     if (!enemies.contains(enemyLoc) && !Robot.rc.canSenseLocation(enemyLoc))
                         enemies.add(enemyLoc);
                 }
+                
+                // Pack loc+dir into a single int and add to combatSqueaks FastIntSet
+                // Format: (loc << 3) | dir (15 bits total)
+                int locDirCombo = (loc << 3) | dir;
+                combatSqueaks.add(locDirCombo);
             }
-            // Don't process loc1/loc2 as POI locations for combat squeaks
+            // Don't process as POI locations for combat squeaks
             // Still process symmetry if present
             if (symmetryBits != 0) {
                 processSymmetryInfo(symmetryBits);
             }
             return;
         }
+
+        // Non-combat squeak: extract dual locations
+        int loc1 = packedSqueak & LOCATION_MASK;
+        int loc2 = (packedSqueak >> SECOND_LOC_SHIFT) & LOCATION_MASK;
 
         // Non-combat squeak: process as POI locations
         boolean hasLoc1 = loc1 != NULL_LOCATION_INT && loc1 < 0xFFC;
