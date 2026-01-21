@@ -21,4 +21,6 @@ public class Constants {
     public final static int CHEESE_MINE_BLACKLIST_COOLDOWN = (Robot.W + Robot.H) / 4;
 
     public final static int USE_ALL_CHEESE_THRESHOLD = 20;
+
+    public final static int USE_CHEESE_FOR_TRAPS_THRESHOLD = 2000;
 }

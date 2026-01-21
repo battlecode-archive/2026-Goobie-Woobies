@@ -3,12 +3,16 @@ package v34_GitLookinTouchable;
 import battlecode.common.*;
 
 public class MicroManager {
+    static final int MAX_SENSED_CATS = 10;
+
     static RobotController rc;
     static int myRange;
     static boolean alwaysInRange = false;
     static MicroInfo[] microInfo;
     static Direction[] dirs = Direction.values();
     static int rangeExtended = 8;
+    static RobotInfo[] sensedCats = new RobotInfo[MAX_SENSED_CATS];
+    static int sensedCatsIdx = 0;
 
     static boolean hurt() {
         return rc.getHealth() <= Constants.HURT_HP;
@@ -23,13 +27,10 @@ public class MicroManager {
         if (!rc.isMovementReady())
             return false;
 
-        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
-        if (robots.length == 0 && CommsSqueak.enemies.size == 0)
+        if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0 && CommsSqueak.enemies.size == 0)
             return false;
 
-        alwaysInRange = false;
-        if (!rc.isActionReady() || rc.getCarrying() != null)
-            alwaysInRange = true;
+        alwaysInRange = !rc.isActionReady() || rc.getCarrying() != null;
 
         MicroInfo bestMicro = microInfo[8];
 
@@ -62,7 +63,7 @@ public class MicroManager {
 
     static void computeMicroArray() throws GameActionException {
         RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared);
-
+        sensedCatsIdx = 0;
         microInfo = new MicroInfo[9];
         for (int i = 0; i < 9; i++)
             microInfo[i] = new MicroInfo(dirs[i]);
@@ -70,6 +71,9 @@ public class MicroManager {
         for (RobotInfo r : robots) {
             if (r.getTeam() == Robot.team)
                 continue;
+            if (r.getType().isCatType())
+                sensedCats[sensedCatsIdx++] = r;
+
             microInfo[0].updateEnemy(r);
             microInfo[1].updateEnemy(r);
             microInfo[2].updateEnemy(r);
@@ -110,6 +114,21 @@ public class MicroManager {
             microInfo[7].updateAlly(r);
             microInfo[8].updateAlly(r);
         }
+
+        microInfo[0].checkIfInCatExclusionZone();
+        microInfo[1].checkIfInCatExclusionZone();
+        microInfo[2].checkIfInCatExclusionZone();
+        microInfo[3].checkIfInCatExclusionZone();
+        microInfo[4].checkIfInCatExclusionZone();
+        microInfo[5].checkIfInCatExclusionZone();
+        microInfo[6].checkIfInCatExclusionZone();
+        microInfo[7].checkIfInCatExclusionZone();
+        microInfo[8].checkIfInCatExclusionZone();
+
+//        for (MicroInfo info : microInfo) {
+//            int safe = info.safe();
+//            Debug.setIndicatorDot(info.loc, (int)(-Math.max(-5, safe) / 5.0 * 255), (int)(Math.min(5, safe) / 5.0 * 255), 0);
+//        }
     }
 
     static class MicroInfo {
@@ -119,6 +138,7 @@ public class MicroManager {
         MapLocation closestEnemy;
         boolean ratNapThreat = false;
         boolean catInRange = false;
+        boolean inCatExclusionZone = false;
         int enemiesInRange = 0;
         int enemiesInMoveRange = 0;
         int alliesDist2 = 1 + CommsSqueak.allies2;
@@ -143,8 +163,9 @@ public class MicroManager {
                 ++enemiesInRange;
             if (dist <= rangeExtended) {
                 ++enemiesInMoveRange;
-                if (r.getType().isCatType())
+                if (r.getType().isCatType()) {
                     catInRange = true;
+                }
             }
         }
 
@@ -169,17 +190,22 @@ public class MicroManager {
         }
 
         int safe() {
+            int score = 0;
             if (!canMove)
-                return -2;
-            if (catInRange)
-                return -1;
-            if (alliesDist2 <= 1 && enemiesInRange > 1)
-                return 0;
-            if (enemiesInRange > 2)
-                return 0;
+                score -= 3;
+            if (inCatExclusionZone)
+                score -= 2;
+//            if (catInRange)
+//                score -= 1;
+//            if (alliesDist2 <= 1 && enemiesInRange > 1)
+//                return 0;
+//            if (enemiesInRange > 2)
+//                return 0;
+            if (alliesDist2 > enemiesInRange)
+                score += 1;
             if (enemiesInMoveRange > alliesDist5)
-                return 1;
-            return 2;
+                score += 1;
+            return score;
         }
 
         boolean inRange() {
@@ -228,6 +254,39 @@ public class MicroManager {
                 return false;
 
             return true;
+        }
+
+        void checkIfInCatExclusionZone() {
+            for (int i = 0; i < sensedCatsIdx; i++) {
+                // Maybe change vision angle to CAT instead of BABY_RAT?
+                if (sensedCats[i].location.isWithinDistanceSquared(loc, UnitType.CAT.visionConeRadiusSquared, sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
+                    inCatExclusionZone = true;
+                    return;
+                }
+            }
+            inCatExclusionZone = false;
+        }
+
+        void checkIfInCatExclusionZoneB() {
+            for (int i = 0; i < sensedCatsIdx; i++) {
+                RobotInfo cat = sensedCats[i];
+                int deltaX = loc.x - cat.location.x;
+                int deltaY = loc.y - cat.location.y;
+
+                inCatExclusionZone = switch (cat.direction) {
+                    case NORTH -> deltaX >= 0 && deltaX <= 1 && deltaY >= 0 && deltaY <= 3;
+                    case SOUTH -> deltaX >= 0 && deltaX <= 1 && deltaY >= -2 && deltaY <= 0;
+                    case EAST -> deltaX >= 0 && deltaX <= 3 && deltaY >= 0 && deltaY <= 1;
+                    case WEST -> deltaX >= -3 && deltaX <= 0 && deltaY >= 0 && deltaY <= 1;
+                    case NORTHEAST -> deltaX >= 1 && deltaX <= 3 && deltaY >= 1 && deltaY <= 3;
+                    case SOUTHEAST -> deltaX >= 1 && deltaX <= 3 && deltaY >= -2 && deltaY <= 0;
+                    case SOUTHWEST -> deltaX >= -2 && deltaX <= 0 && deltaY >= -2 && deltaY <= 0;
+                    case NORTHWEST -> deltaX >= -2 && deltaX <= 0 && deltaY >= 1 && deltaY <= 3;
+                    default -> false;
+                };
+
+                if (inCatExclusionZone) return;
+            }
         }
     }
 }

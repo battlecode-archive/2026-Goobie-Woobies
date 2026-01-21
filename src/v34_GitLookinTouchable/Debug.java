@@ -13,7 +13,7 @@ public class Debug {
     static final boolean MICRO = true;
     static final boolean MAP_DATA = false;
     static final boolean CHECK_BYTECODE = false;
-    static final int CHECK_BYTECODE_ID = 12195;
+    static final int CHECK_BYTECODE_ID = 6969;
 
     private static StringBuilder sb;
     private static int startRound = -1;

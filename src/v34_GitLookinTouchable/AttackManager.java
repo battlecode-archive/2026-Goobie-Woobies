@@ -42,15 +42,16 @@ public class AttackManager {
                 MapLocation catLoc = getAttackableCatLocation(r.location);
                 if (catLoc == null)
                     continue;
-                Debug.addIndicatorString(String.format("WE ATTACKIN A CAT AT (%d, %d)", catLoc.x, catLoc.y));
             } else if (!Robot.rc.canAttack(r.getLocation()))
                 continue;
 
             target = compare(target, r);
-            if (target.equals(r) && r.getType().isCatType()) {
-                targetLoc = getAttackableCatLocation(r.location);
-            } else {
-                targetLoc = target.location;
+            if (target.equals(r)) {
+                if (target.getType().isCatType()) {
+                    targetLoc = getAttackableCatLocation(r.location);
+                } else {
+                    targetLoc = target.location;
+                }
             }
         }
 
@@ -60,7 +61,10 @@ public class AttackManager {
         if (Robot.rc.canTurn())
             Robot.rc.turn(Robot.rc.getLocation().directionTo(targetLoc));
 
-        if (target.getHealth() == Robot.rc.getHealth()) {
+        if (!target.getType().isCatType() && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD && TrapManager.fuzzyPlaceRatTrap(targetLoc))
+            return;
+
+        if (target.getHealth() == Robot.rc.getHealth() || target.getHealth() == Robot.rc.getHealth() + 11) {
             Robot.rc.attack(targetLoc, 1);
             return;
         }
@@ -69,8 +73,9 @@ public class AttackManager {
 //            if (rawCheese < TrapType.RAT_TRAP.buildCost || rawCheese >= TrapType.RAT_TRAP.buildCost * 2 || !TrapManager.fuzzyPlaceRatTrap(targetLoc))
             if (!(rawCheese >= TrapType.RAT_TRAP.buildCost && TrapManager.fuzzyPlaceRatTrap(targetLoc)))
                 Robot.rc.attack(targetLoc, rawCheese);
-        } else if (!target.getType().isCatType() || !TrapManager.fuzzyPlaceCatTrap(targetLoc))
+        } else if (!target.getType().isCatType() || !TrapManager.fuzzyPlaceCatTrap(targetLoc)) {
             Robot.rc.attack(targetLoc);
+        }
     }
 
     static RobotInfo compare(RobotInfo A, RobotInfo B) {

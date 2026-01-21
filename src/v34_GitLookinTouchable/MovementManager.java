@@ -52,6 +52,8 @@ public class MovementManager {
     }
 
     static boolean canMove(Direction dir) {
+        if (Robot.rc.getType().isBabyRatType() && MicroManager.microInfo[dir.ordinal()].inCatExclusionZone)
+            return false;
         return movementTypes[dir.ordinal()] != IMPASSABLE;
     }
 
