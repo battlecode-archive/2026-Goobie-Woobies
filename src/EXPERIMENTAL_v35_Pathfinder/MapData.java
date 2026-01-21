@@ -41,9 +41,9 @@ public class MapData {
             int localChunkX = x % 8;
             int localChunkY = y % 8;
             if (info.isPassable()) {
-                BFS.map[chunkY][chunkX] |= 0b1000000000000000000000000000000000000000000000000000000000000000L >>> localChunkY * 8 + localChunkX;
+                BFS.map[chunkY * BFS.W + chunkX] |= 0b1000000000000000000000000000000000000000000000000000000000000000L >>> localChunkY * 8 + localChunkX;
             } else {
-                BFS.map[chunkY][chunkX] &= 0b0111111111111111111111111111111111111111111111111111111111111111L >>> localChunkY * 8 + localChunkX;
+                BFS.map[chunkY * BFS.W + chunkX] &= 0b0111111111111111111111111111111111111111111111111111111111111111L >>> localChunkY * 8 + localChunkX;
             }
 
             if (info.hasCheeseMine()) {

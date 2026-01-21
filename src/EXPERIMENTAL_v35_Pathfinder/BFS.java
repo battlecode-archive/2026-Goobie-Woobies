@@ -20,7 +20,10 @@ public class BFS {
     private static final long LEFT_EDGE     = 0b1000000010000000100000001000000010000000100000001000000010000000L;
     private static final long RIGHT_EDGE    = 0b0000000100000001000000010000000100000001000000010000000100000001L;
 
-    public static long[][] map;
+    public static long[] map;
+
+    public static int W;
+    public static int H;
 
     private static int[][] testmap = new int[][] {
       {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
@@ -59,10 +62,10 @@ public class BFS {
     };
     
     public static void init() throws GameActionException {
-        map = new long[(int) Math.ceil(Robot.H / 8.0)][(int) Math.ceil(Robot.W / 8.0)];
-        for (long[] row : map) {
-            Arrays.fill(row, 0b1111111111111111111111111111111111111111111111111111111111111111L);
-        }
+        W = (int)Math.ceil(Robot.W / 8.0);
+        H = (int)Math.ceil(Robot.H / 8.0);
+        map = new long[W * H];
+        Arrays.fill(map, 0b1111111111111111111111111111111111111111111111111111111111111111L);
         Direction[] dirs = BFS.bfPathfind(map2Longs(testmap), new MapLocation(0, 30), new MapLocation(0, 0), 51);
         if (dirs != null) {
             for (Direction dir : dirs) {
@@ -149,7 +152,7 @@ public class BFS {
     // ******** Pathfinding Code ********
     // **********************************
 
-    // Pathfinding using 2D array of longs
+    // Pathfinding using 1D array of longs
     public static Direction[] bfPathfind(long[][] longsMap, MapLocation start, MapLocation end, int maxSteps) throws GameActionException {
         Debug.printBytecode("BEFORE PATHFINDING", 3);
         if (end == null)
@@ -174,14 +177,15 @@ public class BFS {
             return null;
         }
 
-        int H = longsMap.length;
-        int W = longsMap[0].length;
-        long[][][] paths = new long[maxSteps + 1][H][W];
+        int h = longsMap.length;
+        int w = longsMap[0].length;
+
+        long[][][] paths = new long[maxSteps + 1][h][w];
         paths[0][startLongY][startLongX] = TOP_LEFT >>> startBitIndex;
 
-        boolean[][] expanded = new boolean[H][W];
+        boolean[][] expanded = new boolean[h][w];
         expanded[startLongY][startLongX] = true;
-        int[] convList = new int[H * W];
+        int[] convList = new int[h * w];
         FastIntSet convSet = new FastIntSet();
         int convListIdx = 0;
         convList[convListIdx] = (startLongY << 8) | startLongX;
@@ -215,7 +219,7 @@ public class BFS {
                 }
 
                 // down
-                if (y < H - 1) {
+                if (y < h - 1) {
                     int downCode = ((y + 1) << 8) | x;
                     if (convSet.contains(downCode)) {
                         paths[step + 1][y][x] |= (paths[step][y + 1][x] >>> 56) & BOTTOM_EDGE;
@@ -239,7 +243,7 @@ public class BFS {
                 }
 
                 // right
-                if (x < W - 1) {
+                if (x < w - 1) {
                     int rightCode = (y << 8) | (x + 1);
                     if (convSet.contains(rightCode)) {
                         paths[step + 1][y][x] |= (paths[step][y][x + 1] >>> 7) & RIGHT_EDGE;
@@ -279,7 +283,7 @@ public class BFS {
                         int prevLongX = prevX / 8;
 
                         int prevBitIndex = (prevY % 8) * 8 + (prevX % 8);
-                        if (prevLongY >= 0 && prevLongY < H && prevLongX >= 0 && prevLongX < W &&
+                        if (prevLongY >= 0 && prevLongY < h && prevLongX >= 0 && prevLongX < w &&
                             ((paths[prevStep][prevLongY][prevLongX] << prevBitIndex) & TOP_LEFT) != 0) {
                             directions[directionsIdx--] = dir;
                             current = prevLoc;

@@ -1,8 +1,13 @@
 package EXPERIMENTAL_v35_Pathfinder;
 
-import battlecode.common.*;
-
-import java.util.List;
+import battlecode.common.Direction;
+import battlecode.common.GameActionException;
+import battlecode.common.GameConstants;
+import battlecode.common.MapInfo;
+import battlecode.common.MapLocation;
+import battlecode.common.RobotController;
+import battlecode.common.RobotInfo;
+import battlecode.common.UnitType;
 
 public class BabyRat extends Robot {
     public static MapLocation closestRatKing;
@@ -121,7 +126,7 @@ public class BabyRat extends Robot {
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
         Debug.printBytecode("BEFORE BFS", Debug.CHECK_BYTECODE_ID);
-        Direction[] dirs = BFS.bfPathfind(BFS.map, rc.getLocation(), target, 25);
+        Direction[] dirs = null;
         Debug.printBytecode("AFTER BFS", Debug.CHECK_BYTECODE_ID);
         if (dirs != null) MovementManager.move(dirs[0]);
         if (target != null) BugNav.fuzzyMove(rc.getLocation().directionTo(target));
