@@ -70,7 +70,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -107,9 +107,7 @@ public class CommsSqueak {
                     minDist = dist;
                 }
             }
-            if (closestEnemyInfo != null) {
-                loc1 = Util.locationToInt(closestEnemyInfo.getLocation());
-            }
+            loc1 = Util.locationToInt(closestEnemyInfo.getLocation());
         } else {
             // Squeak for king POI and symm as second prio
             if (isRatKingInRange) {
@@ -152,10 +150,7 @@ public class CommsSqueak {
         int packed;
         if (isCombatSqueak) {
             // For combat squeaks, pack loc + enemy's facing direction
-            int dir = 0;
-            if (closestEnemyInfo != null) {
-                dir = closestEnemyInfo.getDirection().ordinal();
-            }
+            int dir = closestEnemyInfo.getDirection().ordinal();
             packed = packCombatSqueak(loc1, dir, symmetryBitsToSqueak);
         } else {
             packed = packDualLocationsWithSymmetry(loc1, loc2, symmetryBitsToSqueak, isCombatSqueak);
@@ -193,7 +188,7 @@ public class CommsSqueak {
 
     public static void readSqueaks() throws GameActionException {
         Message[] squeaks = Robot.rc.readSqueaks(-1);
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
@@ -249,7 +244,7 @@ public class CommsSqueak {
             // Combat squeak: bits 0-11 contain location, bits 12-14 contain direction
             int loc = packedSqueak & LOCATION_MASK;
             int dir = (packedSqueak >> DIR_SHIFT) & DIR_MASK;
-            
+
             if (loc != NULL_LOCATION_INT && loc < 0xFFC) {
                 MapLocation enemyLoc = Util.intToLocation(loc);
                 if (enemyLoc != null) {
@@ -257,7 +252,7 @@ public class CommsSqueak {
                     if (!enemies.contains(enemyLoc) && !Robot.rc.canSenseLocation(enemyLoc))
                         enemies.add(enemyLoc);
                 }
-                
+
                 // Pack loc+dir into a single int and add to combatSqueaks FastIntSet
                 // Format: (loc << 3) | dir (15 bits total)
                 int locDirCombo = (loc << 3) | dir;
