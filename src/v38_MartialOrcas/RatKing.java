@@ -122,10 +122,10 @@ public class RatKing extends Robot {
         int globalCheese = rc.getGlobalCheese();
         int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() / 2 :
             MapData.getKnownCheeseMinesCount();
-        int effectiveCheese = globalCheese + (knownCheeseMines * 100);
+//        int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
         // If above 3000 cheese, spawn regardless of limit
-        if (globalCheese >= 3000) {
+        if (globalCheese >= 2600) {
             SpawnManager.spawn();
             return;
         }
@@ -155,7 +155,7 @@ public class RatKing extends Robot {
             return 12;
         if (globalCheese < 1400)
             return 16;
-        if (globalCheese < 2400)
+        if (globalCheese < 2000) // 55.81%
             return 20;
         // 2000-2999: continue pattern with 24
         return 24;
