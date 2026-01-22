@@ -253,6 +253,8 @@ public class MicroManager {
                 return -2;
             if (catInRange)
                 return -1;
+            if (inCatExclusionZone)
+                return -1;
             if (alliesDist2 <= 1 && enemiesInRange > 1)
                 return 0;
             if (enemiesInRange > 2)
