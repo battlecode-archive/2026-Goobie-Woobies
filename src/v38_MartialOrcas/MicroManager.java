@@ -27,15 +27,15 @@ public class MicroManager {
         if (!canMove && !canTurn)
             return false;
 
-        if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0
-                && CommsSqueak.enemies.size == 0)
+//        if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0
+        if (MapData.cachedEnemyRats.length == 0 && CommsSqueak.enemies.size == 0)
             return false;
 
         alwaysInRange = !rc.isActionReady() || rc.getCarrying() != null;
         canAct = rc.isActionReady();
 
         MicroInfo bestMicro = microInfo[8];
-        for (int i = 8; i >= 0; --i) {
+        for (int i = 8; --i >= 0; ) {
             if (microInfo[i].isBetter(bestMicro))
                 bestMicro = microInfo[i];
         }
@@ -69,13 +69,15 @@ public class MicroManager {
     }
 
     static void computeMicroArray() throws GameActionException {
-        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared);
+//        RobotInfo[] robots = rc.senseNearbyRobots(Robot.visionRadiusSquared);
         sensedCatsIdx = 0;
         microInfo = new MicroInfo[9];
         for (int i = 0; i < 9; i++)
             microInfo[i] = new MicroInfo(dirs[i]);
 
-        for (RobotInfo r : robots) {
+        RobotInfo r;
+        for (int i = MapData.cachedRobotInfos.length; --i >= 0; ) {
+            r = MapData.cachedRobotInfos[i];
             if (r.getTeam() == Robot.team)
                 continue;
             if (r.getType().isCatType())
@@ -109,11 +111,14 @@ public class MicroManager {
             microInfo[8].updateEnemy(l, d);
         }
 
-        if (robots.length == 0 && CommsSqueak.enemies.size == 0)
+        if (MapData.cachedRobotInfos.length == 0 && CommsSqueak.enemies.size == 0)
             return;
 
-        robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
-        for (RobotInfo r : robots) {
+//        robots = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
+//        for (RobotInfo r : robots) {
+        for (int i = MapData.cachedAllies.length; --i >= 0; ) {
+            if (i < MapData.cachedAlliesPointer) break;
+            r = MapData.cachedAllies[i];
             microInfo[0].updateAlly(r);
             microInfo[1].updateAlly(r);
             microInfo[2].updateAlly(r);
@@ -206,7 +211,7 @@ public class MicroManager {
         void updateEnemy(RobotInfo r) {
             int dist = r.location.distanceSquaredTo(loc);
             boolean isFacingMe = r.location.isWithinDistanceSquared(loc, Robot.visionRadiusSquared, r.direction,
-                    Robot.visionAngle);
+                Robot.visionAngle);
 
             if (dist < minDistToEnemy) {
                 minDistToEnemy = dist;
@@ -304,17 +309,14 @@ public class MicroManager {
 
             if (dir == Direction.CENTER)
                 return true;
-            if (M.dir == Direction.CENTER)
-                return false;
-
-            return true;
+            return M.dir != Direction.CENTER;
         }
 
         void checkIfInCatExclusionZone() {
             for (int i = 0; i < sensedCatsIdx; i++) {
                 // Maybe change vision angle to CAT instead of BABY_RAT?
                 if (sensedCats[i].location.isWithinDistanceSquared(loc, UnitType.CAT.visionConeRadiusSquared,
-                        sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
+                    sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
                     inCatExclusionZone = true;
                     return;
                 }

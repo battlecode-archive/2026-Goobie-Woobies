@@ -25,7 +25,7 @@ public class RatKingMicroManager {
 
         MicroInfo bestMicro = microInfo[8];
 
-        for (int i = 8; i >= 0; --i) {
+        for (int i = 8; --i >= 0; ) {
             if (microInfo[i].isBetter(bestMicro))
                 bestMicro = microInfo[i];
         }
@@ -146,10 +146,7 @@ public class RatKingMicroManager {
 
             if (dir == Direction.CENTER)
                 return true;
-            if (M.dir == Direction.CENTER)
-                return false;
-
-            return true;
+            return M.dir != Direction.CENTER;
         }
     }
 }

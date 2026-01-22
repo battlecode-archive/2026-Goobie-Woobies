@@ -70,8 +70,8 @@ public class CarryManager {
         Direction dir = me.directionTo(loc);
 
         boolean aligned = loc.equals(ratKing)
-                ? isAlignedRatKing(me, loc)
-                : isAligned(me, loc);
+            ? isAlignedRatKing(me, loc)
+            : isAligned(me, loc);
 
         if (!aligned) {
             if (!Robot.rc.canTurn())
@@ -104,9 +104,13 @@ public class CarryManager {
             return;
 
         RobotInfo target = null;
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(GameConstants.ATTACK_DISTANCE_SQUARED, Robot.opponent);
 
-        for (RobotInfo r : robots) {
+        Debug.println("len:" + MapData.cachedAttackableRats.length);
+        RobotInfo r;
+        for (int i = MapData.cachedAttackableRats.length; --i >= 0; ) {
+            if (i < MapData.cachedAttackableRatsPointer) break;
+            r = MapData.cachedAttackableRats[i];
+
             if (!Robot.rc.canCarryRat(r.getLocation()))
                 continue;
             if (r.getHealth() < 20)
@@ -128,10 +132,10 @@ public class CarryManager {
             return A;
 
         if (A.getCarryingRobot() != null
-                && A.getCarryingRobot().getTeam() == Robot.team)
+            && A.getCarryingRobot().getTeam() == Robot.team)
             return A;
         if (B.getCarryingRobot() != null
-                && B.getCarryingRobot().getTeam() == Robot.team)
+            && B.getCarryingRobot().getTeam() == Robot.team)
             return B;
 
         if (A.getHealth() < B.getHealth())
@@ -144,17 +148,22 @@ public class CarryManager {
         ratKing = null;
 
         int minDist = Constants.INF;
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
 
-        for (RobotInfo r : robots) {
-            MapLocation loc = r.getLocation();
+        RobotInfo r;
+        MapLocation loc;
+        int d;
+//        for (RobotInfo r : MapData.cachedAttackableEnemies) {
+        for (int i = MapData.cachedAttackableRats.length; --i >= 0; ) {
+            if (i < MapData.cachedAttackableRatsPointer) break;
+            r = MapData.cachedAttackableRats[i];
+            loc = MapData.cachedAttackableRats[i].getLocation();
 
             if (r.getType().isRatKingType()) {
                 ratKing = loc;
                 continue;
             }
 
-            int d = me.distanceSquaredTo(loc);
+            d = me.distanceSquaredTo(loc);
             if (enemy == null || d < minDist) {
                 enemy = loc;
                 minDist = d;
@@ -163,11 +172,8 @@ public class CarryManager {
     }
 
     static MapLocation getCat() throws GameActionException {
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared);
-
-        for (RobotInfo r : robots) {
-            if (r.getType().isCatType())
-                return r.getLocation();
+        if (MapData.cachedAttackableRats.length > 0) {
+            return MapData.cachedAttackableRats[0].getLocation();
         }
         return null;
     }
@@ -179,15 +185,18 @@ public class CarryManager {
 
         int minDist = Constants.INF;
         MapLocation cWall = null;
-        MapInfo[] infos = Robot.rc.senseNearbyMapInfos(Robot.visionRadiusSquared);
 
-        for (MapInfo info : infos) {
+        MapInfo info;
+        MapLocation loc;
+        int d;
+        MapData.cachedMapInfos = Robot.rc.senseNearbyMapInfos();
+        for (int i = MapData.cachedMapInfos.length; --i >= 0; ) {
+            info = MapData.cachedMapInfos[i];
             if (info.isPassable())
                 continue;
 
-            MapLocation loc = info.getMapLocation();
-
-            int d = me.distanceSquaredTo(loc);
+            loc = info.getMapLocation();
+            d = me.distanceSquaredTo(loc);
             if (cWall == null || d < minDist) {
                 cWall = loc;
                 minDist = d;
@@ -213,7 +222,7 @@ public class CarryManager {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = -1; dy <= 1; dy++) {
                 if (isAligned(me,
-                        new MapLocation(center.x + dx, center.y + dy)))
+                    new MapLocation(center.x + dx, center.y + dy)))
                     return true;
             }
         }

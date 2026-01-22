@@ -12,15 +12,13 @@ public class AttackManager {
         int myHealth = Robot.rc.getHealth();
         int rawCheese = Robot.rc.getRawCheese();
 
-        int attackRadius = GameConstants.ATTACK_DISTANCE_SQUARED;
-        if (Robot.rc.getType().isRatKingType())
-            attackRadius = GameConstants.RAT_KING_ATTACK_DISTANCE_SQUARED;
-        RobotInfo[] robots = Robot.rc.senseNearbyRobots(attackRadius);
-
-        for (RobotInfo r : robots) {
-            if (r.getTeam() == Robot.team)
-                continue;
-
+//        RobotInfo[] robots = Robot.rc.senseNearbyRobots(attackRadius);
+//        for (RobotInfo r : robots) {
+        RobotInfo r;
+//        for (int i = MapData.cachedAttackableRatsAndCats.length; --i >= 0; ) {
+        for (int i = MapData.cachedAttackableRatsAndCats.length; --i >= 0; ) {
+            if (i < MapData.cachedAttackableRatsAndCatsPointer) break;
+            r = MapData.cachedAttackableRatsAndCats[i];
             if (r.getType().isRatKingType()) {
                 MapLocation loc = getAttackableLocationNear(r.getLocation());
                 if (loc == null)
@@ -28,7 +26,7 @@ public class AttackManager {
 
                 if (myHealth <= Constants.USE_ALL_CHEESE_THRESHOLD) {
                     if (rawCheese >= TrapType.RAT_TRAP.buildCost && rawCheese < TrapType.RAT_TRAP.buildCost * 2
-                            && Robot.rc.canPlaceRatTrap(loc)) {
+                        && Robot.rc.canPlaceRatTrap(loc)) {
                         Robot.rc.placeRatTrap(loc);
                     } else {
                         Robot.rc.attack(loc, rawCheese);
@@ -63,7 +61,7 @@ public class AttackManager {
             Robot.rc.turn(Robot.rc.getLocation().directionTo(targetLoc));
 
         if (!target.getType().isCatType() && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
-                && TrapManager.fuzzyPlaceRatTrap(targetLoc))
+            && TrapManager.fuzzyPlaceRatTrap(targetLoc))
             return;
 
         int enemyHP = target.getHealth();
@@ -81,8 +79,8 @@ public class AttackManager {
         }
 
         if (!target.getType().isCatType()
-                && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
-                && TrapManager.fuzzyPlaceRatTrap(targetLoc)) {
+            && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
+            && TrapManager.fuzzyPlaceRatTrap(targetLoc)) {
             return;
         }
 

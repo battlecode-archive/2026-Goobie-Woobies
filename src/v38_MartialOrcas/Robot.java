@@ -7,14 +7,14 @@ import java.util.Random;
 public abstract class Robot {
     public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
-            Direction.NORTH,
-            Direction.NORTHEAST,
-            Direction.EAST,
-            Direction.SOUTHEAST,
-            Direction.SOUTH,
-            Direction.SOUTHWEST,
-            Direction.WEST,
-            Direction.NORTHWEST,
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.NORTHWEST,
     };
 
     /**
@@ -34,6 +34,7 @@ public abstract class Robot {
     public static Team opponent;
     public static int visionRadiusSquared;
     public static int visionAngle;
+    public static int attackRadiusSquared;
     public static MapLocation centerLoc;
     public static MapLocation helpTarget;
 

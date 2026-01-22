@@ -5,9 +5,9 @@ import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 
 public class Debug {
-    static final boolean VERBOSE = true;
+    static final boolean VERBOSE = false;
     static final boolean FAIL_FAST = true;
-    static final boolean INFO = true;
+    static final boolean INFO = false;
     static final boolean INDICATORS = true;
     static final boolean PATHING = true;
     static final boolean MICRO = true;

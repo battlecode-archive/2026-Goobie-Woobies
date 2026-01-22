@@ -10,8 +10,20 @@ public class BabyRat extends Robot {
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
+        attackRadiusSquared = GameConstants.ATTACK_DISTANCE_SQUARED;
         MicroManager.init();
         Explore.init();
+
+        MapData.cachedAllies = new RobotInfo[22];
+        MapData.cachedEnemyRats = new RobotInfo[22];
+        MapData.cachedAttackableRats = new RobotInfo[22];
+        MapData.cachedAttackableRatsAndCats = new RobotInfo[22];
+        MapData.cachedCats = new RobotInfo[22];
+        MapData.cachedAlliesPointer = 22;
+        MapData.cachedEnemiesPointer = 22;
+        MapData.cachedAttackableRatsPointer = 22;
+        MapData.cachedAttackableRatsAndCatsPointer = 22;
+        MapData.cachedCatsPointer = 22;
     }
 
     @Override
@@ -25,6 +37,9 @@ public class BabyRat extends Robot {
         if (turnCount > 0) {
             MapData.updateMapInfos();
         }
+        MapData.updateRobotInfoCaches();
+//        MapData.cachedMapInfos = Robot.rc.senseNearbyMapInfos();
+
         Debug.printBytecode("AFTER MAP INFOS", Debug.CHECK_BYTECODE_ID);
 
         if (Robot.turnCount == 0) {
@@ -33,8 +48,8 @@ public class BabyRat extends Robot {
         }
 
         Debug.printBytecode("BEFORE COMMS", Debug.CHECK_BYTECODE_ID);
+        CommsArray.syncSymmetryFromGlobalArray();
         if (turnCount > 0) {
-            CommsArray.syncSymmetryFromGlobalArray();
             CommsSqueak.purgeKingBuffersAtStartOfTurn();
             CommsSqueak.enemies.clear();
             CommsSqueak.readSqueaks();
@@ -44,7 +59,7 @@ public class BabyRat extends Robot {
         Debug.printBytecode("BEFORE UPDATES", Debug.CHECK_BYTECODE_ID);
         MovementManager.update();
         updateHelpTarget();
-        updateLastSeenEnemy();
+//        updateLastSeenEnemy();
 
         Explore.updateExploreTarget();
         Explore.updateClosestMineTarget();
@@ -53,9 +68,15 @@ public class BabyRat extends Robot {
         CarryManager.tryPickup();
         CarryManager.tryThrow();
 
+        if (!rc.isMovementReady() || !rc.isTurningReady())
+            MapData.updateRobotInfoCaches();
+
         Debug.printBytecode("BEFORE MICRO", Debug.CHECK_BYTECODE_ID);
         MicroManager.computeMicroArray();
         hasMicro = MicroManager.doMicro();
+        if (!rc.isMovementReady() || !rc.isTurningReady())
+            MapData.updateRobotInfoCaches();
+
         Debug.printBytecode("AFTER MICRO", Debug.CHECK_BYTECODE_ID);
 
         Debug.printBytecode("BEFORE CHECK RAT KING", Debug.CHECK_BYTECODE_ID);
@@ -75,23 +96,31 @@ public class BabyRat extends Robot {
         // if (turnCount > 0) {
         Debug.printBytecode("BEFORE THROW", Debug.CHECK_BYTECODE_ID);
         CarryManager.tryThrow();
+        if (!rc.isMovementReady() || !rc.isTurningReady())
+            MapData.updateRobotInfoCaches();
+
         Debug.printBytecode("AFTER THROW", Debug.CHECK_BYTECODE_ID);
         // }
         Debug.printBytecode("BEFORE ATTACK", Debug.CHECK_BYTECODE_ID);
         AttackManager.attack();
+        if (!rc.isMovementReady() || !rc.isTurningReady())
+            MapData.updateRobotInfoCaches();
+
         Debug.printBytecode("AFTER ATTACK", Debug.CHECK_BYTECODE_ID);
         Debug.printBytecode("BEFORE CHEESE 1", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryGrabCheese();
         Debug.printBytecode("AFTER CHEESE 1", Debug.CHECK_BYTECODE_ID);
         Debug.printBytecode("BEFORE MOVE", Debug.CHECK_BYTECODE_ID);
         move();
+        if (!rc.isMovementReady() || !rc.isTurningReady())
+            MapData.updateRobotInfoCaches();
         Debug.printBytecode("AFTER MOVE", Debug.CHECK_BYTECODE_ID);
         Debug.printBytecode("BEFORE CHEESE 2", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryGrabCheese();
         Debug.printBytecode("AFTER CHEESE 2", Debug.CHECK_BYTECODE_ID);
 
         // Place traps around cheese mines (only when we have spare cheese)
-        // TrapManager.tryPlaceTrapNearMine();
+        TrapManager.tryPlaceTrapNearMine();
 
         Debug.printBytecode("BEFORE TRANSFER", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryTransfer();
@@ -100,6 +129,8 @@ public class BabyRat extends Robot {
         // CarryManager.tryPickup();
         // CarryManager.tryThrow();
         AttackManager.attack();
+        if (!rc.isMovementReady() || !rc.isTurningReady())
+            MapData.updateRobotInfoCaches();
     }
 
     @Override
@@ -108,6 +139,7 @@ public class BabyRat extends Robot {
         // if (Clock.getBytecodesLeft() > 1000) {
         CommsSqueak.squeakBufferedInfo();
         // }
+        MapData.cachedMapInfos = rc.senseNearbyMapInfos();
         SymmetryManager.checkSym();
         Debug.printBytecode("AFTER AFTER TURN", Debug.CHECK_BYTECODE_ID);
         Debug.checkBytecode();
@@ -166,9 +198,9 @@ public class BabyRat extends Robot {
             return helpTarget;
         }
 
-        if (target == null) {
-            target = lastSeenEnemy;
-        }
+//        if (target == null) {
+//            target = lastSeenEnemy;
+//        }
 
         if (target == null) {
             target = CheeseManager.findNearestCheese();
@@ -284,9 +316,11 @@ public class BabyRat extends Robot {
         MapLocation me = Robot.rc.getLocation();
         int minDist = Constants.INF;
 
+        int dist;
         for (RobotInfo r : robots) {
-            MapLocation rloc = r.getLocation();
-            int dist = me.distanceSquaredTo(rloc);
+            if (r.getTeam() != Robot.team.opponent()) continue;
+
+            dist = me.distanceSquaredTo(r.getLocation());
             if (target == null || dist < minDist) {
                 target = r;
                 minDist = dist;
@@ -307,16 +341,16 @@ public class BabyRat extends Robot {
         helpTarget = null;
     }
 
-    void updateLastSeenEnemy() throws GameActionException {
-        if (lastSeenEnemy == null)
-            return;
-
-        if (rc.canSenseLocation(lastSeenEnemy)) {
-            if (rc.senseNearbyRobots(Robot.visionRadiusSquared).length == 0) {
-                lastSeenEnemy = null;
-            }
-        }
-    }
+//    void updateLastSeenEnemy() throws GameActionException {
+//        if (lastSeenEnemy == null)
+//            return;
+//
+//        if (rc.canSenseLocation(lastSeenEnemy)) {
+//            if (rc.senseNearbyRobots(Robot.visionRadiusSquared).length == 0) {
+//                lastSeenEnemy = null;
+//            }
+//        }
+//    }
 
     private void checkSpawnRatKingAlive() throws GameActionException {
         if (spawnerRatKingIndex == null)

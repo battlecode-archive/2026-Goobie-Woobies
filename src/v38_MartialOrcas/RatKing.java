@@ -13,8 +13,20 @@ public class RatKing extends Robot {
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
+        attackRadiusSquared = GameConstants.RAT_KING_ATTACK_DISTANCE_SQUARED;
         RatKingMicroManager.init();
         SpawnManager.doDirs();
+
+        MapData.cachedAllies = new RobotInfo[81];
+        MapData.cachedEnemyRats = new RobotInfo[81];
+        MapData.cachedAttackableRats = new RobotInfo[81];
+        MapData.cachedAttackableRatsAndCats = new RobotInfo[81];
+        MapData.cachedCats = new RobotInfo[81];
+        MapData.cachedAlliesPointer = 81;
+        MapData.cachedEnemiesPointer = 81;
+        MapData.cachedAttackableRatsPointer = 81;
+        MapData.cachedAttackableRatsAndCatsPointer = 81;
+        MapData.cachedCatsPointer = 81;
     }
 
     @Override

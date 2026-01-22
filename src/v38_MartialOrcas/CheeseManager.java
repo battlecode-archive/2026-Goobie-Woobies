@@ -66,16 +66,45 @@ public class CheeseManager {
 //            return;
 //        }
 
-        MapInfo[] infos = Robot.rc.senseNearbyMapInfos(GameConstants.CHEESE_PICK_UP_RADIUS_SQUARED);
-        for (MapInfo info : infos) {
-            if (info.getCheeseAmount() <= 0)
-                continue;
+//        MapInfo[] infos = Robot.rc.senseNearbyMapInfos(GameConstants.CHEESE_PICK_UP_RADIUS_SQUARED);
+//        for (MapInfo info : infos) {
+//            if (info.getCheeseAmount() <= 0)
+//                continue;
+//
+//            if (!Robot.rc.canPickUpCheese(info.getMapLocation()))
+//                continue;
+//
+//            Robot.rc.pickUpCheese(info.getMapLocation());
+//        }
 
-            if (!Robot.rc.canPickUpCheese(info.getMapLocation()))
-                continue;
-
-            Robot.rc.pickUpCheese(info.getMapLocation());
-        }
+        MapLocation me = Robot.rc.getLocation();
+        MapLocation loc = me;
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(0, 1);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(1, 1);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(1, 0);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(1, -1);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(0, -1);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(-1, -1);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(-1, 0);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
+        loc = me.translate(-1, 1);
+        if (Robot.rc.canPickUpCheese(loc))
+            Robot.rc.pickUpCheese(loc);
     }
 
     static MapLocation findNearestCheese() {

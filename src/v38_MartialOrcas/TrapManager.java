@@ -5,15 +5,15 @@ import battlecode.common.*;
 public class TrapManager {
     static final int MAX_ENEMY_DISTANCE = 5;
     static final Direction[] directions = {
-            Direction.CENTER,
-            Direction.NORTH,
-            Direction.NORTHEAST,
-            Direction.EAST,
-            Direction.SOUTHEAST,
-            Direction.SOUTH,
-            Direction.SOUTHWEST,
-            Direction.WEST,
-            Direction.NORTHWEST
+        Direction.CENTER,
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.NORTHWEST
     };
 
     public static void tryPlaceTrapNearMine() throws GameActionException {
@@ -33,10 +33,15 @@ public class TrapManager {
         MapLocation[] kings = CommsArray.getRatKings();
         if (MapData.hasRatKing(nearestMine, kings)) return;
 
-        MapLocation center = Robot.centerLoc;
-        int mineDistToCenter = nearestMine.distanceSquaredTo(center);
-        int maxDistFromCenter = (Robot.W * Robot.W + Robot.H * Robot.H) / 4; // Half the map diagonal
-        if (mineDistToCenter > maxDistFromCenter) return;
+//        MapLocation center = Robot.centerLoc;
+//        int mineDistToCenter = nearestMine.distanceSquaredTo(center);
+//        int maxDistFromCenter = (Robot.W * Robot.W + Robot.H * Robot.H) / 4; // Half the map diagonal
+//        if (mineDistToCenter > maxDistFromCenter) return;
+
+        Debug.println("ESCM S: " + MapData.enemySidedCheeseMines.size);
+
+        if (!MapData.enemySidedCheeseMines.contains(nearestMine))
+            return;
 
         tryPlaceTrapAtBestLocation(nearestMine);
     }

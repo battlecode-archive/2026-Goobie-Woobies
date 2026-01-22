@@ -21,8 +21,21 @@ public class MapData {
     static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
 
     // Cheese mines on "our side" vs "enemy side" of symmetry line
-    private static final FastIterableLocSet friendlySidedCheeseMines = new FastIterableLocSet(100);
-    private static final FastIterableLocSet enemySidedCheeseMines = new FastIterableLocSet(100);
+    public static final FastIterableLocSet friendlySidedCheeseMines = new FastIterableLocSet(100);
+    public static final FastIterableLocSet enemySidedCheeseMines = new FastIterableLocSet(100);
+
+    public static MapInfo[] cachedMapInfos;
+    public static RobotInfo[] cachedRobotInfos;
+    public static RobotInfo[] cachedAllies;
+    public static int cachedAlliesPointer;
+    public static RobotInfo[] cachedEnemyRats;
+    public static int cachedEnemiesPointer;
+    public static RobotInfo[] cachedAttackableRats;
+    public static int cachedAttackableRatsPointer;
+    public static RobotInfo[] cachedAttackableRatsAndCats;
+    public static int cachedAttackableRatsAndCatsPointer;
+    public static RobotInfo[] cachedCats;
+    public static int cachedCatsPointer;
 
     public static void init() {
         map = new int[Robot.W][Robot.H];
@@ -41,7 +54,7 @@ public class MapData {
                 if (!hasSeen(loc)) {
                     Debug.addIndicatorString("POI: " + info.getMapLocation());
                     CommsSqueak.addMineToPendingBuffer(loc);
-                    if (!SymmetryManager.isSymmetryDetermined()) SymmetryManager.addInfoToQueue(info);
+//                    if (!SymmetryManager.isSymmetryDetermined()) SymmetryManager.addInfoToQueue(info);
                 }
 
                 addCheeseMineToCache(loc);
@@ -114,6 +127,44 @@ public class MapData {
         }
     }
 
+    public static void updateRobotInfoCaches() {
+        MapLocation myLoc = Robot.rc.getLocation();
+        MapData.cachedRobotInfos = Robot.rc.senseNearbyRobots();
+
+        if (Robot.rc.getType().isRatKingType()) {
+            MapData.cachedAlliesPointer = 81;
+            MapData.cachedEnemiesPointer = 81;
+            MapData.cachedAttackableRatsPointer = 81;
+            MapData.cachedAttackableRatsAndCatsPointer = 81;
+            MapData.cachedCatsPointer = 81;
+        } else {
+            MapData.cachedAlliesPointer = 22;
+            MapData.cachedEnemiesPointer = 22;
+            MapData.cachedAttackableRatsPointer = 22;
+            MapData.cachedAttackableRatsAndCatsPointer = 22;
+            MapData.cachedCatsPointer = 22;
+        }
+
+        RobotInfo robotInfo;
+        for (int i = MapData.cachedRobotInfos.length; --i >= 0; ) {
+            robotInfo = MapData.cachedRobotInfos[i];
+
+            if (robotInfo.getTeam() == Robot.team) {
+                MapData.cachedAllies[--MapData.cachedAlliesPointer] = robotInfo;
+            } else if (robotInfo.getTeam() == Robot.opponent) {
+                if (myLoc.isWithinDistanceSquared(robotInfo.getLocation(), Robot.attackRadiusSquared)) {
+                    MapData.cachedAttackableRats[--MapData.cachedAttackableRatsPointer] = robotInfo;
+                    Debug.println("MapData.cachedAttackableRatsPointer: " + MapData.cachedAttackableRatsPointer);
+                }
+                MapData.cachedEnemyRats[--MapData.cachedEnemiesPointer] = robotInfo;
+            } else {
+                if (myLoc.isWithinDistanceSquared(robotInfo.getLocation(), Robot.attackRadiusSquared))
+                    MapData.cachedAttackableRatsAndCats[--MapData.cachedAttackableRatsAndCatsPointer] = robotInfo;
+                MapData.cachedCats[--MapData.cachedCatsPointer] = robotInfo;
+            }
+        }
+    }
+
     public static boolean hasSeen(MapLocation loc) {
         return (map[loc.x][loc.y] & SEEN_BIT) != 0;
     }
@@ -162,7 +213,7 @@ public class MapData {
         for (int i = 0; i < knownCheeseMines.size; i++) {
             MapLocation mineLoc = knownCheeseMines.locs[i];
             if (mineLoc == null)
-                continue; // Skip null entries
+                continue; // Skip null entries // TODO: can this be break?
 
             int dist = Util.chebyshevDistanceTo(from, mineLoc);
             if (dist < minDist) {
