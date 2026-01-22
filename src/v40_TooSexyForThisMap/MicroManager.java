@@ -186,6 +186,7 @@ public class MicroManager {
         MapLocation loc;
         int minDistToEnemy = Constants.INF;
         MapLocation closestEnemy;
+        int lowestEnemyHP = Constants.INF;  // Track lowest HP enemy in range
         boolean canRatNap = false;
         boolean catInRange = false;
         boolean inCatExclusionZone = false;
@@ -212,8 +213,14 @@ public class MicroManager {
                 minDistToEnemy = dist;
                 closestEnemy = r.location;
             }
-            if (dist <= myRange)
+            if (dist <= myRange) {
                 ++enemiesInRange;
+                // Track lowest HP enemy in range for focus fire
+                int hp = r.getHealth();
+                if (hp < lowestEnemyHP) {
+                    lowestEnemyHP = hp;
+                }
+            }
             if (dist <= rangeExtended) {
                 ++enemiesInMoveRange;
                 if (r.getType().isCatType()) {
@@ -253,6 +260,8 @@ public class MicroManager {
                 return -2;
             if (catInRange)
                 return -1;
+            if (inCatExclusionZone)
+                return -1;
             if (alliesDist2 <= 1 && enemiesInRange > 1)
                 return 0;
             if (enemiesInRange > 2)
@@ -291,6 +300,15 @@ public class MicroManager {
                 return true;
             if (enemiesInRange > M.enemiesInRange)
                 return false;
+
+            // CRITICAL: When in range, prefer positions with low HP targets (focus fire!)
+            // Lower HP = easier kills, better trades
+            if (inRange() && canAct) {
+                if (lowestEnemyHP < M.lowestEnemyHP)
+                    return true;
+                if (lowestEnemyHP > M.lowestEnemyHP)
+                    return false;
+            }
 
             if (enemiesInMoveRange < M.enemiesInMoveRange)
                 return true;

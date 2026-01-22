@@ -44,28 +44,28 @@ maps = [
     "thunderdome",
     
     # Sprint 2
-    "5t4rv4t10n_1337",
-    "EscapeTheNight",
-    "TheHeist",
-    "averyfineline",
-    "averystrangespace",
-    "canyoudig",
-    "cheesebottles",
-    "closeup",
-    "corridorofdoomanddespair",
-    "hatefullattice",
-    "jail",
-    "knifefight",
-    "mercifullattice",
-    "minimaze",
-    "peaceinourtime",
-    "safelycontained",
-    "streetsofnewyork",
-    "tiny",
-    "toomuchcheese",
-    "uneruesansfin",
-    "whatsthecatdoin",
-    "whereisthecheese",
+#     "5t4rv4t10n_1337",
+#     "EscapeTheNight",
+#     "TheHeist",
+#     "averyfineline",
+#     "averystrangespace",
+#     "canyoudig",
+#     "cheesebottles",
+#     "closeup",
+#     "corridorofdoomanddespair",
+#     "hatefullattice",
+#     "jail",
+#     "knifefight",
+#     "mercifullattice",
+#     "minimaze",
+#     "peaceinourtime",
+#     "safelycontained",
+#     "streetsofnewyork",
+#     "tiny",
+#     "toomuchcheese",
+#     "uneruesansfin",
+#     "whatsthecatdoin",
+#     "whereisthecheese",
 ]
 
 
@@ -254,6 +254,11 @@ def send_scrimmage_requests(access_token, teams_to_test, selected_maps):
                 else:
                     print(
                         f"Failed to request scrimmage against {team['name']} (ID: {team['id']}, Order: {player_order}). Status Code: {response.status_code}")
+                    try:
+                        error_detail = response.json()
+                        print(f"  Error details: {error_detail}")
+                    except:
+                        print(f"  Response text: {response.text}")
             except requests.exceptions.RequestException as e:
                 print(
                     f"Error while sending scrimmage request to {team['name']} (ID: {team['id']}, Order: {player_order}): {e}")

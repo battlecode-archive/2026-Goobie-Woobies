@@ -210,7 +210,7 @@ public class BabyRat extends Robot {
         // !CommsArray.isSymmetryGloballyKnown())
         // return true;
 
-        if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && Explore.earlyExploreTarget == null)
+        if (CommsSqueak.discoveredPOILocsForKing.size() > 0)
             return true;
 
         int cheeseThreshold = calculateCheeseReturnThreshold();
