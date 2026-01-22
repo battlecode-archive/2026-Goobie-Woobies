@@ -41,6 +41,7 @@ public class MapData {
                 if (!hasSeen(loc)) {
                     Debug.addIndicatorString("POI: " + info.getMapLocation());
                     CommsSqueak.addMineToPendingBuffer(loc);
+                    if (!SymmetryManager.isSymmetryDetermined()) SymmetryManager.addInfoToQueue(info);
                 }
 
                 addCheeseMineToCache(loc);

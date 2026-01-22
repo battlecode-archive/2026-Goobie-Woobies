@@ -135,50 +135,50 @@ public class MicroManager {
         microInfo[7].checkIfInCatExclusionZone();
         microInfo[8].checkIfInCatExclusionZone();
 
-        for (int i = 0; i < microInfo.length; i++) {
-            MicroInfo m = microInfo[i];
-            if (!Robot.rc.onTheMap(m.loc))
-                continue;
-
-            int r = 0, g = 0, b = 0;
-            switch (m.safe()) {
-                case -2:
-                    r = 128;
-                    g = 128;
-                    b = 128;
-                    break; // gray = blocked
-                case -1:
-                    r = 255;
-                    g = 0;
-                    b = 0;
-                    break; // red = cat
-                case 0:
-                    r = 255;
-                    g = 128;
-                    b = 0;
-                    break; // orange = dangerous
-                case 1:
-                    r = 255;
-                    g = 255;
-                    b = 0;
-                    break; // yellow = okay
-                case 2:
-                    r = 0;
-                    g = 255;
-                    b = 0;
-                    break; // green = best
-            }
-            Debug.setIndicatorDot(m.loc, r, g, b);
-            Debug.println(
-                    "Dir: " + m.dir +
-                            " | safe=" + m.safe() +
-                            " | minDist=" + m.minDistToEnemy +
-                            " | enemiesR=" + m.enemiesInRange +
-                            " | enemiesMR=" + m.enemiesInMoveRange +
-                            " | allies2=" + m.alliesDist2 +
-                            " | allies5=" + m.alliesDist5 +
-                            " | catZone=" + m.inCatExclusionZone);
-        }
+//        for (int i = 0; i < microInfo.length; i++) {
+//            MicroInfo m = microInfo[i];
+//            if (!Robot.rc.onTheMap(m.loc))
+//                continue;
+//
+//            int r = 0, g = 0, b = 0;
+//            switch (m.safe()) {
+//                case -2:
+//                    r = 128;
+//                    g = 128;
+//                    b = 128;
+//                    break; // gray = blocked
+//                case -1:
+//                    r = 255;
+//                    g = 0;
+//                    b = 0;
+//                    break; // red = cat
+//                case 0:
+//                    r = 255;
+//                    g = 128;
+//                    b = 0;
+//                    break; // orange = dangerous
+//                case 1:
+//                    r = 255;
+//                    g = 255;
+//                    b = 0;
+//                    break; // yellow = okay
+//                case 2:
+//                    r = 0;
+//                    g = 255;
+//                    b = 0;
+//                    break; // green = best
+//            }
+//            Debug.setIndicatorDot(m.loc, r, g, b);
+//            Debug.println(
+//                    "Dir: " + m.dir +
+//                            " | safe=" + m.safe() +
+//                            " | minDist=" + m.minDistToEnemy +
+//                            " | enemiesR=" + m.enemiesInRange +
+//                            " | enemiesMR=" + m.enemiesInMoveRange +
+//                            " | allies2=" + m.alliesDist2 +
+//                            " | allies5=" + m.alliesDist5 +
+//                            " | catZone=" + m.inCatExclusionZone);
+//        }
     }
 
     static class MicroInfo {
