@@ -215,6 +215,7 @@ public class BabyRat extends Robot {
 
         int cheeseThreshold = calculateCheeseReturnThreshold();
         int currentCheese = rc.getRawCheese();
+        MapLocation myLoc = rc.getLocation();
 
         // If we have cheese but don't see any more nearby, return with what we have
         if (currentCheese > 0) {
@@ -226,8 +227,24 @@ public class BabyRat extends Robot {
             }
         }
 
-        // If we have enough cheese based on threshold, return
+        // If we have enough cheese based on threshold, return unless there's more cheese very nearby
         if (currentCheese >= cheeseThreshold) {
+            if (currentCheese >= Constants.MAX_CHEESE_TO_RETURN) {
+                Debug.addIndicatorString("Max cheese, returning");
+                returningForCheese = true;
+                return true;
+            }
+            MapLocation nearestCheese = CheeseManager.findNearestCheese();
+            RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(15, opponent);
+
+            if (nearestCheese != null && nearbyEnemies.length == 0) {
+                int distToCheese = myLoc.distanceSquaredTo(nearestCheese);
+                if (distToCheese <= 4) {
+                    Debug.addIndicatorString("Grabbing nearby cheese before return");
+                    return false;
+                }
+            }
+
             returningForCheese = true;
             return true;
         }
