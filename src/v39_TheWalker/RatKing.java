@@ -277,45 +277,85 @@ public class RatKing extends Robot {
             return;
 
         MapLocation myLoc = rc.getLocation();
-
         RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(visionRadiusSquared, opponent);
         boolean underThreat = nearbyEnemies.length > 3;
 
         MapLocation preferredRallyPoint;
 
-        if (underThreat) {
-            Direction awayFromEnemies = getDirectionAwayFromEnemies(nearbyEnemies);
-            if (awayFromEnemies != null) {
-                preferredRallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies).add(awayFromEnemies);
-            } else {
-                preferredRallyPoint = myLoc;
-            }
+        if (myHealth < Constants.RAT_KING_HURT_HP || underThreat) {
+            preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, underThreat);
         } else {
             preferredRallyPoint = MapData.getCheeseMineRally(myLoc);
+            if (preferredRallyPoint == null) {
+                preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, false);
+            }
         }
 
         RatKing.spawnedRatKing = true;
         CommsArray.writeFormationRallyPoint(preferredRallyPoint);
     }
 
-    Direction getDirectionAwayFromEnemies(RobotInfo[] enemies) {
-        if (enemies.length == 0)
-            return null;
+    MapLocation findRatKingFormationSpot(MapLocation ratKingLoc, RobotInfo[] enemies, boolean underThreat) {
+        Direction preferredDir = null;
 
-        MapLocation myLoc = rc.getLocation();
-        int avgX = 0, avgY = 0;
-
-        for (RobotInfo enemy : enemies) {
-            avgX += enemy.getLocation().x;
-            avgY += enemy.getLocation().y;
+        // If under threat, prefer direction away from enemies
+        if (underThreat && enemies.length > 0) {
+            int avgX = 0, avgY = 0;
+            for (RobotInfo enemy : enemies) {
+                avgX += enemy.getLocation().x;
+                avgY += enemy.getLocation().y;
+            }
+            avgX /= enemies.length;
+            avgY /= enemies.length;
+            MapLocation enemyCenter = new MapLocation(avgX, avgY);
+            preferredDir = enemyCenter.directionTo(ratKingLoc);
         }
 
-        avgX /= enemies.length;
-        avgY /= enemies.length;
+        if (preferredDir != null) {
+            for (int dist = 3; dist <= 5; dist++) {
+                MapLocation candidate = ratKingLoc;
+                for (int i = 0; i < dist; i++) {
+                    candidate = candidate.add(preferredDir);
+                }
+                if (isValidFormationSpot(candidate)) {
+                    return candidate;
+                }
+            }
+        }
 
-        MapLocation enemyCenter = new MapLocation(avgX, avgY);
-        return enemyCenter.directionTo(myLoc);
+        Direction[] dirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+                           Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST};
+        for (int dist = 3; dist <= 5; dist++) {
+            for (Direction dir : dirs) {
+                MapLocation candidate = ratKingLoc;
+                for (int i = 0; i < dist; i++) {
+                    candidate = candidate.add(dir);
+                }
+                if (isValidFormationSpot(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+
+        return ratKingLoc.add(Direction.NORTH).add(Direction.NORTH).add(Direction.NORTH).add(Direction.NORTH);
     }
+
+    boolean isValidFormationSpot(MapLocation center) {
+        if (!rc.onTheMap(center)) {
+            return false;
+        }
+
+        if (!rc.canSenseLocation(center)) {
+            return true;
+        }
+
+        try {
+            return rc.sensePassability(center);
+        } catch (GameActionException e) {
+            return true; // Assume valid if we can't check
+        }
+    }
+
 
     void tryDig() throws GameActionException {
         Direction dir = Robot.rc.getDirection();
