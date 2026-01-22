@@ -21,6 +21,9 @@ public class SymmetryManager {
     static MapLocation L;
     static int symX, symY;
 
+    static MapInfo[] queue = new MapInfo[Constants.MAX_SYMMETRY_QUEUE_SIZE];
+    static int queueIdx = 0;
+
     public static void discardH() {
         if ((discardedSyms & H) == 0) {
             discardedSyms |= H;
@@ -79,6 +82,13 @@ public class SymmetryManager {
         return determined;
     }
 
+    public static void addInfoToQueue(MapInfo loc) {
+        if (queueIdx != Constants.MAX_SYMMETRY_QUEUE_SIZE)
+        {
+            queue[queueIdx++] = loc;
+        }
+    }
+
     /**
      * Returns the current discarded symmetries bitmask (for debugging).
      */
@@ -95,11 +105,12 @@ public class SymmetryManager {
             return;
 
         int previousDiscarded = discardedSyms;
-        MapInfo[] infos = Robot.rc.senseNearbyMapInfos();
         MapLocation symLocH, symLocV, symLocR;
-        for (MapInfo m : infos) {
+        for (int i = queueIdx; i > 0; i--) {
             if (Clock.getBytecodesLeft() < 1000)
                 return;
+
+            MapInfo m = queue[--queueIdx];
             L = m.getMapLocation();
             boolean isWall = m.isWall();
             boolean hasCheeseMine = m.hasCheeseMine();
