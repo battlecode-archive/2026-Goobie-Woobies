@@ -57,9 +57,12 @@ public class MicroManager {
             MapLocation l1 = myLoc.add(myDir);
             MapLocation l2 = myLoc.add(myDir.rotateLeft());
             MapLocation l3 = myLoc.add(myDir.rotateRight());
-            return (rc.onTheMap(l1) && rc.sensePassability(l1))
-                    || (rc.onTheMap(l2) && rc.sensePassability(l2))
-                    || (rc.onTheMap(l3) && rc.sensePassability(l3));
+            int score = 0;
+            if (rc.onTheMap(l1) && rc.sensePassability(l1)) score += 1;
+            if (rc.onTheMap(l2) && rc.sensePassability(l2)) score += 1;
+            if (rc.onTheMap(l3) && rc.sensePassability(l3)) score += 1;
+
+            return score > 1;
         }
 
         return false;
@@ -277,19 +280,12 @@ public class MicroManager {
             if (!inRange() && M.inRange())
                 return false;
 
-            if (inRange() && canAct) {
-                if (canRatNap && !M.canRatNap)
+            if (!inRange()) {
+                if (minDistToEnemy < M.minDistToEnemy)
                     return true;
-                if (!canRatNap && M.canRatNap)
+                if (minDistToEnemy > M.minDistToEnemy)
                     return false;
             }
-
-            // if (!inRange()) {
-            // if (minDistToEnemy < M.minDistToEnemy)
-            // return true;
-            // if (minDistToEnemy > M.minDistToEnemy)
-            // return false;
-            // }
 
             if (enemiesInRange < M.enemiesInRange)
                 return true;

@@ -44,6 +44,8 @@ public abstract class Robot {
 
     public Integer spawnerRatKingIndex = null;
 
+    public int avg;
+
     static boolean right;
 
     Robot(RobotController rc) throws GameActionException {
@@ -57,6 +59,8 @@ public abstract class Robot {
         visionAngle = rc.getType().getVisionAngle();
         centerLoc = new MapLocation(W / 2, H / 2);
         right = rc.getID() % 2 == 0;
+
+        avg = 0;
 
         Debug.printBytecode("BEFORE INIT", Debug.CHECK_BYTECODE_ID);
         MapData.init();
@@ -91,6 +95,10 @@ public abstract class Robot {
         if (spareBytecode > 1000 && CommsArray.isCheeseMinesRewritten()) {
             CommsArray.rereadCheeseMinesAfterRewrite(spareBytecode);
         }
+
+        avg += UnitType.BABY_RAT.bytecodeLimit - Clock.getBytecodesLeft();
+
+        Debug.addIndicatorString("Avg BC: " + (avg / (turnCount + 1)));
 
         Debug.addIndicatorString("c: " + rc.getRawCheese());
         Debug.flush();
