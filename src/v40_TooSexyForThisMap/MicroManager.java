@@ -255,12 +255,17 @@ public class MicroManager {
                 return -1;
             if (inCatExclusionZone)
                 return -1;
-            if (alliesDist2 <= 1 && enemiesInRange > 1)
+
+            if (enemiesInRange >= 3 && alliesDist2 <= 1)
+                return -1;
+            if (alliesDist2 <= 1 && enemiesInRange >= 2)
                 return 0;
-            if (enemiesInRange > 2)
+            if (enemiesInRange >= 3)
                 return 0;
-            if (enemiesInMoveRange > alliesDist5)
+            if (enemiesInMoveRange > alliesDist5 + 1)
                 return 1;
+
+            // Safe or advantageous
             return 2;
         }
 
