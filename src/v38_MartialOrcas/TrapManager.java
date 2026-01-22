@@ -40,8 +40,8 @@ public class TrapManager {
 
         Debug.println("ESCM S: " + MapData.enemySidedCheeseMines.size);
 
-        if (!MapData.enemySidedCheeseMines.contains(nearestMine))
-            return;
+//        if (!MapData.enemySidedCheeseMines.contains(nearestMine))
+//            return;
 
         tryPlaceTrapAtBestLocation(nearestMine);
     }
