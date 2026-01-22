@@ -268,9 +268,10 @@ public class RatKing extends Robot {
 
         int myHealth = rc.getHealth();
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
+        boolean lastMinuteKing = ratKingsAlive < 2 && rc.getRoundNum() > 1850;
 
         if (!(myHealth < Constants.RAT_KING_HURT_HP && !spawnedRatKing) && !ballin
-            && !(ratKingsAlive < 2 && rc.getRoundNum() > 1900))
+            && !lastMinuteKing)
             return;
 
         MapLocation myLoc = rc.getLocation();
@@ -280,7 +281,7 @@ public class RatKing extends Robot {
 
         MapLocation preferredRallyPoint;
 
-        if (underThreat) {
+        if (underThreat || !lastMinuteKing) {
             Direction awayFromEnemies = getDirectionAwayFromEnemies(nearbyEnemies);
             if (awayFromEnemies != null) {
                 preferredRallyPoint = myLoc.add(awayFromEnemies).add(awayFromEnemies).add(awayFromEnemies);
