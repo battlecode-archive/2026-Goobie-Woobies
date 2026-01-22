@@ -133,7 +133,7 @@ public class RatKing extends Robot {
 //        if (globalCheese < 50)
 //            return;
 
-        int maxRats = getMaxRatsForCheese(effectiveCheese);
+        int maxRats = getMaxRatsForCheese(globalCheese);
 
         if (estimatedMaxRats > maxRats)
             return;
