@@ -345,15 +345,30 @@ public class RatKing extends Robot {
             return false;
         }
 
-        if (!rc.canSenseLocation(center)) {
-            return true;
+        if (MapData.hasSeen(center)) {
+            if ((MapData.map[center.x][center.y] & (MapData.WALL_BIT | MapData.DIRT_BIT)) != 0) {
+                return false;
+            }
         }
 
-        try {
-            return rc.sensePassability(center);
-        } catch (GameActionException e) {
-            return true; // Assume valid if we can't check
+        if (rc.canSenseLocation(center)) {
+            try {
+                if (!rc.sensePassability(center)) {
+                    return false;
+                }
+
+                if (rc.canSenseRobotAtLocation(center)) {
+                    RobotInfo robot = rc.senseRobotAtLocation(center);
+                    if (robot != null && robot.getType().isRatKingType()) {
+                        return false;
+                    }
+                }
+            } catch (GameActionException e) {
+                return false;
+            }
         }
+
+        return true;
     }
 
 
