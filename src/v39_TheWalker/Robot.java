@@ -7,14 +7,14 @@ import java.util.Random;
 public abstract class Robot {
     public static final Random RNG = new Random(6767);
     public static final Direction[] DIRECTIONS = {
-            Direction.NORTH,
-            Direction.NORTHEAST,
-            Direction.EAST,
-            Direction.SOUTHEAST,
-            Direction.SOUTH,
-            Direction.SOUTHWEST,
-            Direction.WEST,
-            Direction.NORTHWEST,
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.NORTHWEST,
     };
 
     /**
@@ -80,6 +80,7 @@ public abstract class Robot {
                 CommsArray.readCheeseMinesFromSharedArray();
             }
         } else {
+            CommsArray.syncSymmetryFromGlobalArray();
             Debug.printBytecode("BEFORE CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
             CommsArray.readCheeseMinesFromSharedArray();
             Debug.printBytecode("AFTER CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
@@ -98,7 +99,7 @@ public abstract class Robot {
 
         avg += UnitType.BABY_RAT.bytecodeLimit - Clock.getBytecodesLeft();
 
-        Debug.addIndicatorString("Avg BC: " + (avg / (turnCount + 1)));
+//        Debug.addIndicatorString("Avg BC: " + (avg / (turnCount + 1)));
 
         Debug.addIndicatorString("c: " + rc.getRawCheese());
         Debug.flush();

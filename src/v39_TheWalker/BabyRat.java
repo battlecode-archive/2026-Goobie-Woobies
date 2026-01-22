@@ -7,6 +7,7 @@ public class BabyRat extends Robot {
     static MapLocation lastSeenEnemy;
     static boolean hasMicro = false;
     private static boolean returningForCheese = false;
+//    public static boolean someoneElseCloserToKingForPOI = false;
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -34,12 +35,13 @@ public class BabyRat extends Robot {
 
         Debug.printBytecode("BEFORE COMMS", Debug.CHECK_BYTECODE_ID);
         if (turnCount > 0) {
-            CommsArray.syncSymmetryFromGlobalArray();
             CommsSqueak.purgeKingBuffersAtStartOfTurn();
             CommsSqueak.enemies.clear();
             CommsSqueak.readSqueaks();
         }
         Debug.printBytecode("AFTER COMMS", Debug.CHECK_BYTECODE_ID);
+
+        Debug.addIndicatorString("POI: " + CommsSqueak.discoveredPOILocsForKing.size());
 
         Debug.printBytecode("BEFORE UPDATES", Debug.CHECK_BYTECODE_ID);
         MovementManager.update();
@@ -210,6 +212,8 @@ public class BabyRat extends Robot {
         // !CommsArray.isSymmetryGloballyKnown())
         // return true;
 
+//        if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && !someoneElseCloserToKingForPOI && Explore
+//        .earlyExploreTarget == null)
         if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && Explore.earlyExploreTarget == null)
             return true;
 
@@ -219,11 +223,11 @@ public class BabyRat extends Robot {
             return true;
         }
 
-        // 25 is two tiles from transfer radius (9)
-        if (rc.getRawCheese() > 0 && Util.chebyshevDistanceTo(closestRatKing, rc.getLocation()) <= 25) {
-            returningForCheese = true;
-            return true;
-        }
+//        // 25 is two tiles from transfer radius (9)
+//        if (rc.getRawCheese() > 0 && Util.chebyshevDistanceTo(closestRatKing, rc.getLocation()) <= 25) {
+//            returningForCheese = true;
+//            return true;
+//        }
 
         return false;
     }
@@ -453,7 +457,6 @@ public class BabyRat extends Robot {
     }
 
     void tryFormRatKing() throws GameActionException {
-        Debug.addIndicatorString("Living Kings: " + CommsArray.livingRatKingCount);
         MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
         if (rallyPoint == null) {
             return;

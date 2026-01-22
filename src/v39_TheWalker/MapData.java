@@ -36,65 +36,69 @@ public class MapData {
             int x = loc.x;
             int y = loc.y;
 
-            if (info.hasCheeseMine() && Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) <= 3) {
-                // Check seen bit and add to buffer BEFORE setting seen bit
-                if (!hasSeen(loc)) {
-                    Debug.addIndicatorString("POI: " + info.getMapLocation());
-                    CommsSqueak.addMineToPendingBuffer(loc);
-                }
-
-                addCheeseMineToCache(loc);
-
-                MapLocation symLoc = null;
-                // add symmetric loc too if we know symmetry locally
-                if (SymmetryManager.isSymmetryDetermined()) {
-                    symLoc = SymmetryManager.getSymmetric(loc);
-                    if (symLoc != null && !hasCheeseMine(symLoc)) {
-                        addCheeseMineToCache(symLoc);
+            if (info.hasCheeseMine()) {
+                if (Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) <= 3) {
+                    // Check seen bit and add to buffer BEFORE setting seen bit
+                    if (!hasSeen(loc)) {
+                        Debug.addIndicatorString("POI: " + info.getMapLocation());
+                        CommsSqueak.addMineToPendingBuffer(loc);
                     }
-                }
 
-                // Populate friendly/enemy sided structures if symmetry is known globally
-                if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                    && CommsArray.isCheeseMinesRewritten()) {
-                    CommsArray.addToSidedCheeseMines(loc);
-                    if (symLoc != null) {
-                        CommsArray.addToSidedCheeseMines(symLoc);
+                    addCheeseMineToCache(loc);
+
+                    MapLocation symLoc = null;
+                    // add symmetric loc too if we know symmetry locally
+                    if (SymmetryManager.isSymmetryDetermined()) {
+                        symLoc = SymmetryManager.getSymmetric(loc);
+                        if (symLoc != null && !hasCheeseMine(symLoc)) {
+                            addCheeseMineToCache(symLoc);
+                        }
                     }
-                }
 
-                // Add symmetric location to buffer if first time seeing original location
-                if (!hasSeen(loc)) {
-                    CommsSqueak.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
-                }
-
-                // Rat king writes to shared array
-                if (Robot.rc.getType().isRatKingType()) {
+                    // Populate friendly/enemy sided structures if symmetry is known globally
                     if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                        && CommsArray.isCheeseMinesRewritten()) {
+                        CommsArray.addToSidedCheeseMines(loc);
                         if (symLoc != null) {
-                            if (!CommsArray.isLocationInSharedArray(loc)) {
-                                CommsArray.writeCheeseMineToSharedArray(loc);
-                            }
-                            if (!CommsArray.isLocationInSharedArray(symLoc)) {
-                                CommsArray.writeCheeseMineToSharedArray(symLoc);
+                            CommsArray.addToSidedCheeseMines(symLoc);
+                        }
+                    }
+
+                    // Add symmetric location to buffer if first time seeing original location
+                    if (!hasSeen(loc)) {
+                        CommsSqueak.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
+                    }
+
+                    // Rat king writes to shared array
+                    if (Robot.rc.getType().isRatKingType()) {
+                        if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
+                            && !CommsArray.isCheeseMinesRewritten()) {
+                            if (symLoc != null) {
+                                if (!CommsArray.isLocationInSharedArray(loc)) {
+                                    CommsArray.writeCheeseMineToSharedArray(loc);
+                                }
+                                if (!CommsArray.isLocationInSharedArray(symLoc)) {
+                                    CommsArray.writeCheeseMineToSharedArray(symLoc);
+                                }
+                            } else {
+                                if (!CommsArray.isLocationInSharedArray(loc)) {
+                                    CommsArray.writeCheeseMineToSharedArray(loc);
+                                }
                             }
                         } else {
                             if (!CommsArray.isLocationInSharedArray(loc)) {
                                 CommsArray.writeCheeseMineToSharedArray(loc);
                             }
                         }
-                    } else {
-                        if (!CommsArray.isLocationInSharedArray(loc)) {
-                            CommsArray.writeCheeseMineToSharedArray(loc);
-                        }
                     }
-                }
-            }
 
-            // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can
-            // check it)
-            map[x][y] |= SEEN_BIT;
+                    // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can
+                    // check it)
+                    map[x][y] |= SEEN_BIT;
+                }
+            } else {
+                map[x][y] |= SEEN_BIT;
+            }
 
             if (info.isWall()) {
                 map[x][y] |= WALL_BIT;
