@@ -49,11 +49,12 @@ public class BabyRat extends Robot {
         updateLastSeenEnemy();
 
         Explore.updateExploreTarget();
-        Explore.updateClosestMineTarget();
+//        Explore.updateClosestMineTarget();
         Debug.printBytecode("AFTER UPDATES", Debug.CHECK_BYTECODE_ID);
 
         CarryManager.tryPickup();
         CarryManager.tryThrow();
+        CheeseManager.tryTransfer();
 
         Debug.printBytecode("BEFORE MICRO", Debug.CHECK_BYTECODE_ID);
         MicroManager.computeMicroArray();
@@ -181,8 +182,7 @@ public class BabyRat extends Robot {
                 Explore.earlyExploreTarget = target;
             } else {
                 if (Explore.shouldExploitOverExplore()) {
-                    // target = Explore.getExploitTarget();
-                    target = Explore.closestMine;
+                    target = MapData.getNonBlacklistedCheeseMineForExploiting(rc.getLocation());
 
                     if (target == null)
                         target = Explore.getExploreTarget();

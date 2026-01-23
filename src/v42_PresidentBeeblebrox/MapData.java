@@ -229,7 +229,7 @@ public class MapData {
         return false;
     }
 
-    public static MapLocation getClosestNonBlacklistedCheeseMine(MapLocation from) {
+    public static MapLocation getNonBlacklistedCheeseMineForExploiting(MapLocation from) throws GameActionException {
         if (knownCheeseMines.size == 0)
             return null;
 
@@ -238,19 +238,37 @@ public class MapData {
             knownCheeseMinesNeedsUpdate = false;
         }
 
+        MapLocation[] kings = CommsArray.getRatKings();
         int currentRound = Robot.rc.getRoundNum();
+
+        // First pass: blacklist any mines we're close to or that have rat kings
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null)
+                continue;
+
+            if (!hasCheeseMine(mineLoc))
+                continue;
+
+            // Blacklist if we're close (distance <= 4) or if it has a rat king
+            if (from.distanceSquaredTo(mineLoc) <= 4 || hasRatKing(mineLoc, kings)) {
+                blacklistCheeseMineForExploration(mineLoc);
+            }
+        }
+
+        // Second pass: find the two closest non-blacklisted mines
         MapLocation closest = null;
+        MapLocation secondClosest = null;
         int minDist = Integer.MAX_VALUE;
+        int secondMinDist = Integer.MAX_VALUE;
 
         for (int i = 0; i < knownCheeseMines.size; i++) {
             MapLocation mineLoc = knownCheeseMines.locs[i];
             if (mineLoc == null)
                 continue;
 
-            if (!hasCheeseMine(mineLoc)) {
-                Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
+            if (!hasCheeseMine(mineLoc))
                 continue;
-            }
 
             Integer blacklistUntilRound = exploreBlacklistCheeseMines.get(mineLoc);
             if (blacklistUntilRound != null) {
@@ -262,9 +280,17 @@ public class MapData {
             }
 
             int dist = Util.chebyshevDistanceTo(from, mineLoc);
+
             if (dist < minDist) {
-                minDist = dist;
+                // New closest found, shift previous closest to second
+                secondClosest = closest;
+                secondMinDist = minDist;
                 closest = mineLoc;
+                minDist = dist;
+            } else if (dist < secondMinDist) {
+                // New second closest found
+                secondClosest = mineLoc;
+                secondMinDist = dist;
             }
         }
 
@@ -272,24 +298,29 @@ public class MapData {
         if (closest == null && knownCheeseMines.size > 0 && !exploreBlacklistCheeseMines.isEmpty()) {
             exploreBlacklistCheeseMines.clear();
             closest = null;
+            secondClosest = null;
             minDist = Integer.MAX_VALUE;
+            secondMinDist = Integer.MAX_VALUE;
             for (int i = 0; i < knownCheeseMines.size; i++) {
                 MapLocation mineLoc = knownCheeseMines.locs[i];
                 if (mineLoc == null || !hasCheeseMine(mineLoc))
                     continue;
                 int dist = Util.chebyshevDistanceTo(from, mineLoc);
                 if (dist < minDist) {
-                    minDist = dist;
+                    secondClosest = closest;
+                    secondMinDist = minDist;
                     closest = mineLoc;
+                    minDist = dist;
+                } else if (dist < secondMinDist) {
+                    secondClosest = mineLoc;
+                    secondMinDist = dist;
                 }
             }
         }
 
-//        if (closest != null) {
-//            if (!hasCheeseMine(closest)) {
-//                Debug.println("ERROR: getClosestNonBlacklistedCheeseMine returning " + closest
-//                        + " but hasCheeseMine() returns false!");
-//            }
+//        // 50/50 chance based on robot ID to return second closest instead
+//        if (Robot.rc.getID() % 2 == 1 && secondClosest != null) {
+//            return secondClosest;
 //        }
 
         return closest;
