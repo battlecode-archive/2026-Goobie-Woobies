@@ -9,6 +9,7 @@ public class MicroManager {
     static int myRange;
     static boolean alwaysInRange = false;
     static boolean canAct = true;
+    static boolean isCarrying = false;
     static MicroInfo[] microInfo;
     static Direction[] dirs = Direction.values();
     static int rangeExtended = 8;
@@ -31,8 +32,9 @@ public class MicroManager {
                 && CommsSqueak.enemies.size == 0)
             return false;
 
+        isCarrying = rc.getCarrying() != null;
         canAct = rc.isActionReady();
-        alwaysInRange = !canAct || rc.getCarrying() != null;
+        alwaysInRange = !canAct;
 
         MicroInfo bestMicro = microInfo[8];
         for (int i = 8; i >= 0; --i) {
@@ -186,10 +188,23 @@ public class MicroManager {
         }
     }
 
+    static void updateTrap(MapLocation l) {
+        microInfo[0].updateTrap(l);
+        microInfo[1].updateTrap(l);
+        microInfo[2].updateTrap(l);
+        microInfo[3].updateTrap(l);
+        microInfo[4].updateTrap(l);
+        microInfo[5].updateTrap(l);
+        microInfo[6].updateTrap(l);
+        microInfo[7].updateTrap(l);
+        microInfo[8].updateTrap(l);
+    }
+
     static class MicroInfo {
         Direction dir;
         MapLocation loc;
         int minDistToEnemy = Constants.INF;
+        int minDistTrap = Constants.INF;
         MapLocation closestEnemy;
         boolean canRatNap = false;
         boolean catInRange = false;
@@ -256,6 +271,15 @@ public class MicroManager {
                 ++alliesDist5;
         }
 
+        void updateTrap(MapLocation l) {
+            // Debug.addIndicatorString("upt: " + dir);
+            int dist = l.distanceSquaredTo(loc);
+            if (dist < minDistTrap) {
+                // Debug.addIndicatorString("nmd: " + dist);
+                minDistTrap = dist;
+            }
+        }
+
         int safe() {
             if (!canMove)
                 return -2;
@@ -290,14 +314,14 @@ public class MicroManager {
             if (!inRange() && M.inRange())
                 return false;
 
-            if (inRange() && canAct) {
+            if (inRange() && canAct && !isCarrying) {
                 if (canRatNap && !M.canRatNap)
                     return true;
                 if (!canRatNap && M.canRatNap)
                     return false;
             }
 
-            if (!inRange()) {
+            if (!inRange() && !isCarrying) {
                 if (minDistToEnemy < M.minDistToEnemy)
                     return true;
                 if (minDistToEnemy > M.minDistToEnemy)
