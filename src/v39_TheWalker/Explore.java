@@ -167,7 +167,10 @@ public class Explore {
     static boolean shouldExploitOverExplore() throws GameActionException {
         int round = Robot.rc.getRoundNum();
         boolean notTooEarlyToExploit = round > (Robot.W + Robot.H) * 0.75;
-        boolean haveCheeseMineToExploit = MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+//        boolean haveCheeseMineToExploit = MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
+        boolean haveCheeseMineToExploit =
+            MapData.knownCheeseMines.size - 2 >= MapData.exploreBlacklistCheeseMines.size();
+
 
         // Periodic re-exploration: every ~150-250 rounds, force some rats to explore
         int explorationCycle = 200;
