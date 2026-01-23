@@ -38,28 +38,19 @@ public class CarryManager {
             return cat;
         }
 
-        MapLocation wall = findWall(me);
+        if (enemy != null) {
+            Debug.addIndicatorString("Throw Target: ENEMY at " + enemy);
+            return enemy;
+        }
 
-        if (enemy == null) {
+        MapLocation wall = findWall(me);
+        if (wall != null) {
             Debug.addIndicatorString("Throw Target: WALL at " + wall + " (no enemy)");
             return wall;
         }
 
-        if (wall == null) {
-            Debug.addIndicatorString("Throw Target: ENEMY at " + enemy + " (no wall)");
-            return enemy;
-        }
-
-        int d1 = me.distanceSquaredTo(enemy);
-        int d2 = me.distanceSquaredTo(wall);
-
-        if (d1 <= d2) {
-            Debug.addIndicatorString("Throw Target: ENEMY at " + enemy + " (closer than wall)");
-            return enemy;
-        } else {
-            Debug.addIndicatorString("Throw Target: WALL at " + wall + " (closer than enemy)");
-            return wall;
-        }
+        Debug.addIndicatorString("Throw Target: NONE");
+        return null;
     }
 
     static boolean attemptThrow(MapLocation loc) throws GameActionException {
@@ -109,8 +100,8 @@ public class CarryManager {
         for (RobotInfo r : robots) {
             if (!Robot.rc.canCarryRat(r.getLocation()))
                 continue;
-            if (r.getHealth() < 20)
-                return;
+            // if (r.getHealth() < 20)
+            // return;
             target = compare(target, r);
         }
 

@@ -20,7 +20,7 @@ public class CommsSqueak {
     private static final int NULL_LOCATION_INT = Util.NULL_LOCATION_INT;
 
     public static final FastIntSet discoveredPOILocsForKing = new FastIntSet();
-//    private static final FastIntSet discoveredPOILocs = new FastIntSet();
+    // private static final FastIntSet discoveredPOILocs = new FastIntSet();
 
     public static boolean hasNewSymmetryToRelay = false;
     public static boolean hasNewSymmetryForKing = false;
@@ -30,7 +30,7 @@ public class CommsSqueak {
     static final int RANGE_EXTENDED = 8;
     static FastIntSet checkedIds = new FastIntSet();
     static FastIntSet processedSqueaks = new FastIntSet();
-    //    static FastIterableLocSet allSqueakSourceLocs = new FastIterableLocSet();
+    // static FastIterableLocSet allSqueakSourceLocs = new FastIterableLocSet();
     static FastIntSet combatSqueaks = new FastIntSet();
     static FastIntSet enemies = new FastIntSet();
 
@@ -74,7 +74,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[]{loc1, loc2};
+        return new int[] { loc1, loc2 };
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -91,7 +91,6 @@ public class CommsSqueak {
 
         int loc1 = NULL_LOCATION_INT;
         int loc2 = NULL_LOCATION_INT;
-        boolean shouldSqueak = false;
         boolean isCombatSqueak = false;
 
         // Squeak for combat as first prio
@@ -99,7 +98,6 @@ public class CommsSqueak {
 
         if (enemies.length != 0) {
             Debug.addIndicatorString(" !COMB ");
-            shouldSqueak = true;
             isCombatSqueak = true;
             // Encode the closest enemy location in loc1 and direction in loc2
             RobotInfo closestEnemy = Util.getClosestEnemyRobot(enemies);
@@ -116,12 +114,10 @@ public class CommsSqueak {
                         loc1 = locs[0];
                         loc2 = locs[1];
                         Debug.addIndicatorString(" !KPOI ");
-                        shouldSqueak = true;
                     }
                 }
                 if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryForKing) {
                     Debug.addIndicatorString(" !KSYM ");
-                    shouldSqueak = true;
                 }
             } else {
                 // if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
@@ -130,23 +126,25 @@ public class CommsSqueak {
                 // }
             }
 
-//            if (discoveredPOILocsForKing.size() > 0) {
-////                int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
-////                if (locs != null) {
-//                loc1 = discoveredPOILocsForKing.keys.charAt(0);
-//                loc2 = (discoveredPOILocsForKing.keys.length() > 1) ? discoveredPOILocsForKing.keys.charAt(1) :
-//                        NULL_LOCATION_INT;
-////                    Debug.addIndicatorString(" !KPOI ");
-//                shouldSqueak = true;
-////                }
-//            }
+            // if (discoveredPOILocsForKing.size() > 0) {
+            //// int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
+            //// if (locs != null) {
+            // loc1 = discoveredPOILocsForKing.keys.charAt(0);
+            // loc2 = (discoveredPOILocsForKing.keys.length() > 1) ?
+            // discoveredPOILocsForKing.keys.charAt(1) :
+            // NULL_LOCATION_INT;
+            //// Debug.addIndicatorString(" !KPOI ");
+            // shouldSqueak = true;
+            //// }
+            // }
         }
 
-        Debug.addIndicatorString("S? " + shouldSqueak + " S: " + discoveredPOILocsForKing.size());
-
-        if (!shouldSqueak) {
-            return;
-        }
+        // Debug.addIndicatorString("S? " + shouldSqueak + " S: " +
+        // discoveredPOILocsForKing.size());
+        //
+        // if (!shouldSqueak) {
+        // return;
+        // }
 
         // Debug.addIndicatorString(
         // "SQUEAK: K: " + hasNewSymmetryForKing + " R: " + hasNewSymmetryToRelay + " C:
@@ -180,12 +178,12 @@ public class CommsSqueak {
                         discoveredPOILocsForKing.add(loc2);
                     }
                 } else {
-//                    if (loc1 != NULL_LOCATION_INT) {
-//                        discoveredPOILocs.add(loc1);
-//                    }
-//                    if (loc2 != NULL_LOCATION_INT) {
-//                        discoveredPOILocs.add(loc2);
-//                    }
+                    // if (loc1 != NULL_LOCATION_INT) {
+                    // discoveredPOILocs.add(loc1);
+                    // }
+                    // if (loc2 != NULL_LOCATION_INT) {
+                    // discoveredPOILocs.add(loc2);
+                    // }
                 }
             }
         }
@@ -198,9 +196,9 @@ public class CommsSqueak {
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
         Message[] squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum());
         int content;
-        for (int i = squeaks.length; --i >= 0; ) {
+        for (int i = squeaks.length; --i >= 0;) {
             content = squeaks[i].getBytes();
-//            allSqueakSourceLocs.add(squeaks[i].getSource());
+            // allSqueakSourceLocs.add(squeaks[i].getSource());
             if (processedSqueaks.contains(content))
                 continue;
 
@@ -209,9 +207,9 @@ public class CommsSqueak {
         }
         countAllies(squeaks, robots);
         squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum() - 1);
-        for (int i = squeaks.length; --i >= 0; ) {
+        for (int i = squeaks.length; --i >= 0;) {
             content = squeaks[i].getBytes();
-//            allSqueakSourceLocs.add(squeaks[i].getSource());
+            // allSqueakSourceLocs.add(squeaks[i].getSource());
             if (processedSqueaks.contains(content))
                 continue;
 
@@ -222,36 +220,37 @@ public class CommsSqueak {
             return;
         countAllies(squeaks, new RobotInfo[0]);
 
-//        // Check if any squeak source is closer to king than this BabyRat
-//        checkIfSomeoneCloserToKingForPOI();
+        // // Check if any squeak source is closer to king than this BabyRat
+        // checkIfSomeoneCloserToKingForPOI();
     }
 
-//    private static void checkIfSomeoneCloserToKingForPOI() throws GameActionException {
-//        if (Robot.rc.getType().isRatKingType())
-//            return;
-//
-//        if (discoveredPOILocsForKing.size() > 0) {
-//            MapLocation myLoc = Robot.rc.getLocation();
-//            MapLocation closestKing = BabyRat.closestRatKing;
-//
-//            if (closestKing != null) {
-//                int myDistToKing = myLoc.distanceSquaredTo(closestKing);
-//
-//                // Check all squeak source locations to see if any are closer to king
-//                allSqueakSourceLocs.updateIterable();
-//                for (int i = 0; i < allSqueakSourceLocs.size; i++) {
-//                    MapLocation squeakSourceLoc = allSqueakSourceLocs.locs[i];
-//                    if (squeakSourceLoc != null) {
-//                        int squeakDistToKing = squeakSourceLoc.distanceSquaredTo(closestKing);
-//                        if (squeakDistToKing < myDistToKing) {
-//                            BabyRat.someoneElseCloserToKingForPOI = true;
-//                            return;
-//                        }
-//                    }
-//                }
-//            }
-//        }
-//    }
+    // private static void checkIfSomeoneCloserToKingForPOI() throws
+    // GameActionException {
+    // if (Robot.rc.getType().isRatKingType())
+    // return;
+    //
+    // if (discoveredPOILocsForKing.size() > 0) {
+    // MapLocation myLoc = Robot.rc.getLocation();
+    // MapLocation closestKing = BabyRat.closestRatKing;
+    //
+    // if (closestKing != null) {
+    // int myDistToKing = myLoc.distanceSquaredTo(closestKing);
+    //
+    // // Check all squeak source locations to see if any are closer to king
+    // allSqueakSourceLocs.updateIterable();
+    // for (int i = 0; i < allSqueakSourceLocs.size; i++) {
+    // MapLocation squeakSourceLoc = allSqueakSourceLocs.locs[i];
+    // if (squeakSourceLoc != null) {
+    // int squeakDistToKing = squeakSourceLoc.distanceSquaredTo(closestKing);
+    // if (squeakDistToKing < myDistToKing) {
+    // BabyRat.someoneElseCloserToKingForPOI = true;
+    // return;
+    // }
+    // }
+    // }
+    // }
+    // }
+    // }
 
     static void countAllies(Message[] squeaks, RobotInfo[] robots) throws GameActionException {
         MapLocation me = Robot.rc.getLocation();
@@ -462,14 +461,15 @@ public class CommsSqueak {
             return;
         }
 
-//        if (CommsArray.isSymmetryGloballyKnown() && CommsArray.isLocationInSharedArray(SymmetryManager.getSymmetric
-//        (mineLoc))) {
-//            return;
-//        }
+        // if (CommsArray.isSymmetryGloballyKnown() &&
+        // CommsArray.isLocationInSharedArray(SymmetryManager.getSymmetric
+        // (mineLoc))) {
+        // return;
+        // }
 
         int intLoc = Util.locationToInt(mineLoc);
         discoveredPOILocsForKing.add(intLoc);
-//        discoveredPOILocs.add(intLoc);
+        // discoveredPOILocs.add(intLoc);
     }
 
     public static void purgeKingBuffersAtStartOfTurn() throws GameActionException {
@@ -477,7 +477,8 @@ public class CommsSqueak {
         if (discoveredPOILocsForKing.size() > 0) {
             StringBuilder keys = discoveredPOILocsForKing.keys;
             // Array size is * 2 because each location can be added twice:
-            // once if the location itself is in shared array, once if its symmetric location is
+            // once if the location itself is in shared array, once if its symmetric
+            // location is
             int[] toRemove = new int[keys.length() * 2];
             int removeCount = 0;
             CommsArray.syncSymmetryFromGlobalArray();
@@ -499,64 +500,64 @@ public class CommsSqueak {
                 }
             }
 
-
             // Second pass: remove them
             for (int i = 0; i < removeCount; i++) {
                 discoveredPOILocsForKing.remove(toRemove[i]);
             }
         }
 
-//        BabyRat.someoneElseCloserToKingForPOI = false;
-//
-//        Debug.addIndicatorString("ASSL: " + allSqueakSourceLocs.size);
-//
-//        // Don't return for POI if another squeak was closer to closest king
-//        // Check against squeak source locations from previous turn (before clearing)
-//        if (discoveredPOILocsForKing.size() > 0 && !Robot.rc.getType().isRatKingType()) {
-//            MapLocation myLoc = Robot.rc.getLocation();
-//            MapLocation closestKing = BabyRat.closestRatKing;
-//
-//            if (closestKing != null) {
-//                int myDistToKing = myLoc.distanceSquaredTo(closestKing);
-//
-//                // Check all squeak source locations to see if any are closer to king
-//                allSqueakSourceLocs.updateIterable();
-//                for (int i = 0; i < allSqueakSourceLocs.size; i++) {
-//                    MapLocation squeakSourceLoc = allSqueakSourceLocs.locs[i];
-//                    Debug.addIndicatorString("isS " + squeakSourceLoc);
-//                    if (squeakSourceLoc != null) {
-//                        int squeakDistToKing = squeakSourceLoc.distanceSquaredTo(closestKing);
-//                        if (squeakDistToKing < myDistToKing) {
-//                            BabyRat.someoneElseCloserToKingForPOI = true;
-//                            break;
-//                        }
-//                    }
-//                }
-//            }
-//        }
+        // BabyRat.someoneElseCloserToKingForPOI = false;
+        //
+        // Debug.addIndicatorString("ASSL: " + allSqueakSourceLocs.size);
+        //
+        // // Don't return for POI if another squeak was closer to closest king
+        // // Check against squeak source locations from previous turn (before clearing)
+        // if (discoveredPOILocsForKing.size() > 0 &&
+        // !Robot.rc.getType().isRatKingType()) {
+        // MapLocation myLoc = Robot.rc.getLocation();
+        // MapLocation closestKing = BabyRat.closestRatKing;
+        //
+        // if (closestKing != null) {
+        // int myDistToKing = myLoc.distanceSquaredTo(closestKing);
+        //
+        // // Check all squeak source locations to see if any are closer to king
+        // allSqueakSourceLocs.updateIterable();
+        // for (int i = 0; i < allSqueakSourceLocs.size; i++) {
+        // MapLocation squeakSourceLoc = allSqueakSourceLocs.locs[i];
+        // Debug.addIndicatorString("isS " + squeakSourceLoc);
+        // if (squeakSourceLoc != null) {
+        // int squeakDistToKing = squeakSourceLoc.distanceSquaredTo(closestKing);
+        // if (squeakDistToKing < myDistToKing) {
+        // BabyRat.someoneElseCloserToKingForPOI = true;
+        // break;
+        // }
+        // }
+        // }
+        // }
+        // }
 
-//        // Clear stale squeak source locations, will be repopulated by readSqueaks
-//        allSqueakSourceLocs.clear();
+        // // Clear stale squeak source locations, will be repopulated by readSqueaks
+        // allSqueakSourceLocs.clear();
 
-//        if (discoveredPOILocs.size() > 0) {
-//            StringBuilder keys = discoveredPOILocs.keys;
-//            int[] toRemove = new int[keys.length()];
-//            int removeCount = 0;
-//
-//            // First pass: identify what to remove
-//            for (int i = 0; i < keys.length(); i++) {
-//                int locationInt = keys.charAt(i);
-//                MapLocation loc = Util.intToLocation(locationInt);
-//                if (loc != null && CommsArray.isLocationInSharedArray(loc)) {
-//                    toRemove[removeCount++] = locationInt;
-//                }
-//            }
-//
-//            // Second pass: remove them
-//            for (int i = 0; i < removeCount; i++) {
-//                discoveredPOILocs.remove(toRemove[i]);
-//            }
-//        }
+        // if (discoveredPOILocs.size() > 0) {
+        // StringBuilder keys = discoveredPOILocs.keys;
+        // int[] toRemove = new int[keys.length()];
+        // int removeCount = 0;
+        //
+        // // First pass: identify what to remove
+        // for (int i = 0; i < keys.length(); i++) {
+        // int locationInt = keys.charAt(i);
+        // MapLocation loc = Util.intToLocation(locationInt);
+        // if (loc != null && CommsArray.isLocationInSharedArray(loc)) {
+        // toRemove[removeCount++] = locationInt;
+        // }
+        // }
+        //
+        // // Second pass: remove them
+        // for (int i = 0; i < removeCount; i++) {
+        // discoveredPOILocs.remove(toRemove[i]);
+        // }
+        // }
 
         // Purge symmetry flag if the info is already in shared array
         if (hasNewSymmetryForKing) {

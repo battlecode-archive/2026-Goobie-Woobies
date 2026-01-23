@@ -148,9 +148,6 @@ public class BabyRat extends Robot {
             return closestRatKing;
         }
 
-        // if (Explore.earlyExploreTarget != null)
-        // return Explore.earlyExploreTarget;
-
         MapLocation formationTarget = getFormationTarget();
         if (formationTarget != null) {
             return formationTarget;
@@ -227,7 +224,8 @@ public class BabyRat extends Robot {
             }
         }
 
-        // If we have enough cheese based on threshold, return unless there's more cheese very nearby
+        // If we have enough cheese based on threshold, return unless there's more
+        // cheese very nearby
         if (currentCheese >= cheeseThreshold) {
             if (currentCheese >= Constants.MAX_CHEESE_TO_RETURN) {
                 Debug.addIndicatorString("Max cheese, returning");
@@ -249,7 +247,6 @@ public class BabyRat extends Robot {
             return true;
         }
 
-
         return false;
     }
 
@@ -265,18 +262,21 @@ public class BabyRat extends Robot {
         int dy = Math.abs(myLoc.y - closestRatKing.y);
         int chebyshevDist = Math.max(dx, dy);
 
-        // Linear interpolation: farther from king -> need more cheese to return (longer journey);
+        // Linear interpolation: farther from king -> need more cheese to return (longer
+        // journey);
         // closer -> return with less (shorter trip, get back faster)
         int distanceRange = Constants.CHEESE_TILES_TO_RETURN_MAX - Constants.CHEESE_TILES_TO_RETURN_MIN;
         int cheeseRange = Constants.MAX_CHEESE_TO_RETURN - Constants.MIN_CHEESE_TO_RETURN;
         int distFromMin = chebyshevDist - Constants.CHEESE_TILES_TO_RETURN_MIN;
         int cheeseThreshold = Constants.MIN_CHEESE_TO_RETURN + (cheeseRange * distFromMin / distanceRange);
 
-        // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or require > MAX
+        // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or
+        // require > MAX
         cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
                 Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
-        // When global cheese is low, lower the threshold so we return with less carried cheese
+        // When global cheese is low, lower the threshold so we return with less carried
+        // cheese
         int reduction = 0;
         int global = rc.getGlobalCheese();
         if (global < Constants.CHEESE_GLOBAL_NO_EFFECT) {
