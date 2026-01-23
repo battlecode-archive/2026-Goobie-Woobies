@@ -7,6 +7,7 @@ public class BabyRat extends Robot {
     static MapLocation lastSeenEnemy;
     static boolean hasMicro = false;
     private static boolean returningForCheese = false;
+//    public static boolean someoneElseCloserToKingForPOI = false;
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -40,6 +41,8 @@ public class BabyRat extends Robot {
             CommsSqueak.readSqueaks();
         }
         Debug.printBytecode("AFTER COMMS", Debug.CHECK_BYTECODE_ID);
+
+        Debug.addIndicatorString("POI: " + CommsSqueak.discoveredPOILocsForKing.size());
 
         Debug.printBytecode("BEFORE UPDATES", Debug.CHECK_BYTECODE_ID);
         MovementManager.update();
@@ -210,6 +213,8 @@ public class BabyRat extends Robot {
         // !CommsArray.isSymmetryGloballyKnown())
         // return true;
 
+//        if (CommsSqueak.discoveredPOILocsForKing.size() > 0 && !someoneElseCloserToKingForPOI && Explore
+//        .earlyExploreTarget == null)
         if (CommsSqueak.discoveredPOILocsForKing.size() > 0)
             return true;
 
@@ -284,7 +289,7 @@ public class BabyRat extends Robot {
             int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
             int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
                     - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
-                            Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+                    Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
             reduction = amount * maxReduction / range;
             cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR,
                     cheeseThreshold - reduction);

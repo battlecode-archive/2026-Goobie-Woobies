@@ -31,7 +31,7 @@ public class RatKing extends Robot {
 
         MovementManager.update();
         if (turnCount >= 2) {
-            CommsArray.syncSymmetryFromGlobalArray();
+//            CommsArray.syncSymmetryFromGlobalArray();
             CommsSqueak.readSqueaks();
             CommsArray.writeSymmetryToSharedArrayIfKnown();
         }
@@ -160,7 +160,7 @@ public class RatKing extends Robot {
         // 2000-2999: continue pattern with 24
         return 24;
     }
-    
+
     void tryBuild() throws GameActionException {
         MapLocation me = rc.getLocation();
         MapLocation cat = null;
