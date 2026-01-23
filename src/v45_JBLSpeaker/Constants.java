@@ -8,7 +8,7 @@ public class Constants {
     public final static int MAX_RAT_SPAWNS = 16;
     public final static int MAX_RAT_SPAWNS_2 = 24;
 
-    public final static int MIN_CHEESE_TO_RETURN = 21;
+    public final static int MIN_CHEESE_TO_RETURN = 20;
     public final static int MAX_CHEESE_TO_RETURN = 60;
 
     // Scale cheese return distance thresholds based on map size
