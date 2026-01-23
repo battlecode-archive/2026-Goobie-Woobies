@@ -1,12 +1,14 @@
 package v42_PresidentBeeblebrox;
 
 import battlecode.common.*;
+import v42_PresidentBeeblebrox.Fast.FastLocIntMap;
 
 public class BabyRat extends Robot {
     public static MapLocation closestRatKing;
     static MapLocation lastSeenEnemy;
     static boolean hasMicro = false;
     private static boolean returningForCheese = false;
+    static FastLocIntMap blacklistedReturnForPOILocs = new FastLocIntMap();
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
@@ -207,8 +209,54 @@ public class BabyRat extends Robot {
         // !CommsArray.isSymmetryGloballyKnown())
         // return true;
 
-        if (CommsSqueak.discoveredPOILocsForKing.size() > 0)
-            return true;
+        if (CommsSqueak.discoveredPOILocsForKing.size() > 0) {
+            // don't return for a poi if u can see someone closer returning for the poi too
+            // check SqueakLocAndPOILocPairs and see if it has your POI loc
+            MapLocation myLoc = rc.getLocation();
+            MapLocation loc;
+            int distDiff;
+            MapLocation squeakLoc;
+            StringBuilder keys = CommsSqueak.discoveredPOILocsForKing.keys;
+            for (int i = 0; i < keys.length(); i++) {
+                loc = Util.intToLocation(keys.charAt(i));
+                if (blacklistedReturnForPOILocs.contains(loc)) {
+                    int blacklistEndRound = blacklistedReturnForPOILocs.getVal(loc);
+                    if (rc.getRoundNum() >= blacklistEndRound) {
+                        blacklistedReturnForPOILocs.remove(loc);
+                    } else {
+                        Debug.addIndicatorString("TOO EARLY: " + blacklistEndRound);
+                        continue;
+                    }
+                }
+
+                if (CommsSqueak.POILocAndSqueakLocPairs.contains(loc)) {
+                    // check if the squeak of this POI is closer to king than u, if so, don't return
+                    squeakLoc = Util.intToLocation(CommsSqueak.POILocAndSqueakLocPairs.getVal(loc));
+                    distDiff = closestRatKing.distanceSquaredTo(myLoc) - closestRatKing.distanceSquaredTo(squeakLoc);
+                    Debug.addIndicatorString("sl: " + squeakLoc + " distDiff: " + distDiff);
+                    Debug.println(squeakLoc + " distDiff: " + distDiff);
+                    if (distDiff == 0) {
+                        // tie in distance, we will not stop returning, since we can move to there and squeak, making us
+                        // closer than them when they next read our squeak
+
+                        CommsSqueak.squeakPOIInfo();
+
+                        return true;
+                    } else if (distDiff <= 0) {
+
+                        return true;
+                    } else {
+                        // else, we are further than them for the same POI, so stop retunring for that POI so only one
+                        // of us is returning for it
+                        // give it chebyshev dist to king * 1.5 blacklist, if loc hasn't been returned in that time,
+                        // we can try it again
+                        blacklistedReturnForPOILocs.add(loc, Robot.rc.getRoundNum() + (int) (Util.chebyshevDistanceTo(myLoc, closestRatKing) * 1.5));
+                    }
+                } else {
+                    return true;
+                }
+            }
+        }
 
         int cheeseThreshold = calculateCheeseReturnThreshold();
         int currentCheese = rc.getRawCheese();
@@ -273,7 +321,7 @@ public class BabyRat extends Robot {
         // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or
         // require > MAX
         cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
-                Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
+            Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
         // When global cheese is low, lower the threshold so we return with less carried
         // cheese
@@ -283,11 +331,11 @@ public class BabyRat extends Robot {
             int range = Constants.CHEESE_GLOBAL_NO_EFFECT - Constants.CHEESE_GLOBAL_MAX_EFFECT;
             int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
             int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
-                    - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
-                            Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+                - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
+                Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
             reduction = amount * maxReduction / range;
             cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR,
-                    cheeseThreshold - reduction);
+                cheeseThreshold - reduction);
         }
 
         Debug.addIndicatorString(" CT: " + cheeseThreshold + (reduction > 0 ? " (-" + reduction + ")" : ""));
@@ -468,7 +516,7 @@ public class BabyRat extends Robot {
     }
 
     void tryFormRatKing() throws GameActionException {
-        Debug.addIndicatorString("Living Kings: " + CommsArray.livingRatKingCount);
+//        Debug.addIndicatorString("Living Kings: " + CommsArray.livingRatKingCount);
         MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
         if (rallyPoint == null) {
             return;

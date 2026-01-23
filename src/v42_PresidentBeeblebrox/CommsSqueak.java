@@ -30,6 +30,8 @@ public class CommsSqueak {
     static final int RANGE_EXTENDED = 8;
     static FastIntSet checkedIds = new FastIntSet();
     static FastIntSet processedSqueaks = new FastIntSet();
+    //    static FastIntSet SqueakLocAndPOILocPairs = new FastIntSet();
+    static FastLocIntMap POILocAndSqueakLocPairs = new FastLocIntMap();
     // static FastIterableLocSet allSqueakSourceLocs = new FastIterableLocSet();
     static FastIntSet combatSqueaks = new FastIntSet();
     static FastIntSet enemies = new FastIntSet();
@@ -74,7 +76,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -87,11 +89,12 @@ public class CommsSqueak {
     public static void squeakBufferedInfo() throws GameActionException {
         MapLocation myLoc = Robot.rc.getLocation();
         boolean isRatKingInRange = myLoc.distanceSquaredTo(BabyRat.closestRatKing) <= UnitType.RAT_KING
-                .getVisionRadiusSquared();
+            .getVisionRadiusSquared();
 
         int loc1 = NULL_LOCATION_INT;
         int loc2 = NULL_LOCATION_INT;
         boolean isCombatSqueak = false;
+        boolean shouldSqueak = false;
 
         // Squeak for combat as first prio
         RobotInfo[] enemies = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
@@ -104,6 +107,7 @@ public class CommsSqueak {
             if (closestEnemy != null) {
                 loc1 = Util.locationToInt(closestEnemy.getLocation());
                 loc2 = closestEnemy.direction.ordinal();
+                shouldSqueak = true;
             }
         } else {
             // Squeak for king POI and symm as second prio
@@ -113,11 +117,13 @@ public class CommsSqueak {
                     if (locs != null) {
                         loc1 = locs[0];
                         loc2 = locs[1];
+                        shouldSqueak = true;
                         Debug.addIndicatorString(" !KPOI ");
                     }
                 }
                 if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryForKing) {
                     Debug.addIndicatorString(" !KSYM ");
+                    shouldSqueak = true;
                 }
             } else {
                 // if (getSymmetryBitsForSqueak() != 0 && hasNewSymmetryToRelay) {
@@ -126,25 +132,25 @@ public class CommsSqueak {
                 // }
             }
 
-            // if (discoveredPOILocsForKing.size() > 0) {
-            //// int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
-            //// if (locs != null) {
-            // loc1 = discoveredPOILocsForKing.keys.charAt(0);
-            // loc2 = (discoveredPOILocsForKing.keys.length() > 1) ?
-            // discoveredPOILocsForKing.keys.charAt(1) :
-            // NULL_LOCATION_INT;
-            //// Debug.addIndicatorString(" !KPOI ");
-            // shouldSqueak = true;
-            //// }
-            // }
+            if (discoveredPOILocsForKing.size() > 0) {
+                // int[] locs = getAndRemoveUpTo2(discoveredPOILocsForKing);
+                // if (locs != null) {
+                loc1 = discoveredPOILocsForKing.keys.charAt(0);
+                loc2 = (discoveredPOILocsForKing.keys.length() > 1) ?
+                    discoveredPOILocsForKing.keys.charAt(1) :
+                    NULL_LOCATION_INT;
+                // Debug.addIndicatorString(" !KPOI ");
+                shouldSqueak = true;
+                // }
+            }
         }
 
-        // Debug.addIndicatorString("S? " + shouldSqueak + " S: " +
-        // discoveredPOILocsForKing.size());
-        //
-        // if (!shouldSqueak) {
-        // return;
-        // }
+        Debug.addIndicatorString("S: " +
+            discoveredPOILocsForKing.size());
+
+//        if (!shouldSqueak) {
+//            return;
+//        }
 
         // Debug.addIndicatorString(
         // "SQUEAK: K: " + hasNewSymmetryForKing + " R: " + hasNewSymmetryToRelay + " C:
@@ -189,31 +195,43 @@ public class CommsSqueak {
         }
     }
 
+    public static void squeakPOIInfo() throws GameActionException {
+        int loc1 = discoveredPOILocsForKing.keys.charAt(0);
+        int loc2 = (discoveredPOILocsForKing.keys.length() > 1) ?
+            discoveredPOILocsForKing.keys.charAt(1) :
+            NULL_LOCATION_INT;
+
+        int packed = packDualLocationsWithSymmetry(loc1, loc2, getSymmetryBitsForSqueak(), false);
+        trySqueak(packed);
+    }
+
     public static void readSqueaks() throws GameActionException {
         allies2 = 0;
         allies5 = 0;
         checkedIds.clear();
+        processedSqueaks.clear();
+        POILocAndSqueakLocPairs.clear();
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
         Message[] squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum());
         int content;
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             content = squeaks[i].getBytes();
             // allSqueakSourceLocs.add(squeaks[i].getSource());
             if (processedSqueaks.contains(content))
                 continue;
 
-            processDualLocationSqueak(content);
+            processDualLocationSqueak(content, Util.locationToInt(squeaks[i].getSource()));
             processedSqueaks.add(content);
         }
         countAllies(squeaks, robots);
         squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum() - 1);
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             content = squeaks[i].getBytes();
             // allSqueakSourceLocs.add(squeaks[i].getSource());
             if (processedSqueaks.contains(content))
                 continue;
 
-            processDualLocationSqueak(content);
+            processDualLocationSqueak(content, Util.locationToInt(squeaks[i].getSource()));
             processedSqueaks.add(content);
         }
         if (Robot.rc.getType().isRatKingType())
@@ -281,7 +299,7 @@ public class CommsSqueak {
         }
     }
 
-    public static void processDualLocationSqueak(int packedSqueak) throws GameActionException {
+    public static void processDualLocationSqueak(int packedSqueak, int squeakLoc) throws GameActionException {
         int combatBit = packedSqueak & (1 << COMBAT_BIT_POSITION);
         boolean isRatKing = Robot.rc.getType().isRatKingType();
 
@@ -315,7 +333,7 @@ public class CommsSqueak {
                     }
 
                     if (!enemies.contains(combined) &&
-                            !Robot.rc.canSenseLocation(enemyLoc))
+                        !Robot.rc.canSenseLocation(enemyLoc))
                         enemies.add(combined);
                 }
             }
@@ -341,12 +359,12 @@ public class CommsSqueak {
         }
 
         if (hasLoc1) {
-            processLocationInt(loc1);
+            processLocationInt(loc1, squeakLoc);
             if (!CommsArray.isLocationInSharedArray(Util.intToLocation(loc1)))
                 discoveredPOILocsForKing.add(loc1);
         }
         if (hasLoc2) {
-            processLocationInt(loc2);
+            processLocationInt(loc2, squeakLoc);
             if (!CommsArray.isLocationInSharedArray(Util.intToLocation(loc2)))
                 discoveredPOILocsForKing.add(loc2);
         }
@@ -387,7 +405,7 @@ public class CommsSqueak {
         return result;
     }
 
-    private static void processLocationInt(int locationInt) throws GameActionException {
+    private static void processLocationInt(int locationInt, int squeakLoc) throws GameActionException {
         boolean isRatKing = Robot.rc.getType().isRatKingType();
 
         if (locationInt >= 0xFFC) {
@@ -405,6 +423,7 @@ public class CommsSqueak {
         }
 
         MapLocation mapLoc = new MapLocation(x, y);
+        POILocAndSqueakLocPairs.add(mapLoc, squeakLoc);
 
         if (!MapData.hasCheeseMine(mapLoc)) {
             MapData.addCheeseMineToCache(mapLoc);
@@ -433,7 +452,7 @@ public class CommsSqueak {
 
         if (isRatKing) {
             if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                    && !CommsArray.isCheeseMinesRewritten()) {
+                && !CommsArray.isCheeseMinesRewritten()) {
                 MapLocation symLoc = SymmetryManager.getSymmetric(mapLoc);
                 if (symLoc != null) {
                     if (!CommsArray.isLocationInSharedArray(mapLoc)) {
