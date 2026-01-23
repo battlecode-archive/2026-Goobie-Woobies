@@ -186,7 +186,7 @@ public class MicroManager {
         MapLocation loc;
         int minDistToEnemy = Constants.INF;
         MapLocation closestEnemy;
-        int lowestEnemyHP = Constants.INF;  // Track lowest HP enemy in range
+        int lowestEnemyHP = Constants.INF;
         boolean canRatNap = false;
         boolean catInRange = false;
         boolean inCatExclusionZone = false;
@@ -262,6 +262,15 @@ public class MicroManager {
                 return -1;
             if (inCatExclusionZone)
                 return -1;
+
+            int myCheese = rc.getRawCheese();
+            if (myCheese >= 40) {
+                if (enemiesInRange >= 2)
+                    return -1;
+                if (alliesDist2 == 0 && enemiesInRange >= 1)
+                    return -1;
+            }
+
             if (alliesDist2 <= 1 && enemiesInRange > 1)
                 return 0;
             if (enemiesInRange > 2)
