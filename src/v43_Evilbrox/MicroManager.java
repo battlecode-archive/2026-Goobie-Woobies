@@ -44,7 +44,7 @@ public class MicroManager {
                 "best micro: " + bestMicro.dir + "; best dir: " + rc.getLocation().directionTo(bestMicro.closestEnemy));
         if (canMove && bestMicro.dir == Direction.CENTER) {
             Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
-            if (canTurn && bestMicro.closestEnemy != null && d != Direction.CENTER)
+            if (canTurn && Robot.rc.getDirection() != d && bestMicro.closestEnemy != null && d != Direction.CENTER)
                 rc.turn(d);
             MapLocation myLoc = rc.getLocation();
             Direction myDir = rc.getDirection();
@@ -58,6 +58,9 @@ public class MicroManager {
                 score += 1;
             if (rc.onTheMap(l3) && rc.sensePassability(l3))
                 score += 1;
+
+            if (score > 1 && TrapManager.fuzzyPlaceRatTrap(myLoc.add(d)))
+                MovementManager.move(d.opposite());
 
             return score > 1;
         }
