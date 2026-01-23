@@ -169,10 +169,10 @@ public class RatKing extends Robot {
             return 12;
         if (globalCheese < 1400)
             return 16;
-        if (globalCheese < 2000) // 55.81%
-            return 20;
+//        if (globalCheese < 2000) // 55.81%
+//            return 20;
         // 2000-2999: continue pattern with 24
-        return 24;
+        return 20;
     }
 
     void tryBuild() throws GameActionException {

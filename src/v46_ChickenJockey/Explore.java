@@ -26,11 +26,11 @@ public class Explore {
             // Bias away from rat king and also consider unexplored areas
             Direction fromKing = ratKing.directionTo(myLoc);
 
-            // If we're close to rat king, strongly prefer moving away
-            if (myLoc.distanceSquaredTo(ratKing) < 25) {
-                assignExploreDir(fromKing);
-                return;
-            }
+//            // If we're close to rat king, strongly prefer moving away
+//            if (myLoc.distanceSquaredTo(ratKing) < 25) {
+//                assignExploreDir(fromKing);
+//                return;
+//            }
 
             // Otherwise, pick a direction that's generally away from king but also covers
             // map
@@ -188,7 +188,8 @@ public class Explore {
 //            return false;
 //        }
 
-        boolean exploredEnoughTargets = targetsExplored > 0 || (SymmetryManager.isSymmetryDetermined() || Robot.rc.getRoundNum() > 1000);
+        boolean exploredEnoughTargets =
+            targetsExplored > 0 || (SymmetryManager.isSymmetryDetermined() || Robot.rc.getRoundNum() > 1000);
         boolean res = notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit;
         Debug.addIndicatorString("Exploit? " + res);
         return res;
