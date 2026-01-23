@@ -85,6 +85,7 @@ public abstract class Robot {
             Debug.printBytecode("AFTER CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
         }
 
+        CommsArray.syncSymmetryFromGlobalArray();
         calculateRatCountRange();
         Debug.printBytecode("AFTER GENERAL TURN", Debug.CHECK_BYTECODE_ID);
     }

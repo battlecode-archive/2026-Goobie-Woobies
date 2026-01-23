@@ -36,65 +36,69 @@ public class MapData {
             int x = loc.x;
             int y = loc.y;
 
-            if (info.hasCheeseMine() && Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) <= 3) {
-                // Check seen bit and add to buffer BEFORE setting seen bit
-                if (!hasSeen(loc)) {
-                    Debug.addIndicatorString("POI: " + info.getMapLocation());
-                    CommsSqueak.addMineToPendingBuffer(loc);
-                }
-
-                addCheeseMineToCache(loc);
-
-                MapLocation symLoc = null;
-                // add symmetric loc too if we know symmetry locally
-                if (SymmetryManager.isSymmetryDetermined()) {
-                    symLoc = SymmetryManager.getSymmetric(loc);
-                    if (symLoc != null && !hasCheeseMine(symLoc)) {
-                        addCheeseMineToCache(symLoc);
+            if (info.hasCheeseMine()) {
+                if (Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) <= 3) {
+                    // Check seen bit and add to buffer BEFORE setting seen bit
+                    if (!hasSeen(loc)) {
+                        Debug.addIndicatorString("POI: " + info.getMapLocation());
+                        CommsSqueak.addMineToPendingBuffer(loc);
                     }
-                }
 
-                // Populate friendly/enemy sided structures if symmetry is known globally
-                if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                    && CommsArray.isCheeseMinesRewritten()) {
-                    CommsArray.addToSidedCheeseMines(loc);
-                    if (symLoc != null) {
-                        CommsArray.addToSidedCheeseMines(symLoc);
+                    addCheeseMineToCache(loc);
+
+                    MapLocation symLoc = null;
+                    // add symmetric loc too if we know symmetry locally
+                    if (SymmetryManager.isSymmetryDetermined()) {
+                        symLoc = SymmetryManager.getSymmetric(loc);
+                        if (symLoc != null && !hasCheeseMine(symLoc)) {
+                            addCheeseMineToCache(symLoc);
+                        }
                     }
-                }
 
-                // Add symmetric location to buffer if first time seeing original location
-                if (!hasSeen(loc)) {
-                    CommsSqueak.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
-                }
-
-                // Rat king writes to shared array
-                if (Robot.rc.getType().isRatKingType()) {
+                    // Populate friendly/enemy sided structures if symmetry is known globally
                     if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                            && CommsArray.isCheeseMinesRewritten()) {
+                        CommsArray.addToSidedCheeseMines(loc);
                         if (symLoc != null) {
-                            if (!CommsArray.isLocationInSharedArray(loc)) {
-                                CommsArray.writeCheeseMineToSharedArray(loc);
-                            }
-                            if (!CommsArray.isLocationInSharedArray(symLoc)) {
-                                CommsArray.writeCheeseMineToSharedArray(symLoc);
+                            CommsArray.addToSidedCheeseMines(symLoc);
+                        }
+                    }
+
+                    // Add symmetric location to buffer if first time seeing original location
+                    if (!hasSeen(loc)) {
+                        CommsSqueak.addMineToPendingBuffer(symLoc); // TODO: determine if we should do this or not
+                    }
+
+                    // Rat king writes to shared array
+                    if (Robot.rc.getType().isRatKingType()) {
+                        if (SymmetryManager.isSymmetryDetermined() && CommsArray.isSymmetryGloballyKnown()
+                                && !CommsArray.isCheeseMinesRewritten()) {
+                            if (symLoc != null) {
+                                if (!CommsArray.isLocationInSharedArray(loc)) {
+                                    CommsArray.writeCheeseMineToSharedArray(loc);
+                                }
+                                if (!CommsArray.isLocationInSharedArray(symLoc)) {
+                                    CommsArray.writeCheeseMineToSharedArray(symLoc);
+                                }
+                            } else {
+                                if (!CommsArray.isLocationInSharedArray(loc)) {
+                                    CommsArray.writeCheeseMineToSharedArray(loc);
+                                }
                             }
                         } else {
                             if (!CommsArray.isLocationInSharedArray(loc)) {
                                 CommsArray.writeCheeseMineToSharedArray(loc);
                             }
                         }
-                    } else {
-                        if (!CommsArray.isLocationInSharedArray(loc)) {
-                            CommsArray.writeCheeseMineToSharedArray(loc);
-                        }
                     }
-                }
-            }
 
-            // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can
-            // check it)
-            map[x][y] |= SEEN_BIT;
+                    // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can
+                    // check it)
+                    map[x][y] |= SEEN_BIT;
+                }
+            } else {
+                map[x][y] |= SEEN_BIT;
+            }
 
             if (info.isWall()) {
                 map[x][y] |= WALL_BIT;
@@ -132,7 +136,7 @@ public class MapData {
         // Bounds check to prevent ArrayIndexOutOfBoundsException
         if (x < 0 || x >= map.length || y < 0 || y >= map[0].length) {
             Debug.println("ERROR: Invalid location coordinates: " + loc + " (map size: " + map.length + "x"
-                + (map.length > 0 ? map[0].length : 0) + ")");
+                    + (map.length > 0 ? map[0].length : 0) + ")");
             return;
         }
 
@@ -378,17 +382,17 @@ public class MapData {
         }
 
         if (x + 1 < Robot.W && y - 1 >= 0 &&
-            (map[x + 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+                (map[x + 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x + 1, y - 1);
             bestDist = 1;
         }
         if (x + 2 < Robot.W && y - 2 >= 0 &&
-            (map[x + 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+                (map[x + 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x + 2, y - 2);
             bestDist = 2;
         }
         if (x + 3 < Robot.W && y - 3 >= 0 &&
-            (map[x + 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+                (map[x + 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x + 3, y - 3);
             bestDist = 3;
         }
@@ -407,17 +411,17 @@ public class MapData {
         }
 
         if (x + 1 < Robot.W && y + 1 < Robot.H &&
-            (map[x + 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+                (map[x + 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x + 1, y + 1);
             bestDist = 1;
         }
         if (x + 2 < Robot.W && y + 2 < Robot.H &&
-            (map[x + 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+                (map[x + 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x + 2, y + 2);
             bestDist = 2;
         }
         if (x + 3 < Robot.W && y + 3 < Robot.H &&
-            (map[x + 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+                (map[x + 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x + 3, y + 3);
             bestDist = 3;
         }
@@ -436,17 +440,17 @@ public class MapData {
         }
 
         if (x - 1 >= 0 && y + 1 < Robot.H &&
-            (map[x - 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+                (map[x - 1][y + 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x - 1, y + 1);
             bestDist = 1;
         }
         if (x - 2 >= 0 && y + 2 < Robot.H &&
-            (map[x - 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+                (map[x - 2][y + 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x - 2, y + 2);
             bestDist = 2;
         }
         if (x - 3 >= 0 && y + 3 < Robot.H &&
-            (map[x - 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+                (map[x - 3][y + 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x - 3, y + 3);
             bestDist = 3;
         }
@@ -465,17 +469,17 @@ public class MapData {
         }
 
         if (x - 1 >= 0 && y - 1 >= 0 &&
-            (map[x - 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
+                (map[x - 1][y - 1] & (WALL_BIT | DIRT_BIT)) != 0 && 1 < bestDist) {
             best = new MapLocation(x - 1, y - 1);
             bestDist = 1;
         }
         if (x - 2 >= 0 && y - 2 >= 0 &&
-            (map[x - 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
+                (map[x - 2][y - 2] & (WALL_BIT | DIRT_BIT)) != 0 && 2 < bestDist) {
             best = new MapLocation(x - 2, y - 2);
             bestDist = 2;
         }
         if (x - 3 >= 0 && y - 3 >= 0 &&
-            (map[x - 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
+                (map[x - 3][y - 3] & (WALL_BIT | DIRT_BIT)) != 0 && 3 < bestDist) {
             best = new MapLocation(x - 3, y - 3);
             bestDist = 3;
         }
