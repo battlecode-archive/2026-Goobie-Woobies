@@ -9,11 +9,188 @@ public class BugNav {
     static MapLocation lastTargetLocation = null;
     static MapLocation lastLocation;
     static MapLocation currentLocation;
-    static int stuckTurns = 0;
-    static boolean jiggleRight = false;
 
     static boolean allowedToTurnForFun = true;
     static boolean turnRight = true;
+
+    static final Direction[] FUZZY_C = new Direction[] { Direction.CENTER };
+
+    static final Direction[] FUZZY_N_R = new Direction[] {
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.NORTHWEST,
+        Direction.EAST,
+        Direction.WEST,
+        Direction.SOUTHEAST,
+        Direction.SOUTHWEST,
+        Direction.SOUTH
+    };
+
+    static final Direction[] FUZZY_NE_R = new Direction[] {
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.NORTH,
+        Direction.SOUTHEAST,
+        Direction.NORTHWEST,
+        Direction.SOUTH,
+        Direction.WEST,
+        Direction.SOUTHWEST
+    };
+
+    static final Direction[] FUZZY_NW_R = new Direction[] {
+        Direction.NORTHWEST,
+        Direction.NORTH,
+        Direction.WEST,
+        Direction.NORTHEAST,
+        Direction.SOUTHWEST,
+        Direction.EAST,
+        Direction.SOUTH,
+        Direction.SOUTHEAST
+    };
+
+    static final Direction[] FUZZY_E_R = new Direction[] {
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.NORTHEAST,
+        Direction.SOUTH,
+        Direction.NORTH,
+        Direction.SOUTHWEST,
+        Direction.NORTHWEST,
+        Direction.WEST
+    };
+
+    static final Direction[] FUZZY_W_R = new Direction[] {
+        Direction.WEST,
+        Direction.NORTHWEST,
+        Direction.SOUTHWEST,
+        Direction.NORTH,
+        Direction.SOUTH,
+        Direction.NORTHEAST,
+        Direction.SOUTHEAST,
+        Direction.EAST
+    };
+
+    static final Direction[] FUZZY_SE_R = new Direction[] {
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.EAST,
+        Direction.SOUTHWEST,
+        Direction.NORTHEAST,
+        Direction.WEST,
+        Direction.NORTH,
+        Direction.NORTHWEST
+    };
+
+    static final Direction[] FUZZY_SW_R = new Direction[] {
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.SOUTH,
+        Direction.NORTHWEST,
+        Direction.SOUTHEAST,
+        Direction.NORTH,
+        Direction.EAST,
+        Direction.NORTHEAST
+    };
+
+    static final Direction[] FUZZY_S_R = new Direction[] {
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.SOUTHEAST,
+        Direction.WEST,
+        Direction.EAST,
+        Direction.NORTHWEST,
+        Direction.NORTHEAST,
+        Direction.NORTH
+    };
+
+
+    static final Direction[] FUZZY_N_L = new Direction[] {
+        Direction.NORTH,
+        Direction.NORTHWEST,
+        Direction.NORTHEAST,
+        Direction.WEST,
+        Direction.EAST,
+        Direction.SOUTHWEST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH
+    };
+
+    static final Direction[] FUZZY_NE_L = new Direction[] {
+        Direction.NORTHEAST,
+        Direction.NORTH,
+        Direction.EAST,
+        Direction.NORTHWEST,
+        Direction.SOUTHEAST,
+        Direction.WEST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST
+    };
+
+    static final Direction[] FUZZY_NW_L = new Direction[] {
+        Direction.NORTHWEST,
+        Direction.WEST,
+        Direction.NORTH,
+        Direction.SOUTHWEST,
+        Direction.NORTHEAST,
+        Direction.SOUTH,
+        Direction.EAST,
+        Direction.SOUTHEAST
+    };
+
+    static final Direction[] FUZZY_E_L = new Direction[] {
+        Direction.EAST,
+        Direction.NORTHEAST,
+        Direction.SOUTHEAST,
+        Direction.NORTH,
+        Direction.SOUTH,
+        Direction.NORTHWEST,
+        Direction.SOUTHWEST,
+        Direction.WEST
+    };
+
+    static final Direction[] FUZZY_W_L = new Direction[] {
+        Direction.WEST,
+        Direction.SOUTHWEST,
+        Direction.NORTHWEST,
+        Direction.SOUTH,
+        Direction.NORTH,
+        Direction.SOUTHEAST,
+        Direction.NORTHEAST,
+        Direction.EAST
+    };
+
+    static final Direction[] FUZZY_SE_L = new Direction[] {
+        Direction.SOUTHEAST,
+        Direction.EAST,
+        Direction.SOUTH,
+        Direction.NORTHEAST,
+        Direction.SOUTHWEST,
+        Direction.NORTH,
+        Direction.WEST,
+        Direction.NORTHWEST
+    };
+
+    static final Direction[] FUZZY_SW_L = new Direction[] {
+        Direction.SOUTHWEST,
+        Direction.SOUTH,
+        Direction.WEST,
+        Direction.SOUTHEAST,
+        Direction.NORTHWEST,
+        Direction.EAST,
+        Direction.NORTH,
+        Direction.NORTHEAST
+    };
+
+    static final Direction[] FUZZY_S_L = new Direction[] {
+        Direction.SOUTH,
+        Direction.SOUTHEAST,
+        Direction.SOUTHWEST,
+        Direction.EAST,
+        Direction.WEST,
+        Direction.NORTHEAST,
+        Direction.NORTHWEST,
+        Direction.NORTH
+    };
 
     static void moveTo(MapLocation loc) throws GameActionException {
         if (loc == null)
@@ -32,50 +209,28 @@ public class BugNav {
     }
 
     static void bugNav(MapLocation loc) throws GameActionException {
-        if (!Robot.rc.isMovementReady()) {
+        if (!Robot.rc.isMovementReady() || loc == null) {
             return;
         }
 
         MapLocation me = Robot.rc.getLocation();
 
-        if (me.equals(lastLocation)) {
-            stuckTurns++;
-            if (stuckTurns >= 6) {
-                Debug.addIndicatorString("STUCK! Random escape");
-                bugStack = new Direction[MAX_STACK_SIZE];
-                bugStackIndex = 0;
-                stuckTurns = 0;
-
-                Direction[] dirs = Direction.values();
-                for (int i = 0; i < 8; i++) {
-                    int randomIdx = (int)(Math.random() * 8);
-                    Direction randomDir = dirs[randomIdx];
-                    if (randomDir != Direction.CENTER && MovementManager.canMove(randomDir)) {
-                        MovementManager.move(randomDir);
-                        return;
-                    }
-                }
-            }
-        } else {
-            stuckTurns = 0;
-        }
-
         lastLocation = currentLocation;
         currentLocation = me;
         if (lastTargetLocation == null || lastTargetLocation.distanceSquaredTo(loc) > 8
-                || bugStackIndex >= MAX_STACK_SIZE - 10) {
+            || bugStackIndex >= MAX_STACK_SIZE - 10) {
             bugStack = new Direction[MAX_STACK_SIZE];
             bugStackIndex = 0;
             lastTargetLocation = loc;
             lastLocation = me;
         }
-        if (lastTargetLocation != null && lastTargetLocation.distanceSquaredTo(loc) <= 8) {
+
+        if (lastTargetLocation.distanceSquaredTo(loc) <= 8)
             lastTargetLocation = loc;
-        }
 
         while (bugStackIndex != 0 && (Robot.rc.canMove(bugStack[bugStackIndex - 1])
-                || (bugStackIndex > 1 && Robot.rc.canMove(bugStack[bugStackIndex - 2])
-                        && !me.add(bugStack[bugStackIndex - 2]).equals(lastLocation)))) {
+            || (bugStackIndex > 1 && Robot.rc.canMove(bugStack[bugStackIndex - 2])
+            && !me.add(bugStack[bugStackIndex - 2]).equals(lastLocation)))) {
             bugStackIndex--;
         }
         if (reachableFrom(me, loc)) {
@@ -101,17 +256,17 @@ public class BugNav {
             }
 
             if (MovementManager.canMove(dirToTarget) && score1 > bestScore
-                    && !me.add(dirToTarget).equals(lastLocation)) {
+                && !me.add(dirToTarget).equals(lastLocation)) {
                 bestDir = dirToTarget;
                 bestScore = score1;
             }
             if (MovementManager.canMove(dirToTarget.rotateLeft()) && score2 > bestScore
-                    && !me.add(dirToTarget.rotateLeft()).equals(lastLocation)) {
+                && !me.add(dirToTarget.rotateLeft()).equals(lastLocation)) {
                 bestDir = dirToTarget.rotateLeft();
                 bestScore = score2;
             }
             if (MovementManager.canMove(dirToTarget.rotateRight()) && score3 > bestScore
-                    && !me.add(dirToTarget.rotateRight()).equals(lastLocation)) {
+                && !me.add(dirToTarget.rotateRight()).equals(lastLocation)) {
                 bestDir = dirToTarget.rotateRight();
                 bestScore = score3;
             }
@@ -122,11 +277,29 @@ public class BugNav {
 
             // check if all units are robots
             MapLocation locCheck = me.add(dirToTarget);
-            boolean checkFrontRobot = Robot.rc.onTheMap(locCheck) && Robot.rc.canSenseRobotAtLocation(locCheck);
+            boolean locValid = Robot.rc.onTheMap(locCheck);
+            if (locValid && MapData.isDirt(locCheck.x, locCheck.y)) {
+                fuzzyMove(dirToTarget);
+                return;
+            }
+            boolean checkFrontRobot = locValid && Robot.rc.canSenseRobotAtLocation(locCheck);
+
             locCheck = me.add(dirToTarget.rotateLeft());
-            boolean checkLeftRobot = Robot.rc.onTheMap(locCheck) && Robot.rc.canSenseRobotAtLocation(locCheck);
+            locValid = Robot.rc.onTheMap(locCheck);
+            if (locValid && MapData.isDirt(locCheck.x, locCheck.y)) {
+                fuzzyMove(dirToTarget.rotateLeft());
+                return;
+            }
+            boolean checkLeftRobot = locValid && Robot.rc.canSenseRobotAtLocation(locCheck);
+
             locCheck = me.add(dirToTarget.rotateRight());
-            boolean checkRightRobot = Robot.rc.onTheMap(locCheck) && Robot.rc.canSenseRobotAtLocation(locCheck);
+            locValid = Robot.rc.onTheMap(locCheck);
+            if (locValid && MapData.isDirt(locCheck.x, locCheck.y)) {
+                fuzzyMove(dirToTarget.rotateRight());
+                return;
+            }
+            boolean checkRightRobot = locValid && Robot.rc.canSenseRobotAtLocation(locCheck);
+
             if (checkFrontRobot && checkLeftRobot && checkRightRobot) {
                 fuzzyMove(dirToTarget.opposite());
                 return;
@@ -168,7 +341,6 @@ public class BugNav {
                     bugStack[bugStackIndex] = dir;
                     bugStackIndex++;
                 } else {
-                    // debugString.append("Wall Following ");
                     MovementManager.move(dir);
                     return;
                 }
@@ -177,7 +349,7 @@ public class BugNav {
         }
     }
 
-    static int tileScore(MapLocation loc) throws GameActionException {
+    static int tileScore(MapLocation loc) {
         if (!Robot.rc.onTheMap(loc) || MapData.isWall(loc))
             return -9999;
 
@@ -188,14 +360,13 @@ public class BugNav {
         return score;
     }
 
-    static boolean reachableFrom(MapLocation loc, MapLocation target) throws GameActionException {
-        if (!MapData.isPassable(target))
+    static boolean reachableFrom(MapLocation loc, MapLocation target) {
+        if (MapData.isWall(target.x, target.y)) {
             return false;
-
+        }
         MapLocation checkLoc = loc;
-        int i = 8;
-        while (--i >= 0) {
-            if (!Robot.rc.onTheMap(checkLoc) || !MapData.isPassable(checkLoc)) {
+        while (!checkLoc.equals(target)) {
+            if (!Robot.rc.onTheMap(checkLoc) || MapData.isWall(checkLoc.x, checkLoc.y)) {
                 return false;
             }
             checkLoc = checkLoc.add(checkLoc.directionTo(target));
@@ -204,34 +375,38 @@ public class BugNav {
     }
 
     static void fuzzyMove(Direction dir) throws GameActionException {
-        for (Direction d : fuzzyDirs(dir)) {
-            if (Robot.rc.canMove(d)) {
-                MovementManager.move(d);
-                return;
+        if (Robot.rc.isMovementReady()) {
+            for (Direction d : fuzzyDirs(dir)) {
+                if (MovementManager.move(d))
+                    return;
             }
         }
     }
 
-    static Direction[] fuzzyDirs(Direction dir) throws GameActionException {
-        if (!Robot.right) {
-            return new Direction[] {
-                    dir,
-                    dir.rotateLeft(),
-                    dir.rotateRight(),
-                    dir.rotateLeft().rotateLeft(),
-                    dir.rotateRight().rotateRight(),
-                    dir.rotateLeft().rotateLeft().rotateLeft(),
-                    dir.rotateRight().rotateRight().rotateRight()
+    static Direction[] fuzzyDirs(Direction dir) {
+        if (Robot.right) {
+            return switch (dir) {
+                case NORTH -> FUZZY_N_R;
+                case NORTHEAST -> FUZZY_NE_R;
+                case EAST -> FUZZY_E_R;
+                case SOUTHEAST -> FUZZY_SE_R;
+                case SOUTH -> FUZZY_S_R;
+                case SOUTHWEST -> FUZZY_SW_R;
+                case WEST -> FUZZY_W_R;
+                case NORTHWEST -> FUZZY_NW_R;
+                case CENTER -> FUZZY_C;
             };
         } else {
-            return new Direction[] {
-                    dir,
-                    dir.rotateRight(),
-                    dir.rotateLeft(),
-                    dir.rotateRight().rotateRight(),
-                    dir.rotateLeft().rotateLeft(),
-                    dir.rotateRight().rotateRight().rotateRight(),
-                    dir.rotateLeft().rotateLeft().rotateLeft(),
+            return switch (dir) {
+                case NORTH -> FUZZY_N_L;
+                case NORTHEAST -> FUZZY_NE_L;
+                case EAST -> FUZZY_E_L;
+                case SOUTHEAST -> FUZZY_SE_L;
+                case SOUTH -> FUZZY_S_L;
+                case SOUTHWEST -> FUZZY_SW_L;
+                case WEST -> FUZZY_W_L;
+                case NORTHWEST -> FUZZY_NW_L;
+                case CENTER -> FUZZY_C;
             };
         }
     }

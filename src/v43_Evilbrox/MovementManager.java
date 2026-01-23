@@ -57,21 +57,26 @@ public class MovementManager {
         return movementTypes[dir.ordinal()] != IMPASSABLE;
     }
 
-    static void move(Direction dir) throws GameActionException {
+    static boolean move(Direction dir) throws GameActionException {
         if (dir == Direction.CENTER)
-            return;
+            return false;
+
         if (Robot.rc.canTurn() && Robot.rc.getDirection() != dir)
             Robot.rc.turn(dir);
 
         int m = movementTypes[dir.ordinal()];
         if (m == PASSABLE) {
-            if (!Robot.rc.canMove(dir))
-                return;
-            Robot.rc.move(dir);
+            if (Robot.rc.canMove(dir)) {
+                Robot.rc.move(dir);
+                return true;
+            }
         } else if (m == DIG_PASSABLE) {
-            if (!Robot.rc.canRemoveDirt(Robot.rc.getLocation().add(dir)))
-                return;
-            Robot.rc.removeDirt(Robot.rc.getLocation().add(dir));
+            if (Robot.rc.canRemoveDirt(Robot.rc.getLocation().add(dir))) {
+                Robot.rc.removeDirt(Robot.rc.getLocation().add(dir));
+                Robot.rc.move(dir);
+                return true;
+            }
         }
+        return false;
     }
 }

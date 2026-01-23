@@ -5,15 +5,15 @@ import battlecode.common.*;
 public class TrapManager {
     static final int MAX_ENEMY_DISTANCE = 5;
     static final Direction[] directions = {
-            Direction.CENTER,
-            Direction.NORTH,
-            Direction.NORTHEAST,
-            Direction.EAST,
-            Direction.SOUTHEAST,
-            Direction.SOUTH,
-            Direction.SOUTHWEST,
-            Direction.WEST,
-            Direction.NORTHWEST
+        Direction.CENTER,
+        Direction.NORTH,
+        Direction.NORTHEAST,
+        Direction.EAST,
+        Direction.SOUTHEAST,
+        Direction.SOUTH,
+        Direction.SOUTHWEST,
+        Direction.WEST,
+        Direction.NORTHWEST
     };
 
     public static void tryPlaceTrapNearMine() throws GameActionException {
@@ -113,7 +113,7 @@ public class TrapManager {
     }
 
     public static boolean fuzzyPlaceCatTrap(MapLocation loc) throws GameActionException {
-        if (Robot.rc.isCooperation() && Robot.rc.isActionReady()) {
+        if (Robot.rc.isActionReady()) {
             MapLocation tryLoc;
             for (Direction dir : directions) {
                 tryLoc = loc.add(dir);
