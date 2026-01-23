@@ -37,6 +37,13 @@ public class MapData {
             int y = loc.y;
 
             if (info.hasCheeseMine()) {
+                if (!hasSeen(loc) && Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) > 3) {
+                    Direction dirToInfo = Robot.rc.getLocation().directionTo(loc);
+//                    if (Robot.rc.canTurn(dirToInfo))
+//                        Robot.rc.turn(dirToInfo);
+                    BugNav.moveTo(Robot.rc.getLocation().add(dirToInfo).add(dirToInfo));
+                }
+
                 if (Util.chebyshevDistanceTo(info.getMapLocation(), Robot.rc.getLocation()) <= 3) {
                     // Check seen bit and add to buffer BEFORE setting seen bit
                     if (!hasSeen(loc)) {
@@ -95,9 +102,6 @@ public class MapData {
                     // Set seen bit AFTER processing cheese mine (so addMineToPendingBuffer can
                     // check it)
                     map[x][y] |= SEEN_BIT;
-                } else {
-                    if (Robot.rc.canTurn())
-                        Robot.rc.turn(Robot.rc.getDirection());
                 }
             } else {
                 map[x][y] |= SEEN_BIT;
