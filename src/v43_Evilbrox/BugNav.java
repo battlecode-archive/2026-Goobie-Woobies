@@ -195,6 +195,7 @@ public class BugNav {
     static void moveTo(MapLocation loc) throws GameActionException {
         if (loc == null)
             return;
+        Debug.setIndicatorLine(Robot.rc.getLocation(), loc, 0, 255, 0);
         bugNav(loc);
 
         if (allowedToTurnForFun && Robot.rc.canTurn()) {
@@ -209,7 +210,7 @@ public class BugNav {
     }
 
     static void bugNav(MapLocation loc) throws GameActionException {
-        if (!Robot.rc.isMovementReady() || loc == null) {
+        if (!Robot.rc.isMovementReady()) {
             return;
         }
 
@@ -275,6 +276,8 @@ public class BugNav {
                 return;
             }
 
+            // check if all units are robots
+            // check if all dirt
             // check if all units are robots
             MapLocation locCheck = me.add(dirToTarget);
             boolean locValid = Robot.rc.onTheMap(locCheck);

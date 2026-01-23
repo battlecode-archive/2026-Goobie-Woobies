@@ -101,7 +101,7 @@ public class CheeseManager {
 
             MapLocation loc = info.getMapLocation();
             int dist = me.distanceSquaredTo(loc);
-            if (target == null || dist < minDist) {
+            if (BugNav.reachableFrom(me, loc) && (target == null || dist < minDist)) {
                 minDist = dist;
                 target = loc;
             }
