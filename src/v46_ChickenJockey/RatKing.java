@@ -20,8 +20,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -59,6 +59,7 @@ public class RatKing extends Robot {
         trySpawn();
         AttackManager.attack();
         CheeseManager.tryGrabCheese();
+//        tryDigTotarget();
         tryDig();
         move();
         tryDig();
@@ -74,8 +75,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 2000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -121,7 +122,7 @@ public class RatKing extends Robot {
     void trySpawn() throws GameActionException {
         int globalCheese = rc.getGlobalCheese();
         int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() / 2
-                : MapData.getKnownCheeseMinesCount();
+            : MapData.getKnownCheeseMinesCount();
         // int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
         // If above 3000 cheese, spawn regardless of limit
@@ -250,10 +251,10 @@ public class RatKing extends Robot {
     void trySetFormationRallyPoint() throws GameActionException {
         int ratKingsAlive = CommsArray.livingRatKingCount;
         if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS
-                || rc.getGlobalCheese() < 100
-                || estimatedMinRats < 8
-                || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
-                        && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
+            || rc.getGlobalCheese() < 100
+            || estimatedMinRats < 8
+            || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
+            && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
 
             if (CommsArray.readFormationRallyPoint() != null)
                 CommsArray.clearFormationRallyPoint();
@@ -263,7 +264,7 @@ public class RatKing extends Robot {
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
         if (currentRally != null) {
             if (rc.canSenseRobotAtLocation(currentRally)
-                    && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+                && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
                 CommsArray.clearFormationRallyPoint();
             } else {
                 return;
@@ -275,7 +276,7 @@ public class RatKing extends Robot {
         boolean lastMinuteKing = ratKingsAlive < 2 && rc.getRoundNum() > 1900;
 
         if (!(myHealth < Constants.RAT_KING_HURT_HP && !spawnedRatKing) && !ballin
-                && !lastMinuteKing)
+            && !lastMinuteKing)
             return;
 
         MapLocation myLoc = rc.getLocation();
@@ -325,8 +326,8 @@ public class RatKing extends Robot {
             }
         }
 
-        Direction[] dirs = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
-                Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST };
+        Direction[] dirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+            Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST};
         for (int dist = 3; dist <= 5; dist++) {
             for (Direction dir : dirs) {
                 MapLocation candidate = ratKingLoc;
@@ -376,6 +377,29 @@ public class RatKing extends Robot {
     void tryDig() throws GameActionException {
         Direction dir = Robot.rc.getDirection();
         MapLocation me = Robot.rc.getLocation();
+        MapLocation front = me.add(dir);
+        MapLocation frontFront = front.add(dir);
+        MapLocation frontLeft = front.add(dir.rotateLeft());
+        MapLocation frontRight = front.add(dir.rotateRight());
+
+        if (Robot.rc.canRemoveDirt(frontFront)) {
+            Robot.rc.removeDirt(frontFront);
+            return;
+        }
+
+        if (Robot.rc.canRemoveDirt(frontLeft)) {
+            Robot.rc.removeDirt(frontLeft);
+            return;
+        }
+
+        if (Robot.rc.canRemoveDirt(frontRight)) {
+            Robot.rc.removeDirt(frontRight);
+        }
+    }
+
+    void tryDigTotarget() throws GameActionException {
+        MapLocation me = Robot.rc.getLocation();
+        Direction dir = me.directionTo(getTarget());
         MapLocation front = me.add(dir);
         MapLocation frontFront = front.add(dir);
         MapLocation frontLeft = front.add(dir.rotateLeft());

@@ -38,7 +38,7 @@ public class Explore {
             Direction best = fromKing;
             int bestScore = -1;
 
-            for (Direction d : new Direction[] { fromKing, fromKing.rotateLeft(), fromKing.rotateRight() }) {
+            for (Direction d : new Direction[]{fromKing, fromKing.rotateLeft(), fromKing.rotateRight()}) {
                 int score = getExplorationScore(myLoc, d);
                 if (score > bestScore) {
                     bestScore = score;
@@ -173,22 +173,22 @@ public class Explore {
         // boolean haveCheeseMineToExploit =
         // MapData.getClosestNonBlacklistedCheeseMine(rc.getLocation()) != null;
         boolean haveCheeseMineToExploit = MapData.knownCheeseMines.size - 2 >= MapData.exploreBlacklistCheeseMines
-                .size();
+            .size();
 
-        // Periodic re-exploration: every ~150-250 rounds, force some rats to explore
-        int explorationCycle = 200;
-        int explorePhaseLength = 50;
-        boolean inExplorationPhase = (round % explorationCycle) < explorePhaseLength;
+//        // Periodic re-exploration: every ~150-250 rounds, force some rats to explore
+//        int explorationCycle = 200;
+//        int explorePhaseLength = 50;
+//        boolean inExplorationPhase = (round % explorationCycle) < explorePhaseLength;
+//
+//        // Use robot ID to stagger which rats explore during the exploration phase
+//        boolean myTurnToExplore = (Robot.rc.getID() % 3) == ((round / explorePhaseLength) % 3);
+//
+//        if (inExplorationPhase && myTurnToExplore) {
+//            Debug.addIndicatorString("Exploit? false (exploration phase)");
+//            return false;
+//        }
 
-        // Use robot ID to stagger which rats explore during the exploration phase
-        boolean myTurnToExplore = (Robot.rc.getID() % 3) == ((round / explorePhaseLength) % 3);
-
-        if (inExplorationPhase && myTurnToExplore) {
-            Debug.addIndicatorString("Exploit? false (exploration phase)");
-            return false;
-        }
-
-        boolean exploredEnoughTargets = targetsExplored > 0;
+        boolean exploredEnoughTargets = targetsExplored > 0 || (SymmetryManager.isSymmetryDetermined() || Robot.rc.getRoundNum() > 1000);
         boolean res = notTooEarlyToExploit && exploredEnoughTargets && haveCheeseMineToExploit;
         Debug.addIndicatorString("Exploit? " + res);
         return res;
