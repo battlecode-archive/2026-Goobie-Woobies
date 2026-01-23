@@ -103,11 +103,23 @@ public class RatKing extends Robot {
     }
 
     MapLocation getTarget() throws GameActionException {
-        MapLocation target = MapData.getClosestCheeseMine(rc.getLocation());
+        MapLocation myLoc = rc.getLocation();
+        MapLocation target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+
+        MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+
+        if (closestKing != null && target != null) {
+            if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+                MapData.blacklistCheeseMineForExploration(target);
+                target = MapData.getClosestNonBlacklistedCheeseMine(target);
+            }
+        }
+
         MapLocation cheeseTarget = CheeseManager.findNearestCheese();
         Debug.addIndicatorString("closeCheeseMine: " + target);
 
         if (cheeseTarget != null) {
+            // TODO: go for cheese if close to us, not target
             if (target != null && Util.chebyshevDistanceTo(cheeseTarget, target) >= 2) {
                 target = cheeseTarget;
             }
@@ -126,7 +138,7 @@ public class RatKing extends Robot {
         // int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
         // If above 3000 cheese, spawn regardless of limit
-        if (globalCheese >= 2600) {
+        if (globalCheese >= 3000) {
             SpawnManager.spawn();
             return;
         }

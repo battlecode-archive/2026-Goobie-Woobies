@@ -182,7 +182,7 @@ public class Explore {
 //
 //        // Use robot ID to stagger which rats explore during the exploration phase
 //        boolean myTurnToExplore = (Robot.rc.getID() % 3) == ((round / explorePhaseLength) % 3);
-//
+
 //        if (inExplorationPhase && myTurnToExplore) {
 //            Debug.addIndicatorString("Exploit? false (exploration phase)");
 //            return false;
