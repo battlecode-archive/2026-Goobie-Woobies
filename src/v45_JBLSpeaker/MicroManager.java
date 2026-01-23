@@ -9,6 +9,7 @@ public class MicroManager {
     static int myRange;
     static boolean alwaysInRange = false;
     static boolean canAct = true;
+    static boolean isCarrying = false;
     static MicroInfo[] microInfo;
     static Direction[] dirs = Direction.values();
     static int rangeExtended = 8;
@@ -28,11 +29,12 @@ public class MicroManager {
             return false;
 
         if (rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent).length == 0
-                && CommsSqueak.enemies.size == 0)
+            && CommsSqueak.enemies.size == 0)
             return false;
 
+        isCarrying = rc.getCarrying() != null;
         canAct = rc.isActionReady();
-        alwaysInRange = !canAct || rc.getCarrying() != null;
+        alwaysInRange = !canAct;
 
         MicroInfo bestMicro = microInfo[8];
         for (int i = 8; i >= 0; --i) {
@@ -41,7 +43,7 @@ public class MicroManager {
         }
 
         Debug.addIndicatorString(
-                "best micro: " + bestMicro.dir + "; best dir: " + rc.getLocation().directionTo(bestMicro.closestEnemy));
+            "best micro: " + bestMicro.dir + "; best dir: " + rc.getLocation().directionTo(bestMicro.closestEnemy));
         if (canMove && bestMicro.dir == Direction.CENTER) {
             Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
             if (canTurn && bestMicro.closestEnemy != null && d != Direction.CENTER)
@@ -186,10 +188,23 @@ public class MicroManager {
         }
     }
 
+    static void updateTrap(MapLocation l) {
+        microInfo[0].updateTrap(l);
+        microInfo[1].updateTrap(l);
+        microInfo[2].updateTrap(l);
+        microInfo[3].updateTrap(l);
+        microInfo[4].updateTrap(l);
+        microInfo[5].updateTrap(l);
+        microInfo[6].updateTrap(l);
+        microInfo[7].updateTrap(l);
+        microInfo[8].updateTrap(l);
+    }
+
     static class MicroInfo {
         Direction dir;
         MapLocation loc;
         int minDistToEnemy = Constants.INF;
+        int minDistTrap = Constants.INF;
         MapLocation closestEnemy;
         boolean canRatNap = false;
         boolean catInRange = false;
@@ -211,7 +226,7 @@ public class MicroManager {
         void updateEnemy(RobotInfo r) {
             int dist = r.location.distanceSquaredTo(loc);
             boolean isFacingMe = r.location.isWithinDistanceSquared(loc, Robot.visionRadiusSquared, r.direction,
-                    Robot.visionAngle);
+                Robot.visionAngle);
 
             canRatNap = !isFacingMe && dist <= myRange;
 
@@ -256,6 +271,15 @@ public class MicroManager {
                 ++alliesDist5;
         }
 
+        void updateTrap(MapLocation l) {
+            // Debug.addIndicatorString("upt: " + dir);
+            int dist = l.distanceSquaredTo(loc);
+            if (dist < minDistTrap) {
+                // Debug.addIndicatorString("nmd: " + dist);
+                minDistTrap = dist;
+            }
+        }
+
         int safe() {
             if (!canMove)
                 return -2;
@@ -290,14 +314,14 @@ public class MicroManager {
             if (!inRange() && M.inRange())
                 return false;
 
-            if (inRange() && canAct) {
+            if (inRange() && canAct && !isCarrying) {
                 if (canRatNap && !M.canRatNap)
                     return true;
                 if (!canRatNap && M.canRatNap)
                     return false;
             }
 
-            if (!inRange()) {
+            if (!inRange() && !isCarrying) {
                 if (minDistToEnemy < M.minDistToEnemy)
                     return true;
                 if (minDistToEnemy > M.minDistToEnemy)
@@ -321,17 +345,14 @@ public class MicroManager {
 
             if (dir == Direction.CENTER)
                 return true;
-            if (M.dir == Direction.CENTER)
-                return false;
-
-            return true;
+            return M.dir != Direction.CENTER;
         }
 
         void checkIfInCatExclusionZone() {
             for (int i = 0; i < sensedCatsIdx; i++) {
                 // Maybe change vision angle to CAT instead of BABY_RAT?
                 if (sensedCats[i].location.isWithinDistanceSquared(loc, UnitType.CAT.visionConeRadiusSquared,
-                        sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
+                    sensedCats[i].direction, UnitType.CAT.visionConeAngle, true)) {
                     inCatExclusionZone = true;
                     return;
                 }
