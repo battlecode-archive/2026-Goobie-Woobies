@@ -16,86 +16,59 @@ public class BabyRat extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        Debug.startBytecodeCheck();
-        Debug.printBytecode("BEFORE BEFORE TURN", Debug.CHECK_BYTECODE_ID);
         BugNav.allowedToTurnForFun = true;
         closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
 
-        Debug.printBytecode("BEFORE MAP INFOS", Debug.CHECK_BYTECODE_ID);
         if (turnCount > 0) {
             MapData.updateMapInfos();
         }
-        Debug.printBytecode("AFTER MAP INFOS", Debug.CHECK_BYTECODE_ID);
 
         if (Robot.turnCount == 0) {
             if (!SymmetryManager.isSymmetryDetermined())
                 SymmetryManager.setBase(rc.getLocation());
         }
 
-        Debug.printBytecode("BEFORE COMMS", Debug.CHECK_BYTECODE_ID);
         if (turnCount > 0) {
             CommsArray.syncSymmetryFromGlobalArray();
             CommsSqueak.purgeKingBuffersAtStartOfTurn();
             CommsSqueak.enemies.clear();
             CommsSqueak.readSqueaks();
         }
-        Debug.printBytecode("AFTER COMMS", Debug.CHECK_BYTECODE_ID);
 
-        Debug.printBytecode("BEFORE UPDATES", Debug.CHECK_BYTECODE_ID);
         MovementManager.update();
         updateHelpTarget();
         updateLastSeenEnemy();
 
         Explore.updateExploreTarget();
         Explore.updateClosestMineTarget();
-        Debug.printBytecode("AFTER UPDATES", Debug.CHECK_BYTECODE_ID);
 
         CarryManager.tryPickup();
         CarryManager.tryThrow();
 
-        Debug.printBytecode("BEFORE MICRO", Debug.CHECK_BYTECODE_ID);
         MicroManager.computeMicroArray();
         hasMicro = MicroManager.doMicro();
-        Debug.printBytecode("AFTER MICRO", Debug.CHECK_BYTECODE_ID);
 
-        Debug.printBytecode("BEFORE CHECK RAT KING", Debug.CHECK_BYTECODE_ID);
         checkSpawnRatKingAlive();
-        Debug.printBytecode("AFTER BEFORE TURN", Debug.CHECK_BYTECODE_ID);
     }
 
     @Override
     void turn() throws GameActionException {
-        Debug.printBytecode("BEFORE TURN", Debug.CHECK_BYTECODE_ID);
         // if (turnCount > 0)
         tryFormRatKing();
         // dance();
-        Debug.printBytecode("BEFORE PICKUP", Debug.CHECK_BYTECODE_ID);
         CarryManager.tryPickup();
-        Debug.printBytecode("AFTER PICKUP", Debug.CHECK_BYTECODE_ID);
         // if (turnCount > 0) {
-        Debug.printBytecode("BEFORE THROW", Debug.CHECK_BYTECODE_ID);
         CarryManager.tryThrow();
-        Debug.printBytecode("AFTER THROW", Debug.CHECK_BYTECODE_ID);
         // }
-        Debug.printBytecode("BEFORE ATTACK", Debug.CHECK_BYTECODE_ID);
         AttackManager.attack();
-        Debug.printBytecode("AFTER ATTACK", Debug.CHECK_BYTECODE_ID);
-        Debug.printBytecode("BEFORE CHEESE 1", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryGrabCheese();
-        Debug.printBytecode("AFTER CHEESE 1", Debug.CHECK_BYTECODE_ID);
-        Debug.printBytecode("BEFORE MOVE", Debug.CHECK_BYTECODE_ID);
         move();
-        Debug.printBytecode("AFTER MOVE", Debug.CHECK_BYTECODE_ID);
-        Debug.printBytecode("BEFORE CHEESE 2", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryGrabCheese();
-        Debug.printBytecode("AFTER CHEESE 2", Debug.CHECK_BYTECODE_ID);
 
         // Place traps around cheese mines (only when we have spare cheese)
         TrapManager.tryPlaceTrapNearMine();
 
-        Debug.printBytecode("BEFORE TRANSFER", Debug.CHECK_BYTECODE_ID);
         CheeseManager.tryTransfer();
-        Debug.printBytecode("AFTER TURN", Debug.CHECK_BYTECODE_ID);
 
         // CarryManager.tryPickup();
         // CarryManager.tryThrow();
@@ -104,13 +77,10 @@ public class BabyRat extends Robot {
 
     @Override
     void afterTurn() throws GameActionException {
-        Debug.printBytecode("BEFORE AFTER TURN", Debug.CHECK_BYTECODE_ID);
         // if (Clock.getBytecodesLeft() > 1000) {
         CommsSqueak.squeakBufferedInfo();
         // }
         SymmetryManager.checkSym();
-        Debug.printBytecode("AFTER AFTER TURN", Debug.CHECK_BYTECODE_ID);
-        Debug.checkBytecode();
     }
 
     void move() throws GameActionException {
@@ -273,7 +243,7 @@ public class BabyRat extends Robot {
         // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or
         // require > MAX
         cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
-                Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
+            Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
         // When global cheese is low, lower the threshold so we return with less carried
         // cheese
@@ -283,11 +253,11 @@ public class BabyRat extends Robot {
             int range = Constants.CHEESE_GLOBAL_NO_EFFECT - Constants.CHEESE_GLOBAL_MAX_EFFECT;
             int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
             int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
-                    - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
-                            Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+                - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
+                Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
             reduction = amount * maxReduction / range;
             cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR,
-                    cheeseThreshold - reduction);
+                cheeseThreshold - reduction);
         }
 
         Debug.addIndicatorString(" CT: " + cheeseThreshold + (reduction > 0 ? " (-" + reduction + ")" : ""));
