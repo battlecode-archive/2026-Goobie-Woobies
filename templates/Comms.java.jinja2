@@ -1,0 +1,108 @@
+package bot;
+
+import battlecode.common.*;
+import bot.Fast.*;
+
+public class Comms {
+    static FastIntSet processedSqueaks = new FastIntSet();
+    static int squeakContent;
+
+
+    static void readSqueaks() throws GameActionException {
+        Message[] squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum());
+        for (int i = squeaks.length; --i >= 0;) {
+            int content = squeaks[i].getBytes();
+            if (processedSqueaks.contains(content))
+                continue;
+
+            processSqueak(squeaks[i].getSource(), content);
+            processedSqueaks.add(content);
+        }
+
+        squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum() - 1);
+        for (int i = squeaks.length; --i >= 0;) {
+            int content = squeaks[i].getBytes();
+            if (content == 0) continue;
+            if (processedSqueaks.contains(content))
+                continue;
+
+            processSqueak(squeaks[i].getSource(), content);
+            processedSqueaks.add(content);
+        }
+    }
+
+    static void processSqueak(MapLocation source, int content) throws GameActionException {
+        processSymmetry(content);
+        processEnemies(source, content);
+    }
+
+    static void processEnemies(MapLocation source, int content) throws GameActionException {}
+
+    static void processSymmetry(int content) throws GameActionException {
+        if (SymmetryManager.isSymmetryKnown() || (!Robot.rc.getType().isRatKingType() && !isSymGlobal()))
+            return;
+
+        int sym = content & 0x7;
+        SymmetryManager.RSYM &= (sym & 1);
+        SymmetryManager.HSYM &= ((sym & 2) >> 1);
+        SymmetryManager.VSYM &= ((sym & 4) >> 2);
+    }
+
+    static void trySqueak() throws GameActionException {
+        squeakContent = 0;
+        squeakSymmetry();
+        squeakPOIs();
+        squeakEnemies();
+        Robot.rc.squeak(squeakContent);
+    }
+
+    static void squeakSymmetry() throws GameActionException {
+        if (isSymGlobal() || !SymmetryManager.isSymmetryKnown())
+            return;
+
+        int dist = BabyRat.closestRatKing.distanceSquaredTo(Robot.rc.getLocation());
+        if (dist > GameConstants.SQUEAK_RADIUS_SQUARED)
+            return;
+
+        int sym = SymmetryManager.getSymmetry();
+
+        // Set last 3 bits to sym
+        squeakContent = (squeakContent & ~0x7) | (sym & 0x7); 
+    }
+
+    static void squeakPOIs() throws GameActionException {}
+
+    static void squeakEnemies() throws GameActionException {}
+
+    static void updateSym() throws GameActionException {
+        if (SymmetryManager.isSymmetryKnown() || !isSymGlobal())
+            return;
+
+        int sym = Robot.rc.readSharedArray(Constants.SYMMETRY_INDEX);
+
+        SymmetryManager.RSYM &= (sym & 1);
+        SymmetryManager.HSYM &= ((sym & 2) >> 1);
+        SymmetryManager.VSYM &= ((sym & 4) >> 2);
+        Debug.println("Sym from global: " + SymmetryManager.getSymmetry());
+    }
+
+    static void writeSym() throws GameActionException {
+        if (isSymGlobal() || !SymmetryManager.isSymmetryKnown()) 
+            return;
+
+        int sym = SymmetryManager.getSymmetry();
+        Robot.rc.writeSharedArray(Constants.SYMMETRY_INDEX, sym);
+    }
+
+    static boolean isSymGlobal() throws GameActionException {
+        int c = Robot.rc.readSharedArray(Constants.SYMMETRY_INDEX);
+        switch (c) {
+            case 1:
+            case 2:
+            case 4:
+                return true;
+            default:
+                return false;
+        }
+    } 
+}

@@ -1,0 +1,43 @@
+package bot;
+
+import battlecode.common.*;
+
+public class RatKingManager {
+    static int ratKingIndex = 0;
+
+    static void getMyIndex() throws GameActionException {
+        while (Robot.rc.readSharedArray(ratKingIndex) != 0)
+            ++ratKingIndex;
+        writeLocation();
+    }
+
+    static void writeLocation() throws GameActionException {
+        int c = Util.encode10Loc(Robot.rc.getLocation());
+        Robot.rc.writeSharedArray(ratKingIndex, c);    
+    }
+
+    static MapLocation readLocation(int i) throws GameActionException {
+        int c = Robot.rc.readSharedArray(i);
+        if (c == 0) return null;
+        return Util.decode10Int(c);
+    }
+
+    static MapLocation getClosest(MapLocation from) throws GameActionException {
+        MapLocation closest = null;
+        int closestDist = Constants.INF;
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            MapLocation loc = readLocation(i);
+            if (loc == null)
+                continue;
+
+            int dist = from.distanceSquaredTo(loc);
+            if (dist < closestDist) {
+                closest = loc;
+                closestDist = dist;
+            }
+        }
+
+        return closest;
+    }
+}

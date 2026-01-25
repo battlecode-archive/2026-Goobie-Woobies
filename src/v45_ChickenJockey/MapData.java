@@ -242,6 +242,7 @@ public class MapData {
 
             if (!hasCheeseMine(mineLoc)) {
                 Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
+                MapData.addCheeseMineToCache(mineLoc);
                 continue;
             }
 
@@ -293,12 +294,16 @@ public class MapData {
         int baseCooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
         int cooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
 
-        MapLocation closestRatKing = CommsArray.getClosestRatKing(loc);
-        if (closestRatKing != null) {
-            int distance = Util.chebyshevDistanceTo(loc, closestRatKing);
+        if (Robot.rc.getType().isBabyRatType()) {
+            MapLocation closestRatKing = CommsArray.getClosestRatKing(loc);
+            if (closestRatKing != null) {
+                int distance = Util.chebyshevDistanceTo(loc, closestRatKing);
 
-            int maxDistance = Robot.W + Robot.H;
-            cooldown = baseCooldown + (baseCooldown * (maxDistance - distance)) / maxDistance;
+                int maxDistance = Robot.W + Robot.H;
+                cooldown = baseCooldown + (baseCooldown * (maxDistance - distance)) / maxDistance;
+            }
+        } else {
+            cooldown = 300;
         }
 
         int blacklistUntilRound = Robot.rc.getRoundNum() + cooldown;

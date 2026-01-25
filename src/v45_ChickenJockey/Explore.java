@@ -247,31 +247,5 @@ public class Explore {
         }
 
         closestMine = MapData.getClosestNonBlacklistedCheeseMine(me);
-
-        // // Find the closest non-blacklisted mine
-        // closestMine = null;
-        // closestMineDist = Constants.INF;
-        //
-        // MapData.knownCheeseMines.updateIterable();
-        // for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
-        // MapLocation loc = MapData.knownCheeseMines.locs[i];
-        // if (loc == null)
-        // continue;
-        // if (MapData.hasRatKing(loc, kings))
-        // continue;
-        //
-        // Integer until = MapData.exploreBlacklistCheeseMines.get(loc);
-        // if (until != null) {
-        // if (until > now)
-        // continue;
-        // MapData.exploreBlacklistCheeseMines.remove(loc);
-        // }
-        //
-        // int d = me.distanceSquaredTo(loc);
-        // if (closestMine == null || d < closestMineDist) {
-        // closestMine = loc;
-        // closestMineDist = d;
-        // }
-        // }
     }
 }

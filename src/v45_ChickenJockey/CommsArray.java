@@ -244,6 +244,29 @@ public class CommsArray {
         return closest;
     }
 
+    public static MapLocation getClosestRatKingNotIncludingSelf(MapLocation from, int ratKingIndex)
+            throws GameActionException {
+        MapLocation closest = null;
+        int closestDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (ratKingIndex == i)
+                continue;
+
+            MapLocation loc = readRatKingLoc(i);
+            if (loc == null)
+                continue;
+
+            int dist = from.distanceSquaredTo(loc);
+            if (dist < closestDist) {
+                closest = loc;
+                closestDist = dist;
+            }
+        }
+
+        return closest;
+    }
+
     public static MapLocation[] getRatKings() throws GameActionException {
         MapLocation[] kings = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {

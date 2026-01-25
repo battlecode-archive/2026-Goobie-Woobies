@@ -102,7 +102,17 @@ public class RatKing extends Robot {
     }
 
     MapLocation getTarget() throws GameActionException {
-        MapLocation target = MapData.getClosestCheeseMine(rc.getLocation());
+        MapLocation myLoc = rc.getLocation();
+        MapLocation target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+
+        MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+
+        if (closestKing != null && target != null) {
+            if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+                MapData.blacklistCheeseMineForExploration(target);
+                target = MapData.getClosestNonBlacklistedCheeseMine(target);
+            }
+        }
         MapLocation cheeseTarget = CheeseManager.findNearestCheese();
         Debug.addIndicatorString("closeCheeseMine: " + target);
 
@@ -125,7 +135,7 @@ public class RatKing extends Robot {
         // int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
         // If above 3000 cheese, spawn regardless of limit
-        if (globalCheese >= 2600) {
+        if (globalCheese >= 3000) {
             SpawnManager.spawn();
             return;
         }
@@ -156,10 +166,10 @@ public class RatKing extends Robot {
         // return 12;
         if (globalCheese < 1400)
             return 16;
-        if (globalCheese < 2000) // 55.81%
-            return 20;
+        // if (globalCheese < 2000) // 55.81%
+        // return 20;
         // 2000-2999: continue pattern with 24
-        return 24;
+        return 20;
     }
 
     void tryBuild() throws GameActionException {
@@ -374,8 +384,8 @@ public class RatKing extends Robot {
     }
 
     void tryDig() throws GameActionException {
-        Direction dir = Robot.rc.getDirection();
         MapLocation me = Robot.rc.getLocation();
+        Direction dir = me.directionTo(getTarget());
         MapLocation front = me.add(dir);
         MapLocation frontFront = front.add(dir);
         MapLocation frontLeft = front.add(dir.rotateLeft());
