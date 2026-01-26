@@ -34,11 +34,7 @@ class MapData {
     static MapInfo[] mapInfos;
     static int shiftReversedX;
 
-    // TODO: it's actually better to use the _reversed mask
-    // Because then you can check V, H, and R...
-    // But I've been working on this too long.
     {% for i in range(VISION_WIDTH) -%}
-    static int local_mine{{ i }} = 0;
     static int local_dirt{{ i }} = 0;
     static int local_seen{{ i }} = 0;
     static int local_seen_reversed{{ i }} = 0;
@@ -159,22 +155,21 @@ class MapData {
             {% endfor %}
                 default -> Debug.println("Invalid dirt Y");
             }
-            switch (dirt.y - (myY - {{CORNER_OFFSET}})) {
+            // too lazy to edit in more vision for ratking
+            int localY = dirt.y - (myY - {{CORNER_OFFSET}});
+            if (localY < 0 || localY > 8) continue;
+            switch (localY) {
             {% for y in range(9) -%}
                 case {{ y }} -> {
                     local_dirt{{ y }} += (1 << (dirt.x - (myX - {{CORNER_OFFSET}})));
                 }
             {% endfor %}
-                default -> Debug.println("Invalid dirt Y");
+                default -> Debug.println("Invalid local dirt Y");
             }
         }
     }
 
     static void loadMines() throws GameActionException {
-        {% for i in range(9) %}
-        local_mine{{ i }} = 0;
-        {% endfor %}
-
         int myY = rc.getLocation().y;
         int myX = rc.getLocation().x;
         long lastSquare = (1L << (rc.getMapWidth() - 1));
@@ -195,14 +190,6 @@ class MapData {
                 case {{ y }} -> {
                     mine{{ y }} |= (1L << mine.x);
                     mine_reversed{{ y }} |= (lastSquare >> mine.x);
-                }
-            {% endfor %}
-                default -> Debug.println("Invalid mine Y");
-            }
-            switch (mine.y - (myY - {{CORNER_OFFSET}})) {
-            {% for y in range(9) -%}
-                case {{ y }} -> {
-                    local_mine{{ y }} += (1 << (mine.x - (myX - {{CORNER_OFFSET}})));
                 }
             {% endfor %}
                 default -> Debug.println("Invalid mine Y");
@@ -229,7 +216,6 @@ class MapData {
 
             int mapLocationHashCode = mapInfo.getMapLocation().hashCode();
 
-            // Right most ratking vision block will be ignored (just 1 tile)
             if (offset - mapLocationHashCode < 0) return;
 
             boolean isWall = mapInfo.isWall();

@@ -101,6 +101,15 @@ public class RatKingManager {
         return kings;
     }
 
+    static void updateAliveCount() throws GameActionException {
+        aliveCount = 0;
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (readLocation(i) == null) continue;
+            aliveCount++;
+        }
+    }
+
+
     static boolean hasRatKing(MapLocation mine, MapLocation[] kings) {
         if (kings == null)
             return false;
@@ -144,5 +153,171 @@ public class RatKingManager {
             return i;
         }
         return GameConstants.SHARED_ARRAY_SIZE;
+    }
+
+    static MapLocation readRallyPoint() throws GameActionException {
+        int c = Robot.rc.readSharedArray(Constants.RALLY_INDEX);
+        if (c == 0) return null;
+        return Util.decode10Int(c);
+    }
+
+    static void writeRallyPoint(MapLocation loc) throws GameActionException {
+        int c = Util.encode10Loc(loc);
+        Robot.rc.writeSharedArray(Constants.RALLY_INDEX, c);
+    }
+
+    static void clearRallyPoint() throws GameActionException {
+        Robot.rc.writeSharedArray(Constants.RALLY_INDEX, 0);
+    }
+
+    static void trySetRallyPoint() throws GameActionException {
+        if (aliveCount == GameConstants.MAX_NUMBER_OF_RAT_KINGS
+                || Robot.rc.getGlobalCheese() < 100
+                || Robot.estimatedMinRats < 8
+                || (aliveCount >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
+                    && Robot.rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
+            if (readRallyPoint() != null)
+                clearRallyPoint();
+            return;
+        }
+
+        MapLocation currentRally = readRallyPoint();
+        if (currentRally != null) {
+            if (Robot.rc.canSenseRobotAtLocation(currentRally)
+                    && Robot.rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+                clearRallyPoint();
+            } else {
+                return;
+            }
+        }
+
+        int myHealth = Robot.rc.getHealth();
+        boolean ballin = Robot.rc.getGlobalCheese() > (2450 + (aliveCount - 1) * 150);
+        boolean lastMinuteKing = aliveCount < 2 && Robot.rc.getRoundNum() > 1900;
+
+        if (!(myHealth < Constants.RAT_KING_HURT_HP && !RatKing.spawnedRatKing) && !ballin && !lastMinuteKing)
+            return;
+
+        MapLocation myLoc = Robot.rc.getLocation();
+        RobotInfo[] nearbyEnemies = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        boolean underThreat = nearbyEnemies.length > 3;
+
+        MapLocation preferredRallyPoint;
+        if (myHealth < Constants.RAT_KING_HURT_HP || underThreat || lastMinuteKing) {
+            preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, underThreat);
+        } else {
+            preferredRallyPoint = getCheeseMineRally(myLoc);
+            if (preferredRallyPoint == null) {
+                preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, false);
+            }
+        }
+
+        RatKing.spawnedRatKing = true;
+        writeRallyPoint(preferredRallyPoint);
+    }
+
+    static MapLocation findRatKingFormationSpot(
+        MapLocation ratKingLoc,
+        RobotInfo[] enemies,
+        boolean underThreat
+    ) throws GameActionException {
+        Direction preferredDir = null;
+
+        if (underThreat && enemies.length > 0) {
+            int avgX = 0, avgY = 0;
+            for (RobotInfo enemy : enemies) {
+                avgX += enemy.getLocation().x;
+                avgY += enemy.getLocation().y;
+            }
+            avgX /= enemies.length;
+            avgY /= enemies.length;
+            MapLocation enemyCenter = new MapLocation(avgX, avgY);
+            preferredDir = enemyCenter.directionTo(ratKingLoc);
+        }
+
+        if (preferredDir != null) {
+            for (int dist = 3; dist <= 5; dist++) {
+                MapLocation candidate = ratKingLoc;
+                for (int i = 0; i < dist; i++) {
+                    candidate = candidate.add(preferredDir);
+                }
+                if (isValidFormationSpot(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+
+        Direction[] dirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+                Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST};
+        for (int dist = 3; dist <= 5; dist++) {
+            for (Direction dir : dirs) {
+                MapLocation candidate = ratKingLoc;
+                for (int i = 0; i < dist; i++) {
+                    candidate = candidate.add(dir);
+                }
+                if (isValidFormationSpot(candidate)) {
+                    return candidate;
+                }
+            }
+        }
+
+        return ratKingLoc.add(Direction.NORTH).add(Direction.NORTH).add(Direction.NORTH).add(Direction.NORTH);
+    }
+
+    static boolean isValidFormationSpot(MapLocation center) throws GameActionException {
+        if (!Robot.rc.onTheMap(center)) {
+            return false;
+        }
+
+        if (MapData.hasSeen(center) && (MapData.isWall(center) || MapData.isDirt(center)))
+            return false;
+
+
+        if (Robot.rc.canSenseLocation(center)) {
+            try {
+                if (!Robot.rc.sensePassability(center)) {
+                    return false;
+                }
+
+                if (Robot.rc.canSenseRobotAtLocation(center)) {
+                    RobotInfo robot = Robot.rc.senseRobotAtLocation(center);
+                    if (robot != null && robot.getType().isRatKingType()) {
+                        return false;
+                    }
+                }
+            } catch (GameActionException e) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    static MapLocation getCheeseMineRally(MapLocation from) throws GameActionException {
+        if (MapData.mines.size == 0)
+            return null;
+
+        MapLocation[] kings = getRatKings();
+
+        MapLocation closest = null;
+        int minDist = Constants.INF;
+
+        MapData.mines.updateIterable();
+        for (int i = 0; i < MapData.mines.size; i++) {
+            MapLocation mineLoc = MapData.mines.locs[i];
+            if (mineLoc == null)
+                continue;
+
+            if (hasRatKing(mineLoc, kings))
+                continue;
+
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        return closest;
     }
 }

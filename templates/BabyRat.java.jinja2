@@ -10,7 +10,8 @@ public class BabyRat extends Robot {
         super(rc);
         MicroManager.init();
         Explore.init();
-        Pathfinding.init();
+        {# Pathfinding.init(); #}
+        BugNav2.init();
     }
 
     @Override
@@ -38,11 +39,11 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
-        {# tryFormRatKing(); #}
+        tryFormRatKing();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         TrapManager.placeRatTrap();
-        AttackManager.attack();
+        {# AttackManager.attack(); #}
         CheeseManager.tryGrabCheese();
         if (!MicroManager.doMicro())
             move();
@@ -50,7 +51,7 @@ public class BabyRat extends Robot {
         CheeseManager.tryTransfer();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
-        AttackManager.attack();
+        {# AttackManager.attack(); #}
     }
 
     @Override
@@ -64,7 +65,7 @@ public class BabyRat extends Robot {
             return;
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
-        Pathfinding.pathTo(target);
+        BugNav.moveTo(target);
     }
 
     void dance() throws GameActionException {
@@ -92,10 +93,10 @@ public class BabyRat extends Robot {
         if (needsToReturn())
             return closestRatKing;
 
-        {# MapLocation formationTarget = getFormationTarget();
+        MapLocation formationTarget = getFormationTarget();
         if (formationTarget != null) {
             return formationTarget;
-        } #}
+        }
 
         RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
         if (r != null) {
@@ -276,134 +277,113 @@ public class BabyRat extends Robot {
         }
     } #}
 
-    {# MapLocation getFormationTarget() throws GameActionException {
-        if (rc.getRoundNum() < 10)
-            return null;
+    MapLocation getFormationTarget() throws GameActionException {
+        if (rc.getRoundNum() < 10) return null;
 
-        MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
-        if (rallyPoint == null) {
-            return null;
+        MapLocation point = RatKingManager.readRallyPoint();
+        if (point == null) return null;
+
+        MapLocation me = rc.getLocation();
+        int dist = me.distanceSquaredTo(point);
+        if (dist > 100) return null;
+
+        if (rc.canSenseLocation(point) && isRallyBlocked(point)) {
+            MapLocation nearbySpot = findNearbyValidFormationSpot(point);
+            if (nearbySpot != null) point = nearbySpot;
         }
 
-        MapLocation myLoc = rc.getLocation();
-        int distToRally = myLoc.distanceSquaredTo(rallyPoint);
-
-        if (distToRally > 100) {
-            return null;
-        }
-
-        if (rc.canSenseLocation(rallyPoint) && isRallyBlocked(rallyPoint)) {
-            MapLocation nearbyValidSpot = findNearbyValidFormationSpot(rallyPoint);
-            if (nearbyValidSpot != null) {
-                rallyPoint = nearbyValidSpot;
-            }
-        }
-
-        if (myLoc.distanceSquaredTo(rallyPoint) <= 2) {
-            MapLocation myTargetSlot = null;
+        if (me.distanceSquaredTo(point) <= 2) {
+            MapLocation mySlot = null;
             int minDist = Constants.INF;
-
-            RobotInfo[] nearbyRats = rc.senseNearbyRobots(10, team);
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    MapLocation slot = rallyPoint.translate(dx, dy);
-                    if (!rc.onTheMap(slot))
-                        continue;
+            RobotInfo[] rats = rc.senseNearbyRobots(10, Robot.team);
+            {% for dir in directions %} 
+            {
+                MapLocation slot = point.add({{dir}});
+                if (rc.onTheMap(slot)) {
+                    boolean blocked = false;
 
                     if (rc.canSenseLocation(slot)) {
                         MapInfo info = rc.senseMapInfo(slot);
-                        if (!info.isPassable())
-                            continue;
+                        if (!info.isPassable()) blocked = true;
+                        RobotInfo robot = rc.senseRobotAtLocation(slot);
+                        if (robot != null && robot.getType() == UnitType.BABY_RAT) blocked = true;
                     }
 
-                    boolean occupied = false;
-                    for (RobotInfo r : nearbyRats) {
-                        if (r.getLocation().equals(slot) && r.getType() == UnitType.BABY_RAT) {
-                            occupied = true;
-                            break;
-                        }
-                    }
-
-                    if (!occupied) {
-                        int dist = myLoc.distanceSquaredTo(slot);
-                        if (dist < minDist) {
-                            minDist = dist;
-                            myTargetSlot = slot;
+                    if (!blocked) {
+                        int d = me.distanceSquaredTo(slot);
+                        if (d < minDist ) {
+                            minDist = d;
+                            mySlot = slot;
                         }
                     }
                 }
             }
+            {% endfor %}
 
-            if (myTargetSlot != null && !myLoc.equals(myTargetSlot)) {
-                return myTargetSlot;
+            if (mySlot == null || me.equals(mySlot)) {
+                return point;
             }
+
+            return mySlot;
         }
 
-        return rallyPoint;
-    } #}
+        return point;
+    }
 
-    {# boolean isRallyBlocked(MapLocation center) throws GameActionException {
+    boolean isRallyBlocked(MapLocation center) throws GameActionException {
         int blockedTiles = 0;
 
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                MapLocation tile = center.translate(dx, dy);
-                if (!rc.onTheMap(tile))
+        {% for dir in directions %}
+        {
+            MapLocation tile = center.add({{dir}});
+            if (!rc.onTheMap(tile)) return true;
+
+            if (MapData.isWall(tile)) {
+                blockedTiles++;
+            } else if (rc.canSenseLocation(tile)) {
+                MapInfo info = rc.senseMapInfo(tile);
+                if (!info.isPassable()) blockedTiles++;
+
+                RobotInfo robot = rc.senseRobotAtLocation(tile);
+                if (robot != null && (robot.getType() == UnitType.RAT_KING || robot.getType() == UnitType.CAT)) {
                     return true;
-
-                if (MapData.isWall(tile)) {
-                    blockedTiles++;
-                    continue;
-                }
-
-                if (rc.canSenseLocation(tile)) {
-                    MapInfo info = rc.senseMapInfo(tile);
-                    if (!info.isPassable()) {
-                        blockedTiles++;
-                    }
-
-                    RobotInfo robot = rc.senseRobotAtLocation(tile);
-                    if (robot != null && (robot.getType() == UnitType.RAT_KING || robot.getType() == UnitType.CAT)) {
-                        return true;
-                    }
                 }
             }
         }
+        {% endfor %}
 
         return blockedTiles > 2;
-    } #}
+    }
 
-    {# MapLocation findNearbyValidFormationSpot(MapLocation blockedCenter) throws GameActionException {
-        for (int radius = 1; radius <= 2; radius++) {
-            for (Direction dir : DIRECTIONS) {
-                MapLocation candidate = blockedCenter.add(dir);
-                if (radius == 2) {
-                    candidate = candidate.add(dir);
-                }
 
-                if (rc.canSenseLocation(candidate) && !isRallyBlocked(candidate)) {
-                    return candidate;
-                }
+
+    MapLocation findNearbyValidFormationSpot(MapLocation blockedCenter) throws GameActionException {
+
+        {% for dir in directions %}
+        {
+            MapLocation candidate = blockedCenter.add({{dir}});
+            if (rc.canSenseLocation(candidate) && !isRallyBlocked(candidate)) {
+                return candidate;
+            }
+
+            candidate = blockedCenter.add({{dir}}).add({{dir}});
+            if (rc.canSenseLocation(candidate) && !isRallyBlocked(candidate)) {
+                return candidate;
             }
         }
+        {% endfor %}
 
         return null;
-    } #}
+    }
 
-    {# void tryFormRatKing() throws GameActionException {
-        Debug.addIndicatorString("Living Kings: " + CommsArray.livingRatKingCount);
-        MapLocation rallyPoint = CommsArray.readFormationRallyPoint();
-        if (rallyPoint == null) {
-            return;
-        }
+    void tryFormRatKing() throws GameActionException {
+        Debug.addIndicatorString("Living Kings: " + RatKingManager.aliveCount);
+        MapLocation point = RatKingManager.readRallyPoint();
+        if (point == null) return;
+        if (rc.getGlobalCheese() < 50) return;
+        if (!rc.canBecomeRatKing()) return;
 
-        if (rc.getGlobalCheese() < 50) {
-            return;
-        }
-
-        if (rc.canBecomeRatKing()) {
-            rc.becomeRatKing();
-            CommsArray.clearFormationRallyPoint();
-        }
-    } #}
+        rc.becomeRatKing();
+        RatKingManager.clearRallyPoint();
+    }
 }
