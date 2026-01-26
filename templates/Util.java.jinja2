@@ -10,6 +10,7 @@ public class Util {
     }
 
     static MapLocation decode10Int(int code) {
+        if (code == -1) return null;
         int x = (code >> 5) << 1;
         int y = (code & 31) << 1;
 
@@ -22,11 +23,15 @@ public class Util {
         return (location.x << 6) | location.y;
     }
 
-    static MapLocation decodeLoc(int encodedLocation) {
-        if (encodedLocation == -1) return null;
-        int x = encodedLocation >> 6;
-        int y = encodedLocation & 0x3F;
+    static MapLocation decodeInt(int code) {
+        if (code == -1) return null;
+        int x = code >> 6;
+        int y = code & 0x3F;
 
         return new MapLocation(x, y);
+    }
+
+    public static int chebyshevDistanceTo(MapLocation loc1, MapLocation loc2) {
+        return Math.max(Math.abs(loc1.x - loc2.x), Math.abs(loc1.y - loc2.y));
     }
 }

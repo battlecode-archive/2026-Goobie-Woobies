@@ -5,18 +5,11 @@ import battlecode.common.*;
 public class BabyRat extends Robot {
     static MapLocation closestRatKing;
     static boolean returningForCheese = false;
-    static boolean reachedH = false;
-    static boolean reachedR = false;
-    static boolean reachedV = false;
-    static boolean seenCenter = false;
-
-
-
 
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
-        {# MicroManager.init();
-        Explore.init(); #}
+        MicroManager.init();
+        Explore.init();
     }
 
     @Override
@@ -26,21 +19,16 @@ public class BabyRat extends Robot {
         closestRatKing = RatKingManager.getClosest(rc.getLocation());
 
         Comms.updateSym();
+        Comms.removePOIs();
         Comms.readSqueaks();
 
-        {# if (turnCount > 0) {
-            CommsArray.syncSymmetryFromGlobalArray();
-            CommsSqueak.purgeKingBuffersAtStartOfTurn();
-            CommsSqueak.enemies.clear();
-            CommsSqueak.readSqueaks();
-        } #}
         MovementManager.update();
         updateHelpTarget();
 
-        {# Explore.updateExploreTarget();
-        {# Explore.updateClosestMineTarget(); #}
+        Explore.updateExploreTarget();
+        Explore.updateClosestMineTarget();
 
-        {# MicroManager.computeMicroArray(); #}
+        MicroManager.computeMicroArray();
         MapData.load();
         {# MapData.display(); #}
         SymmetryManager.run();
@@ -53,16 +41,15 @@ public class BabyRat extends Robot {
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         {# TrapManager.placeRatTrap(); #}
-        {# AttackManager.attack(); #}
+        AttackManager.attack();
         CheeseManager.tryGrabCheese();
-        {# if (!MicroManager.doMicro())
-            move(); #}
-        move();
+        if (!MicroManager.doMicro())
+            move();
         CheeseManager.tryGrabCheese();
-        {# CheeseManager.tryTransfer(); #}
+        CheeseManager.tryTransfer();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
-        {# AttackManager.attack(); #}
+        AttackManager.attack();
     }
 
     @Override
@@ -99,81 +86,24 @@ public class BabyRat extends Robot {
     }
 
     MapLocation getTarget() throws GameActionException {
-        MapLocation target = getSymTarget();
-
-        if (SymmetryManager.isSymmetryKnown())
-            target = closestRatKing;
-
-        return target;
-    }
-
-    MapLocation getSymTarget() throws GameActionException {
-        int sym = SymmetryManager.HSYM + SymmetryManager.RSYM + SymmetryManager.VSYM;
-        if (sym > 1 && !seenCenter) {
-            if (MapData.hasSeen(Robot.centerLoc)) seenCenter = true;
-            else return Robot.centerLoc;
-        }
-
-        int closest = Constants.INF;
-        MapLocation best = null;
-        MapLocation target;
-        if (SymmetryManager.RSYM != 0 && !reachedR) {
-            target = new MapLocation(rc.getMapWidth() - closestRatKing.x - 1, rc.getMapHeight() - closestRatKing.y - 1);
-            if (MapData.hasSeen(target)) reachedR = true;
-            else {
-                int d = rc.getLocation().distanceSquaredTo(target);
-                if (d < closest) {
-                    best = target;
-                    closest = d;
-                }
-            }
-        }
-        if (SymmetryManager.HSYM != 0 && !reachedH) {
-            target = new MapLocation(closestRatKing.x, rc.getMapHeight() - closestRatKing.y - 1);
-            if (MapData.hasSeen(target)) reachedH = true;
-            else {
-                int d = rc.getLocation().distanceSquaredTo(target);
-                if (d < closest) {
-                    best = target;
-                    closest = d;
-                }
-            }
-        }
-        if (SymmetryManager.VSYM != 0 && !reachedV) {
-            target = new MapLocation(rc.getMapWidth() - closestRatKing.x - 1, closestRatKing.y);
-            if (MapData.hasSeen(target)) reachedV = true;
-            else {
-                int d = rc.getLocation().distanceSquaredTo(target);
-                if (d < closest) {
-                    best = target;
-                    closest = d;
-                }
-            }
-        }
-        return best;
-    }
-
-    {# MapLocation getTarget() throws GameActionException {
         MapLocation target = null;
-        boolean needReturn = needsToReturn();
 
-        if (needReturn) {
+        if (needsToReturn())
             return closestRatKing;
-        }
 
-        MapLocation formationTarget = getFormationTarget();
+        {# MapLocation formationTarget = getFormationTarget();
         if (formationTarget != null) {
             return formationTarget;
-        }
+        } #}
 
         RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
         if (r != null) {
             return r.location;
         }
 
-        if (helpTarget != null) {
+        {# if (helpTarget != null) {
             return helpTarget;
-        }
+        } #}
 
         if (target == null) {
             target = CheeseManager.findNearestCheese();
@@ -182,7 +112,7 @@ public class BabyRat extends Robot {
         }
 
         if (target == null) {
-            target = Explore.getEarlySymTarget();
+            {# target = Explore.getEarlySymTarget(); #}
             if (target != null) {
                 Explore.earlyExploreTarget = target;
             } else {
@@ -199,24 +129,20 @@ public class BabyRat extends Robot {
         }
 
         return target;
-    } #}
+    }
 
     boolean needsToReturn() throws GameActionException {
         if (returningForCheese) {
-            Debug.addIndicatorString("returning ofr cheese");
             if (rc.getRawCheese() == 0) {
                 returningForCheese = false;
             } else {
                 return true;
             }
         }
+        Debug.addIndicatorString("POI SIZE: " + Comms.POIs.size());
 
-        // if (CommsSqueak.hasNewSymmetryForKing &&
-        // !CommsArray.isSymmetryGloballyKnown())
-        // return true;
-
-        {# if (CommsSqueak.discoveredPOILocsForKing.size() > 0)
-            return true; #}
+        if (Comms.POIs.size() > 0)
+            return true;
 
         int cheeseThreshold = calculateCheeseReturnThreshold();
         int currentCheese = rc.getRawCheese();
@@ -226,7 +152,6 @@ public class BabyRat extends Robot {
         if (currentCheese > 0) {
             MapLocation nearestCheese = CheeseManager.findNearestCheese();
             if (nearestCheese == null) {
-                // No visible cheese - return with whatever we have
                 returningForCheese = true;
                 return true;
             }
@@ -236,7 +161,6 @@ public class BabyRat extends Robot {
         // cheese very nearby
         if (currentCheese >= cheeseThreshold) {
             if (currentCheese >= Constants.MAX_CHEESE_TO_RETURN) {
-                Debug.addIndicatorString("Max cheese, returning");
                 returningForCheese = true;
                 return true;
             }
@@ -246,7 +170,6 @@ public class BabyRat extends Robot {
             if (nearestCheese != null && nearbyEnemies.length == 0) {
                 int distToCheese = myLoc.distanceSquaredTo(nearestCheese);
                 if (distToCheese <= 4) {
-                    Debug.addIndicatorString("Grabbing nearby cheese before return");
                     return false;
                 }
             }

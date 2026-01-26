@@ -4,11 +4,24 @@ import battlecode.common.*;
 import bot.Fast.*;
 
 public class Comms {
-    static FastIntSet processedSqueaks = new FastIntSet();
     static int squeakContent;
+    static FastIntSet processedSqueaks = new FastIntSet();
+    static FastIntSet POIs = new FastIntSet();
+    static FastIntSet enemies = new FastIntSet();
+    static FastIntSet checkedIds = new FastIntSet();
 
+    static final int RANGE_EXTENDED = 8;
+    static RobotInfo[] robots;
+    static int allies2;
+    static int allies5;
 
     static void readSqueaks() throws GameActionException {
+        allies2 = 0;
+        allies5 = 0;
+        checkedIds.clear();
+        enemies.clear();
+
+        robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
         Message[] squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum());
         for (int i = squeaks.length; --i >= 0;) {
             int content = squeaks[i].getBytes();
@@ -18,6 +31,8 @@ public class Comms {
             processSqueak(squeaks[i].getSource(), content);
             processedSqueaks.add(content);
         }
+
+        countAllies(squeaks, robots);
 
         squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum() - 1);
         for (int i = squeaks.length; --i >= 0;) {
@@ -29,30 +44,87 @@ public class Comms {
             processSqueak(squeaks[i].getSource(), content);
             processedSqueaks.add(content);
         }
+
+        countAllies(squeaks, new RobotInfo[0]);
+    }
+
+    static void countAllies(Message[] squeaks, RobotInfo[] robots) throws GameActionException {
+        MapLocation me = Robot.rc.getLocation();
+
+        for (Message m : squeaks) {
+            int id = m.getSenderID();
+            if (checkedIds.contains(id))
+                continue;
+            int dist = me.distanceSquaredTo(m.getSource());
+
+            if (dist <= GameConstants.ATTACK_DISTANCE_SQUARED) {
+                ++allies2;
+            } else if (dist <= RANGE_EXTENDED) {
+                ++allies5;
+            }
+            checkedIds.add(id);
+        }
+
+        for (RobotInfo r : robots) {
+            int dist = me.distanceSquaredTo(r.getLocation());
+
+            if (dist <= GameConstants.ATTACK_DISTANCE_SQUARED) {
+                --allies2;
+            } else if (dist <= RANGE_EXTENDED) {
+                --allies5;
+            }
+        }
     }
 
     static void processSqueak(MapLocation source, int content) throws GameActionException {
         processSymmetry(content);
+        processPOIs(content);
         processEnemies(source, content);
     }
 
-    static void processEnemies(MapLocation source, int content) throws GameActionException {}
+    static void processEnemies(MapLocation source, int content) throws GameActionException {
+        if (robots.length == 0) return;
+    }
+
+    static void processPOIs(int content) throws GameActionException {
+        if (robots.length != 0) return;
+
+        int loc1 = content & 0x3FF;
+        int loc2 = (content >> 10) & 0x3FF;
+        MapLocation l1 = Util.decode10Int(loc1);
+        MapLocation l2 = Util.decode10Int(loc2);
+
+        if (loc1 != 0 && loc1 < 0xFFC && !MapData.mines.contains(l1))
+            MapData.mines.add(l1);
+        if (loc2 != 0 && loc2 < 0xFFC && !MapData.mines.contains(l2))
+            MapData.mines.add(l2);
+
+        if (Robot.rc.getType().isRatKingType()) {
+            if (loc1 != 0) RatKingManager.writeMineToArray(loc1);
+            if (loc2 != 0) RatKingManager.writeMineToArray(loc2);
+        }
+    }
 
     static void processSymmetry(int content) throws GameActionException {
         if (SymmetryManager.isSymmetryKnown() || (!Robot.rc.getType().isRatKingType() && !isSymGlobal()))
             return;
 
-        int sym = content & 0x7;
-        SymmetryManager.RSYM &= (sym & 1);
-        SymmetryManager.HSYM &= ((sym & 2) >> 1);
-        SymmetryManager.VSYM &= ((sym & 4) >> 2);
+        int sym = (content >>> 29) & 0x7;
+        SymmetryManager.RSYM = (sym & 1);
+        SymmetryManager.HSYM = ((sym & 2) >> 1);
+        SymmetryManager.VSYM = ((sym & 4) >> 2);
     }
 
     static void trySqueak() throws GameActionException {
         squeakContent = 0;
-        squeakSymmetry();
-        squeakPOIs();
-        squeakEnemies();
+        int dist = BabyRat.closestRatKing.distanceSquaredTo(Robot.rc.getLocation());
+        robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
+        if (dist < GameConstants.SQUEAK_RADIUS_SQUARED && robots.length == 0) {
+            squeakPOIs();
+            squeakSymmetry();
+        } else {
+            squeakEnemies();
+        }
         Robot.rc.squeak(squeakContent);
     }
 
@@ -60,19 +132,33 @@ public class Comms {
         if (isSymGlobal() || !SymmetryManager.isSymmetryKnown())
             return;
 
-        int dist = BabyRat.closestRatKing.distanceSquaredTo(Robot.rc.getLocation());
-        if (dist > GameConstants.SQUEAK_RADIUS_SQUARED)
-            return;
-
         int sym = SymmetryManager.getSymmetry();
 
-        // Set last 3 bits to sym
-        squeakContent = (squeakContent & ~0x7) | (sym & 0x7); 
+        squeakContent |= (sym & 0x7) << 29;
     }
 
-    static void squeakPOIs() throws GameActionException {}
+    static void squeakPOIs() throws GameActionException {
+        int firstPOI = 0;
+        int secondPOI = 0;
 
-    static void squeakEnemies() throws GameActionException {}
+        if (POIs.size() > 0) {
+            firstPOI = POIs.keys.charAt(0);
+            POIs.remove(firstPOI);
+        }
+
+        if (POIs.size() > 0) {
+            secondPOI = POIs.keys.charAt(0);
+            POIs.remove(secondPOI);
+        }
+
+        squeakContent |= (firstPOI & 0x3FF);
+        squeakContent |= (secondPOI & 0x3FF) << 10;
+    }
+
+    static void squeakEnemies() throws GameActionException {
+        if (robots.length == 0) return;
+        MapLocation me = Robot.rc.getLocation();
+    }
 
     static void updateSym() throws GameActionException {
         if (SymmetryManager.isSymmetryKnown() || !isSymGlobal())
@@ -80,10 +166,9 @@ public class Comms {
 
         int sym = Robot.rc.readSharedArray(Constants.SYMMETRY_INDEX);
 
-        SymmetryManager.RSYM &= (sym & 1);
-        SymmetryManager.HSYM &= ((sym & 2) >> 1);
-        SymmetryManager.VSYM &= ((sym & 4) >> 2);
-        Debug.println("Sym from global: " + SymmetryManager.getSymmetry());
+        SymmetryManager.RSYM = (sym & 1);
+        SymmetryManager.HSYM = ((sym & 2) >> 1);
+        SymmetryManager.VSYM = ((sym & 4) >> 2);
     }
 
     static void writeSym() throws GameActionException {
@@ -92,6 +177,7 @@ public class Comms {
 
         int sym = SymmetryManager.getSymmetry();
         Robot.rc.writeSharedArray(Constants.SYMMETRY_INDEX, sym);
+        Debug.println("wrote sym " + sym);
     }
 
     static boolean isSymGlobal() throws GameActionException {
@@ -104,5 +190,29 @@ public class Comms {
             default:
                 return false;
         }
-    } 
+    }
+
+    public static void removePOIs() throws GameActionException {
+        // Purge POI locations that are already in shared array
+        if (POIs.size() > 0) {
+            StringBuilder keys = POIs.keys;
+            int[] toRemove = new int[keys.length()];
+            int removeCount = 0;
+
+            // First pass: identify what to remove
+            for (int i = 0; i < keys.length(); i++) {
+                int li = keys.charAt(i);
+                MapLocation loc = Util.decode10Int(li);
+                Debug.addIndicatorString("m " + loc + ", in: " + RatKingManager.isMineInArray(loc));
+                if (loc != null && RatKingManager.isMineInArray(loc)) {
+                    toRemove[removeCount++] = li;
+                }
+            }
+
+            // Second pass: remove them
+            for (int i = 0; i < removeCount; i++) {
+                POIs.remove(toRemove[i]);
+            }
+        }
+    }
 }

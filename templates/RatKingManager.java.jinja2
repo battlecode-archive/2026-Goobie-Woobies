@@ -1,9 +1,11 @@
 package bot;
 
 import battlecode.common.*;
+import bot.Fast.*;
 
 public class RatKingManager {
     static int ratKingIndex = 0;
+    static FastIntSet minesInArray = new FastIntSet();
 
     static void getMyIndex() throws GameActionException {
         while (Robot.rc.readSharedArray(ratKingIndex) != 0)
@@ -39,5 +41,79 @@ public class RatKingManager {
         }
 
         return closest;
+    }
+
+    static MapLocation getClosestVisible(MapLocation from) throws GameActionException {
+        MapLocation closest = null;
+        int closestDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            MapLocation loc = readLocation(i);
+            if (loc == null)
+                continue;
+
+            int dist = from.distanceSquaredTo(loc);
+            if (dist > GameConstants.SQUEAK_RADIUS_SQUARED)
+                continue;
+
+            if (dist < closestDist) {
+                closest = loc;
+                closestDist = dist;
+            }
+        }
+
+        return closest;
+    }
+
+    static MapLocation[] getRatKings() throws GameActionException {
+        MapLocation[] kings = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            MapLocation loc = readLocation(i);
+            if (loc == null)
+                continue;
+
+            kings[i] = loc;
+        }
+        return kings;
+    }
+
+    static boolean hasRatKing(MapLocation mine, MapLocation[] kings) {
+        if (kings == null)
+            return false;
+
+        for (int i = 0; i < kings.length; i++) {
+            MapLocation king = kings[i];
+            if (king == null)
+                continue;
+
+            if (king.distanceSquaredTo(mine) <= 8)
+                return true;
+        }
+        return false;
+    }
+
+    static boolean isMineInArray(MapLocation loc) {
+        return minesInArray.contains(Util.encode10Loc(loc));
+    }
+
+    static void writeMineToArray(int mi) throws GameActionException {
+        if (minesInArray.contains(mi)) return;
+
+        int i = findEmptyMineSlot();
+        if (i >= GameConstants.SHARED_ARRAY_SIZE)
+            return;
+
+        Robot.rc.writeSharedArray(i, mi); 
+        minesInArray.add(mi);
+        Debug.println("Wrote " + Util.decode10Int(mi) + " to array");
+    }
+
+    static int findEmptyMineSlot() throws GameActionException {
+        for (int i = Constants.MINE_INDEX; i < GameConstants.SHARED_ARRAY_SIZE; i++) {
+            if (Robot.rc.readSharedArray(i) != 0)
+                continue;
+            return i;
+        }
+        return GameConstants.SHARED_ARRAY_SIZE;
     }
 }

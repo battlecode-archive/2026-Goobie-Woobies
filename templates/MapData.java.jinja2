@@ -1,12 +1,18 @@
 package bot;
 
 import battlecode.common.*;
+import bot.Fast.*;
+
+import java.util.HashMap;
 
 class MapData {
     static RobotController rc;
     static void init() {
         MapData.rc = Robot.rc;
     }
+
+    static final FastIterableLocSet mines = new FastIterableLocSet(100);
+    static final HashMap<MapLocation, Integer> blacklistedMines = new HashMap<MapLocation, Integer>();
 
     {%- set VISION_WIDTH = 9 -%}
     {%- set CORNER_OFFSET = intDiv(VISION_WIDTH, 2) -%}
@@ -44,6 +50,21 @@ class MapData {
         markVisited();
     }
 
+    static boolean hasMine(MapLocation loc) throws GameActionException {
+        return hasMine(loc.x, loc.y);
+    }
+
+    static boolean hasMine(int x, int y) throws GameActionException {
+        switch(y) {
+            {% for y in range(0, 60) -%}
+            case {{ y }} -> {
+                return ((mine{{ y }} >> x) & 1) == 1;
+            }
+            {% endfor -%}
+        }
+        return false;
+    }
+
     static boolean isWall(MapLocation loc) throws GameActionException {
         return isWall(loc.x, loc.y);
     }
@@ -74,6 +95,21 @@ class MapData {
         return false;
     }
 
+    static boolean hasVisited(MapLocation loc) throws GameActionException {
+        return hasVisited(loc.x, loc.y);
+    }
+
+    static boolean hasVisited(int x, int y) throws GameActionException {
+        switch(y) {
+            {% for y in range(0, 60) -%}
+            case {{ y }} -> {
+                return ((visited{{ y }} >> x) & 1) == 1;
+            }
+            {% endfor -%}
+        }
+        return false;
+    }
+
     static void markVisited() throws GameActionException {
         MapLocation m = rc.getLocation();
         switch (m.y) {
@@ -98,6 +134,14 @@ class MapData {
         for (int i = infos.length; --i >= 0; ) {
             if (!infos[i].hasCheeseMine()) continue;
             MapLocation mine = infos[i].getMapLocation();
+            int m = Util.encode10Loc(mine);
+            if (!hasSeen(mine)) {
+                // To match with the global
+                MapLocation m10 = Util.decode10Int(m); 
+                mines.add(m10);
+                if (!RatKingManager.isMineInArray(m10))
+                    Comms.POIs.add(m);
+            }
             switch (mine.y) {
             {% for y in range(60) -%}
                 case {{ y }} -> {
@@ -242,4 +286,82 @@ class MapData {
     {{ display(i, LIMIT) }}
     {% endfor %}
     {% endif %}
+
+    static MapLocation getClosestNonBlacklistedCheeseMine(MapLocation from) {
+        if (mines.size == 0)
+            return null;
+
+        mines.updateIterable();
+
+        int currentRound = Robot.rc.getRoundNum();
+        MapLocation closest = null;
+        int minDist = Constants.INF;
+
+        for (int i = 0; i < mines.size; i++) {
+            MapLocation mineLoc = mines.locs[i];
+            if (mineLoc == null)
+                continue;
+
+            {# if (!hasMine(mineLoc)) {
+                Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
+                MapData.addCheeseMineToCache(mineLoc);
+                continue;
+            } #}
+
+            Integer blacklistUntilRound = blacklistedMines.get(mineLoc);
+            if (blacklistUntilRound != null) {
+                if (currentRound < blacklistUntilRound)
+                    continue;
+
+                blacklistedMines.remove(mineLoc);
+            }
+
+            int dist = Util.chebyshevDistanceTo(from, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        // All known mines are blacklisted -> clear blacklist and choose again
+        if (closest == null && mines.size > 0 && !blacklistedMines.isEmpty()) {
+            blacklistedMines.clear();
+            closest = null;
+            minDist = Constants.INF;
+            for (int i = 0; i < mines.size; i++) {
+                MapLocation mineLoc = mines.locs[i];
+                if (mineLoc == null)
+                    continue;
+                int dist = Util.chebyshevDistanceTo(from, mineLoc);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closest = mineLoc;
+                }
+            }
+        }
+
+        return closest;
+    }
+
+    static void blacklistCheeseMineForExploration(MapLocation loc) throws GameActionException {
+        int baseCooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+        int cooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
+
+        if (Robot.rc.getType().isBabyRatType()) {
+            MapLocation closestRatKing = RatKingManager.getClosest(loc);
+            if (closestRatKing != null) {
+                int distance = Util.chebyshevDistanceTo(loc, closestRatKing);
+
+                int maxDistance = Robot.W + Robot.H;
+                cooldown = baseCooldown + (baseCooldown * (maxDistance - distance)) / maxDistance;
+            }
+        } else {
+            cooldown = 300;
+        }
+
+        int blacklistUntilRound = Robot.rc.getRoundNum() + cooldown;
+        blacklistedMines.put(loc, blacklistUntilRound);
+    }
+
+
 }

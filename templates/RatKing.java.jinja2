@@ -28,6 +28,8 @@ public class RatKing extends Robot {
         Comms.readSqueaks();
         Comms.writeSym();
 
+        Debug.addIndicatorString("Do i know sym: " + SymmetryManager.isSymmetryKnown());
+
         {# RatKingMicroManager.computeMicroArray();
         hasMicro = RatKingMicroManager.doMicro();
         Debug.addIndicatorString("HasMicro: " + hasMicro); #}
