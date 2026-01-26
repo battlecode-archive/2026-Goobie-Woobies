@@ -6,6 +6,7 @@ import bot.Fast.*;
 public class RatKingManager {
     static int ratKingIndex = 0;
     static int aliveCount = 1;
+    static int previousBits = 0;
     static FastIntSet minesInArray = new FastIntSet();
 
     static void getMyIndex() throws GameActionException {
@@ -100,15 +101,6 @@ public class RatKingManager {
         }
         return kings;
     }
-
-    static void updateAliveCount() throws GameActionException {
-        aliveCount = 0;
-        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (readLocation(i) == null) continue;
-            aliveCount++;
-        }
-    }
-
 
     static boolean hasRatKing(MapLocation mine, MapLocation[] kings) {
         if (kings == null)
@@ -319,5 +311,39 @@ public class RatKingManager {
         }
 
         return closest;
+    }
+
+    static void updateAliveCount() throws GameActionException {
+        aliveCount = 0;
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (readLocation(i) == null) continue;
+            aliveCount++;
+        }
+    }
+
+    static void heartBeat() throws GameActionException {
+        int bits = Robot.rc.readSharedArray(Constants.KINGS_STATUS_INDEX);
+        int mask = 1 << ratKingIndex;
+        bits ^= mask;
+        Robot.rc.writeSharedArray(Constants.KINGS_STATUS_INDEX, bits);
+    }
+
+    static void checkAlive() throws GameActionException {
+        int bits = Robot.rc.readSharedArray(Constants.KINGS_STATUS_INDEX);
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            int mask = 1 << i;
+
+            boolean alive = (bits & mask) != (previousBits & mask);
+
+            if (!alive) {
+                bits &= ~mask;
+                Robot.rc.writeSharedArray(i, 0);
+            }
+        }
+
+        previousBits = bits;
+
+        Robot.rc.writeSharedArray(Constants.KINGS_STATUS_INDEX, bits);
     }
 }

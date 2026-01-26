@@ -3,9 +3,6 @@ package bot;
 import battlecode.common.*;
 
 public class RatKing extends Robot {
-    private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
-    private static final int[] otherRatKingTurnsWithoutFlip = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
-    private int flippedAliveBitThisTurn = -1;
     boolean hasMicro = false;
     static int spawnedRats = 0;
     static int cheeseSpentSpawning = 0;
@@ -58,28 +55,9 @@ public class RatKing extends Robot {
     @Override
     void afterTurn() throws GameActionException {
         RatKingManager.writeLocation();
+        RatKingManager.heartBeat();
         RatKingManager.trySetRallyPoint();
-        {# flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth()); #}
-{# 
-        int spareBytecode = Clock.getBytecodesLeft() - 500;
-        if (spareBytecode > 2000) {
-            if (CommsArray.isCheeseMinesInitialized()) {
-                if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
-                    Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
-                    CommsArray.rewriteCheeseMines(spareBytecode);
-                }
-            } else {
-                CommsArray.initCheeseMines(spareBytecode);
-            }
-        }
-
-        Debug.addIndicatorString("[Rats S: " + spawnedRats + "|" + cheeseSpentSpawning + "]");
-
-        if (turnCount > 1) {
-            checkOtherRatKingsForDeath();
-        } #}
+        RatKingManager.checkAlive();
     }
 
     void move() throws GameActionException {
@@ -158,45 +136,6 @@ public class RatKing extends Robot {
 
         BugNav.moveTo(rc.getLocation().add(dir.opposite()).add(dir.opposite()).add(dir.opposite()));
     }
-
-    {# private void checkOtherRatKingsForDeath() throws GameActionException {
-        CommsArray.livingRatKingCount = 1;
-
-        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-            if (i == CommsArray.ratKingIndex)
-                continue;
-
-            MapLocation ratKingLoc = CommsArray.readRatKingLoc(i);
-            if (ratKingLoc == null) {
-                otherRatKingPreviousAlive[i] = -1;
-                otherRatKingTurnsWithoutFlip[i] = 0;
-                continue;
-            }
-
-            boolean currentAlive = CommsArray.readRatKingAlive(i);
-            int currentAliveInt = currentAlive ? 1 : 0;
-            int previousAlive = otherRatKingPreviousAlive[i];
-
-            if (previousAlive == -1) {
-                // First time seeing this rat king
-                otherRatKingPreviousAlive[i] = currentAliveInt;
-                otherRatKingTurnsWithoutFlip[i] = 0;
-            } else if (currentAliveInt == previousAlive) {
-                otherRatKingTurnsWithoutFlip[i]++;
-                if (otherRatKingTurnsWithoutFlip[i] >= 2 && Robot.turnCount > 1) {
-                    // Bro is cooked
-                    CommsArray.clearRatKingSlot(i);
-                    otherRatKingPreviousAlive[i] = -1;
-                    otherRatKingTurnsWithoutFlip[i] = 0;
-                }
-            } else {
-                // Bit flipped, rat king is alive
-                otherRatKingPreviousAlive[i] = currentAliveInt;
-                otherRatKingTurnsWithoutFlip[i] = 0;
-                ++CommsArray.livingRatKingCount;
-            }
-        }
-    } #}
 
     MapLocation getThreat() throws GameActionException {
         RobotInfo[] enemies = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);

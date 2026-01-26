@@ -56,39 +56,16 @@ public abstract class Robot {
         Debug.printBytecode("BEFORE INIT", Debug.CHECK_BYTECODE_ID);
         SymmetryManager.init();
         MapData.init();
-        {# CommsArray.init(); #}
         Debug.printBytecode("AFTER INIT", Debug.CHECK_BYTECODE_ID);
     }
 
     public void generalBeforeTurn() throws GameActionException {
         Debug.printBytecode("BEFORE GENERAL TURN", Debug.CHECK_BYTECODE_ID);
-        Debug.printBytecode("BEFORE REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
-        {# CommsArray.checkForRewriteAndResetPointer(); #}
-        Debug.printBytecode("AFTER REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
-        {# CommsArray.updateLivingRatKings(); #}
-
-        {# if (rc.getType().isRatKingType()) {
-            if (CommsArray.isCheeseMinesInitialized()) {
-                CommsArray.readCheeseMinesFromSharedArray();
-            }
-        } else {
-            Debug.printBytecode("BEFORE CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
-            CommsArray.readCheeseMinesFromSharedArray();
-            Debug.printBytecode("AFTER CHEESE SHARED ARRAY", Debug.CHECK_BYTECODE_ID);
-        } #}
-
-
         calculateRatCountRange();
         Debug.printBytecode("AFTER GENERAL TURN", Debug.CHECK_BYTECODE_ID);
     }
 
     public void generalAfterTurn() throws GameActionException {
-        // Re-read cheese mines after rewrite with spare bytecode
-        {# int spareBytecode = Clock.getBytecodesLeft() - 500;
-        if (spareBytecode > 1000 && CommsArray.isCheeseMinesRewritten()) {
-            CommsArray.rereadCheeseMinesAfterRewrite(spareBytecode);
-        } #}
-
         avg += UnitType.BABY_RAT.bytecodeLimit - Clock.getBytecodesLeft();
 
         Debug.addIndicatorString("Avg BC: " + (avg / (turnCount + 1)));
