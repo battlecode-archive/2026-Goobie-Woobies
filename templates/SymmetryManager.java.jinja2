@@ -8,7 +8,7 @@ public class SymmetryManager {
     public static long seen_fused;
     public static RobotController rc;
     public static void init() {
-        SymmetryManager.rc = Robot.rc;
+        rc = Robot.rc;
         maxY = rc.getMapHeight() - 1;
         maxX = rc.getMapWidth() - 1;
     }
@@ -119,7 +119,8 @@ public class SymmetryManager {
     static MapLocation getTarget() throws GameActionException {
         int round = Robot.rc.getRoundNum();
         boolean isKing = Robot.rc.getType().isRatKingType();
-        MapLocation r = RatKingManager.getClosestVisible(Robot.rc.getLocation());
+        MapLocation r = RatKingManager.getClosest(Robot.rc.getLocation());
+        if (Robot.rc.getType().isRatKingType()) r = Robot.rc.getLocation();
 
         if ((isKing && Robot.turnCount == 0) || (!isKing && round == 2)) 
             return new MapLocation(rc.getMapWidth() - r.x - 1, rc.getMapHeight() - r.y - 1);

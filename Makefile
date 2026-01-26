@@ -3,7 +3,8 @@ HELPERS_DIR := helpers
 OUTPUT_DIR := src/bot
 
 JINJA_SCRIPT := jinja.py
-MODAL_SCRIPT := test/modal_tester.py
+TEST_SCRIPT := scripts/ABTest.py
+DUP_SCRIPT := scripts/duplicate.py
 
 TEMPLATES := $(wildcard $(TEMPLATE_DIR)/*.java.jinja2) $(wildcard $(TEMPLATE_DIR)/**/*.java.jinja2)
 
@@ -32,16 +33,13 @@ $(OUTPUT_DIR)/%.java: $(TEMPLATE_DIR)/%.java.jinja2 $(DEPS)
 
 MAP_FILE ?= maps.txt
 test: all
-	uv run modal run $(MODAL_SCRIPT) --team1=bot --team2=$(BASELINE) --mapfile=$(MAP_FILE)
-
-pullMatches:
-	uv run modal volume get battlecode-vol / test/matches --force
+	uv run $(TEST_SCRIPT) bot $(BASELINE) --bc_maps 
 
 clone: all
-	sh clone.sh $(BASELINE)
+	uv run $(DUP_SCRIPT) bot $(BASELINE)
 
 zip: all
-	cd java && ./gradlew zipForSubmit
+	./gradlew zipForSubmit
 
 clean:
 	rm -rf $(OUTPUT_DIR)

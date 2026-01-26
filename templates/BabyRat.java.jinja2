@@ -10,6 +10,7 @@ public class BabyRat extends Robot {
         super(rc);
         MicroManager.init();
         Explore.init();
+        Pathfinding.init();
     }
 
     @Override
@@ -63,7 +64,7 @@ public class BabyRat extends Robot {
             return;
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
-        BugNav.moveTo(target);
+        Pathfinding.pathTo(target);
     }
 
     void dance() throws GameActionException {
