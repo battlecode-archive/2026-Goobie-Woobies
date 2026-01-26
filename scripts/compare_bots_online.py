@@ -42,30 +42,30 @@ maps = [
     "popthecork",
     "sittingducks",
     "thunderdome",
-    
+
     # Sprint 2
-#     "5t4rv4t10n_1337",
-#     "EscapeTheNight",
-#     "TheHeist",
-#     "averyfineline",
-#     "averystrangespace",
-#     "canyoudig",
-#     "cheesebottles",
-#     "closeup",
-#     "corridorofdoomanddespair",
-#     "hatefullattice",
-#     "jail",
-#     "knifefight",
-#     "mercifullattice",
-#     "minimaze",
-#     "peaceinourtime",
-#     "safelycontained",
-#     "streetsofnewyork",
-#     "tiny",
-#     "toomuchcheese",
-#     "uneruesansfin",
-#     "whatsthecatdoin",
-#     "whereisthecheese",
+    #     "5t4rv4t10n_1337",
+    #     "EscapeTheNight",
+    #     "TheHeist",
+    #     "averyfineline",
+    #     "averystrangespace",
+    #     "canyoudig",
+    #     "cheesebottles",
+    #     "closeup",
+    #     "corridorofdoomanddespair",
+    #     "hatefullattice",
+    #     "jail",
+    #     "knifefight",
+    #     "mercifullattice",
+    #     "minimaze",
+    #     "peaceinourtime",
+    #     "safelycontained",
+    #     "streetsofnewyork",
+    #     "tiny",
+    #     "toomuchcheese",
+    #     "uneruesansfin",
+    #     "whatsthecatdoin",
+    #     "whereisthecheese",
 ]
 
 
@@ -280,12 +280,12 @@ def main():
     parser = ArgumentParser(description="Compare bots online via scrimmages.")
     parser.add_argument("mode", choices=["half", "full"], help="half (5 teams) or full (10 teams)")
     parser.add_argument("--use_prev_maps", action="store_true", help="use the last set of maps from last_maps file")
-    
+
     args = parser.parse_args()
     mode = args.mode
 
     last_maps = load_last_maps() if args.use_prev_maps or mode in ["half", "full"] else None
-    
+
     if args.use_prev_maps:
         if last_maps:
             selected_maps = last_maps
@@ -293,10 +293,7 @@ def main():
             print("Warning: --use_prev_maps specified but no last_maps file found. Using random maps.")
             selected_maps = random.sample(maps, 10)
     else:
-        if last_maps:
-            selected_maps = last_maps
-        else:
-            selected_maps = random.sample(maps, 10)
+        selected_maps = random.sample(maps, 10)
         save_last_maps(selected_maps)
 
     access_token, refresh_token = get_tokens()

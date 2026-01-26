@@ -1,0 +1,135 @@
+package bot;
+
+import battlecode.common.*;
+
+public class SymmetryManager {
+    public static int maxY;
+    public static int maxX;
+    public static long seen_fused;
+    public static RobotController rc;
+    public static void init() {
+        SymmetryManager.rc = Robot.rc;
+        maxY = rc.getMapHeight() - 1;
+        maxX = rc.getMapWidth() - 1;
+    }
+
+    public static boolean isSymmetryKnown() {
+        return (VSYM + HSYM + RSYM) == 1;
+    }
+
+    public static int getSymmetry() {
+        return switch (VSYM * 4 + HSYM * 2 + RSYM) {
+            case 1 -> 1; // R
+            case 2 -> 2; // H
+            case 4 -> 4; // V
+            default -> 0; // Unknown
+        };
+    }
+
+    public static int VSYM = 1;
+    public static int HSYM = 1;
+    public static int RSYM = 1;
+    public static void run() throws GameActionException {
+        if (isSymmetryKnown()) return;
+        if (HSYM != 0) checkHorizontal();
+        if (VSYM != 0) checkVertical();
+        if (RSYM != 0) checkRotational();
+    }
+
+    public static void checkHorizontal() throws GameActionException {
+        switch (rc.getLocation().y) {
+            {% for posY in range(0, 60) -%}
+            case {{ posY }} -> {
+                {% for y in range(posY - 4, posY + 5) -%}
+                {%- if y >= 0 and y < 60 -%}
+                seen_fused = MapData.seen{{ y }} & getSeenHorizontal({{ y }});
+                if ((MapData.wall{{ y }} & seen_fused) != (getWallHorizontal({{ y }}) & seen_fused)) {
+                    HSYM = 0;
+                }
+                if ((MapData.mine{{ y }} & seen_fused) != (getMineHorizontal({{ y }}) & seen_fused)) {
+                    HSYM = 0;
+                }
+                {% endif -%}
+                {% endfor %}
+            }
+            {% endfor %}
+            default -> {}
+        }
+    }
+
+    public static void checkVertical() throws GameActionException {
+        switch (rc.getLocation().x) {
+            {% for posX in range(0, 60) -%}
+            case {{ posX }} -> {
+                {% for x in range(posX - 4, posX + 5) -%}
+                {%- if x >= 0 and x < 60 -%}
+                seen_fused = MapData.seen{{ x }} & MapData.seen_reversed{{ x }};
+                if ((MapData.wall{{ x }} & seen_fused) != (MapData.wall_reversed{{ x }} & seen_fused)) {
+                    VSYM = 0;
+                }
+                if ((MapData.mine{{ x }} & seen_fused) != (MapData.mine_reversed{{ x }} & seen_fused)) {
+                    VSYM = 0;
+                }
+                {% endif -%}
+                {% endfor %}
+            }
+            {% endfor %}
+            default -> {}
+        }
+    }
+
+    public static void checkRotational() throws GameActionException {
+        switch (rc.getLocation().y) {
+            {% for posY in range(0, 60) -%}
+            case {{ posY }} -> {
+                {% for y in range(posY - 4, posY + 5) -%}
+                {%- if y >= 0 and y < 60 -%}
+                seen_fused = MapData.seen{{ y }} & getSeenReversedHorizontal({{ y }});
+                if ((MapData.wall{{ y }} & seen_fused) != (getWallReversedHorizontal({{ y }}) & seen_fused)) {
+                    RSYM = 0;
+                }
+                if ((MapData.mine{{ y }} & seen_fused) != (getMineReversedHorizontal({{ y }}) & seen_fused)) {
+                    RSYM = 0;
+                }
+                {% endif -%}
+                {% endfor %}
+            }
+            {% endfor %}
+            default -> {}
+        }
+    }
+
+    {% macro getHorizontal(mask, methodName) %}
+    public static long {{methodName}}(int y) {
+        return switch (maxY - y) {
+            {% for val in range(60) %}
+            case {{ val }} -> MapData.{{mask}}{{ val }};
+            {%- endfor %}
+            default -> 0;
+        };
+    }
+    {% endmacro %}
+    {{ getHorizontal(mask='wall', methodName='getWallHorizontal') }}
+    {{ getHorizontal(mask='seen', methodName='getSeenHorizontal') }}
+    {{ getHorizontal(mask='mine', methodName='getMineHorizontal') }}
+    {{ getHorizontal(mask='wall_reversed', methodName='getWallReversedHorizontal') }}
+    {{ getHorizontal(mask='seen_reversed', methodName='getSeenReversedHorizontal') }}
+    {{ getHorizontal(mask='mine_reversed', methodName='getMineReversedHorizontal') }}
+
+    static MapLocation getTarget() throws GameActionException {
+        int round = Robot.rc.getRoundNum();
+        boolean isKing = Robot.rc.getType().isRatKingType();
+        MapLocation r = RatKingManager.getClosestVisible(Robot.rc.getLocation());
+
+        if ((isKing && Robot.turnCount == 0) || (!isKing && round == 2)) 
+            return new MapLocation(rc.getMapWidth() - r.x - 1, rc.getMapHeight() - r.y - 1);
+
+        if ((isKing && Robot.turnCount == 1) || (!isKing && round == 3))
+            return new MapLocation(rc.getMapWidth() - r.x - 1, r.y);
+
+        if ((isKing && Robot.turnCount == 2) || (!isKing && round == 4))
+            return new MapLocation(r.x, rc.getMapHeight() - r.y - 1);
+
+        return null;
+    }
+}

@@ -1,14 +1,7 @@
-#!/usr/bin/env python3
-"""
-Optimize bot constants using fuzzy binary search with early stopping.
-Tests one constant at a time against a baseline version.
-"""
+        if best_value != baseline_value:
+            console.print(f"\n[bold green]Recommendation: Change {const_name} from {baseline_value} to {best_value}[/bold green]")
+        console.print(f"Testing values: {const_config.values}")
 
-import json
-import math
-import os
-import re
-import shutil
 import subprocess
 import sys
 import time
@@ -136,7 +129,6 @@ def test_constant_value(
     # Update the constant in the test player
     update_constant_in_player(test_player, constant_name, constant_value)
 
-    matches = []
     wins = 0
     losses = 0
     maps_lost_both_ways = 0
@@ -297,9 +289,8 @@ def save_results_table(results: dict, output_path: Path) -> None:
             f.write(f"CONSTANT: {const_name}\n")
             f.write("=" * 100 + "\n")
             f.write(f"Baseline Value: {const_data['baseline_value']}\n")
-            f.write(f"Best Tested Value: {const_data['best_value']}\n")
-            f.write(f"Recommended Value: {const_data['recommended_value']}")
-            if const_data['recommended_value'] != const_data['baseline_value']:
+            f.write(f"Best Value: {const_data['best_value']}")
+            if const_data['best_value'] != const_data['baseline_value']:
                 f.write(f"  ← RECOMMENDED CHANGE from {const_data['baseline_value']}")
             f.write("\n\n")
 
@@ -628,10 +619,10 @@ def main() -> None:
     console.print(f"\n[bold]Final Recommendations:[/bold]")
     for const_name, const_data in all_results["constants"].items():
         baseline = const_data["baseline_value"]
-        recommended = const_data["recommended_value"]
+        best = const_data["best_value"]
 
-        if recommended != baseline:
-            console.print(f"  [green]✓[/green] {const_name}: {baseline} → {recommended}")
+        if best != baseline:
+            console.print(f"  [green]✓[/green] {const_name}: {baseline} → {best}")
         else:
             console.print(f"  [yellow]○[/yellow] {const_name}: {baseline} (no change)")
 

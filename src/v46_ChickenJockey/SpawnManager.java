@@ -49,7 +49,7 @@ public class SpawnManager {
         }
 
         if (Robot.rc.getAllCheese() - Robot.rc.getCurrentRatCost() < GameConstants.RAT_KING_CHEESE_CONSUMPTION
-                * CommsArray.livingRatKingCount)
+            * CommsArray.livingRatKingCount)
             return;
 
         Direction dir = getBestDir(ratCount);
@@ -69,7 +69,7 @@ public class SpawnManager {
 
     static void spawnDefense(MapLocation target) throws GameActionException {
         MapLocation[] locs = Robot.rc.getAllLocationsWithinRadiusSquared(Robot.rc.getLocation(),
-                GameConstants.RAT_KING_BUILD_DISTANCE_SQUARED);
+            GameConstants.RAT_KING_BUILD_DISTANCE_SQUARED);
         MapLocation bestLoc = null;
         int bestDist = 0;
         for (MapLocation loc : locs) {
@@ -83,6 +83,9 @@ public class SpawnManager {
         }
         if (bestLoc == null || !Robot.rc.canBuildRat(bestLoc))
             return;
+
+        if (Robot.rc.canTurn(Robot.rc.getLocation().directionTo(bestLoc)))
+            Robot.rc.turn(Robot.rc.getLocation().directionTo(bestLoc));
 
         Robot.rc.buildRat(bestLoc);
     }
