@@ -79,7 +79,7 @@ public class Explore {
         return unexploredCount;
     }
 
-    {# static MapLocation getEarlySymTarget() {
+    static MapLocation getEarlySymTarget() throws GameActionException {
         if (Robot.turnCount == 0 && rc.getRoundNum() < 5) {
             MapLocation symmetryTarget = SymmetryManager.getTarget();
             if (symmetryTarget != null) {
@@ -89,7 +89,7 @@ public class Explore {
             }
         }
         return null;
-    } #}
+    }
 
     static void assignExploreDir(Direction dir) {
         exploreDir = dir;

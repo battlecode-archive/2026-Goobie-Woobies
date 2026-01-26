@@ -5,6 +5,7 @@ import bot.Fast.*;
 
 public class RatKingManager {
     static int ratKingIndex = 0;
+    static int aliveCount = 1;
     static FastIntSet minesInArray = new FastIntSet();
 
     static void getMyIndex() throws GameActionException {
@@ -65,6 +66,29 @@ public class RatKingManager {
         return closest;
     }
 
+    static MapLocation getClosestNotMe(MapLocation from, int ratKingIndex)
+            throws GameActionException {
+        MapLocation closest = null;
+        int closestDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            if (ratKingIndex == i)
+                continue;
+
+            MapLocation loc = readLocation(i);
+            if (loc == null)
+                continue;
+
+            int dist = from.distanceSquaredTo(loc);
+            if (dist < closestDist) {
+                closest = loc;
+                closestDist = dist;
+            }
+        }
+
+        return closest;
+    }
+
     static MapLocation[] getRatKings() throws GameActionException {
         MapLocation[] kings = new MapLocation[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
         for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
@@ -92,8 +116,13 @@ public class RatKingManager {
         return false;
     }
 
-    static boolean isMineInArray(MapLocation loc) {
-        return minesInArray.contains(Util.encode10Loc(loc));
+    static boolean isMineInArray(MapLocation loc) throws GameActionException {
+        int encoded = Util.encode10Loc(loc);
+        for (int i = Constants.MINE_INDEX; i < GameConstants.SHARED_ARRAY_SIZE; i++) {
+            int val = Robot.rc.readSharedArray(i);
+            if (val == encoded) return true;
+        }
+        return false;
     }
 
     static void writeMineToArray(int mi) throws GameActionException {

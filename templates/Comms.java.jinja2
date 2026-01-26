@@ -193,23 +193,19 @@ public class Comms {
     }
 
     public static void removePOIs() throws GameActionException {
-        // Purge POI locations that are already in shared array
         if (POIs.size() > 0) {
             StringBuilder keys = POIs.keys;
             int[] toRemove = new int[keys.length()];
             int removeCount = 0;
 
-            // First pass: identify what to remove
             for (int i = 0; i < keys.length(); i++) {
                 int li = keys.charAt(i);
                 MapLocation loc = Util.decode10Int(li);
-                Debug.addIndicatorString("m " + loc + ", in: " + RatKingManager.isMineInArray(loc));
                 if (loc != null && RatKingManager.isMineInArray(loc)) {
                     toRemove[removeCount++] = li;
                 }
             }
 
-            // Second pass: remove them
             for (int i = 0; i < removeCount; i++) {
                 POIs.remove(toRemove[i]);
             }

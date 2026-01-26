@@ -40,7 +40,7 @@ public class BabyRat extends Robot {
         {# tryFormRatKing(); #}
         CarryManager.tryPickup();
         CarryManager.tryThrow();
-        {# TrapManager.placeRatTrap(); #}
+        TrapManager.placeRatTrap();
         AttackManager.attack();
         CheeseManager.tryGrabCheese();
         if (!MicroManager.doMicro())
@@ -112,7 +112,7 @@ public class BabyRat extends Robot {
         }
 
         if (target == null) {
-            {# target = Explore.getEarlySymTarget(); #}
+            target = Explore.getEarlySymTarget();
             if (target != null) {
                 Explore.earlyExploreTarget = target;
             } else {
@@ -140,6 +140,12 @@ public class BabyRat extends Robot {
             }
         }
         Debug.addIndicatorString("POI SIZE: " + Comms.POIs.size());
+
+        for (int i = 0; i < Comms.POIs.keys.length(); i++) {
+            int li = Comms.POIs.keys.charAt(i);
+            MapLocation loc = Util.decode10Int(li);
+            Debug.addIndicatorString("mnr " + loc);
+        }
 
         if (Comms.POIs.size() > 0)
             return true;

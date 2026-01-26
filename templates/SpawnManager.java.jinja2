@@ -43,14 +43,14 @@ public class SpawnManager {
     }
 
     static void spawn() throws GameActionException {
-        {# if (Robot.turnCount < 3) {
+        if (Robot.turnCount < 3) {
             spawnDefense(SymmetryManager.getTarget());
             return;
-        } #}
+        }
 
-        {# if (Robot.rc.getAllCheese() - Robot.rc.getCurrentRatCost() < GameConstants.RAT_KING_CHEESE_CONSUMPTION
-                * CommsArray.livingRatKingCount)
-            return; #}
+        if (Robot.rc.getAllCheese() - Robot.rc.getCurrentRatCost() < GameConstants.RAT_KING_CHEESE_CONSUMPTION
+                * RatKingManager.aliveCount)
+            return;
 
         Direction dir = getBestDir(ratCount);
         if (dir == null)

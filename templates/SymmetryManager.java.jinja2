@@ -116,49 +116,20 @@ public class SymmetryManager {
     {{ getHorizontal(mask='seen_reversed', methodName='getSeenReversedHorizontal') }}
     {{ getHorizontal(mask='mine_reversed', methodName='getMineReversedHorizontal') }}
 
-    {# MapLocation getSymTarget() throws GameActionException {
-        int sym = SymmetryManager.HSYM + SymmetryManager.RSYM + SymmetryManager.VSYM;
-        if (sym > 1 && !seenCenter) {
-            if (MapData.hasSeen(Robot.centerLoc)) seenCenter = true;
-            else return Robot.centerLoc;
-        }
+    static MapLocation getTarget() throws GameActionException {
+        int round = Robot.rc.getRoundNum();
+        boolean isKing = Robot.rc.getType().isRatKingType();
+        MapLocation r = RatKingManager.getClosestVisible(Robot.rc.getLocation());
 
-        int closest = Constants.INF;
-        MapLocation best = null;
-        MapLocation target;
-        if (SymmetryManager.RSYM != 0 && !reachedR) {
-            target = new MapLocation(rc.getMapWidth() - closestRatKing.x - 1, rc.getMapHeight() - closestRatKing.y - 1);
-            if (MapData.hasSeen(target)) reachedR = true;
-            else {
-                int d = rc.getLocation().distanceSquaredTo(target);
-                if (d < closest) {
-                    best = target;
-                    closest = d;
-                }
-            }
-        }
-        if (SymmetryManager.HSYM != 0 && !reachedH) {
-            target = new MapLocation(closestRatKing.x, rc.getMapHeight() - closestRatKing.y - 1);
-            if (MapData.hasSeen(target)) reachedH = true;
-            else {
-                int d = rc.getLocation().distanceSquaredTo(target);
-                if (d < closest) {
-                    best = target;
-                    closest = d;
-                }
-            }
-        }
-        if (SymmetryManager.VSYM != 0 && !reachedV) {
-            target = new MapLocation(rc.getMapWidth() - closestRatKing.x - 1, closestRatKing.y);
-            if (MapData.hasSeen(target)) reachedV = true;
-            else {
-                int d = rc.getLocation().distanceSquaredTo(target);
-                if (d < closest) {
-                    best = target;
-                    closest = d;
-                }
-            }
-        }
-        return best;
-    } #}
+        if ((isKing && Robot.turnCount == 0) || (!isKing && round == 2)) 
+            return new MapLocation(rc.getMapWidth() - r.x - 1, rc.getMapHeight() - r.y - 1);
+
+        if ((isKing && Robot.turnCount == 1) || (!isKing && round == 3))
+            return new MapLocation(rc.getMapWidth() - r.x - 1, r.y);
+
+        if ((isKing && Robot.turnCount == 2) || (!isKing && round == 4))
+            return new MapLocation(r.x, rc.getMapHeight() - r.y - 1);
+
+        return null;
+    }
 }

@@ -14,7 +14,7 @@ public class RatKing extends Robot {
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
         RatKingManager.getMyIndex();
-        {# RatKingMicroManager.init(); #}
+        RatKingMicroManager.init();
         SpawnManager.doDirs();
     }
 
@@ -28,11 +28,8 @@ public class RatKing extends Robot {
         Comms.readSqueaks();
         Comms.writeSym();
 
-        Debug.addIndicatorString("Do i know sym: " + SymmetryManager.isSymmetryKnown());
-
-        {# RatKingMicroManager.computeMicroArray();
+        RatKingMicroManager.computeMicroArray();
         hasMicro = RatKingMicroManager.doMicro();
-        Debug.addIndicatorString("HasMicro: " + hasMicro); #}
 
         {# int sharedArrayCount = CommsArray.getLocationsInSharedArraySize();
         boolean rewritten = CommsArray.isCheeseMinesRewritten();
@@ -45,21 +42,21 @@ public class RatKing extends Robot {
 
     @Override
     public void turn() throws GameActionException {
-        {# MapLocation m = getThreat();
-        if (m != null)
-            SpawnManager.spawnDefense(m); #}
+        MapLocation m = getThreat();
+        if (m != null) SpawnManager.spawnDefense(m);
 
-        {# tryBuild(); #}
+        tryBuild();
         trySpawn();
-        {# AttackManager.attack();
-        {# CheeseManager.tryGrabCheese(); #}
-        {# tryDig();
-        move();
-        tryDig();  #}
+        AttackManager.attack();
+        CheeseManager.tryGrabCheese();
+        tryDig();
+        if (!RatKingMicroManager.doMicro()) move();
+        tryDig();
     }
 
     @Override
     void afterTurn() throws GameActionException {
+        RatKingManager.writeLocation();
         {# flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth()); #}
 {# 
         trySetFormationRallyPoint();
@@ -83,32 +80,29 @@ public class RatKing extends Robot {
         if (turnCount > 1) {
             checkOtherRatKingsForDeath();
         } #}
-
-        // SymmetryManager.checkSym();
     }
 
-    {# void move() throws GameActionException {
-        if (hasMicro || !rc.isMovementReady())
-            return;
+    void move() throws GameActionException {
+        if (!rc.isMovementReady()) return;
         MapLocation target = getTarget();
         Debug.addIndicatorString("Target: " + target);
         BugNav.moveTo(target);
-    } #}
+    }
 
-    {# MapLocation getTarget() throws GameActionException {
-        MapLocation myLoc = rc.getLocation();
-        MapLocation target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+    MapLocation getTarget() throws GameActionException {
+        MapLocation me = rc.getLocation();
+        MapLocation target = MapData.getClosestNonBlacklistedCheeseMine(me);
 
-        MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+        MapLocation closestKing = RatKingManager.getClosestNotMe(me, RatKingManager.ratKingIndex);
 
         if (closestKing != null && target != null) {
-            if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+            if (closestKing.distanceSquaredTo(target) < me.distanceSquaredTo(target)) {
                 MapData.blacklistCheeseMineForExploration(target);
                 target = MapData.getClosestNonBlacklistedCheeseMine(target);
             }
         }
+
         MapLocation cheeseTarget = CheeseManager.findNearestCheese();
-        Debug.addIndicatorString("closeCheeseMine: " + target);
 
         if (cheeseTarget != null) {
             if (target != null && Util.chebyshevDistanceTo(cheeseTarget, target) >= 2) {
@@ -120,49 +114,27 @@ public class RatKing extends Robot {
             target = Robot.centerLoc;
 
         return target;
-    } #}
+    }
 
     void trySpawn() throws GameActionException {
         int globalCheese = rc.getGlobalCheese();
-        {# int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() / 2
-                : MapData.getKnownCheeseMinesCount(); #}
-        // int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
-        // If above 3000 cheese, spawn regardless of limit
         if (globalCheese >= 3000) {
             SpawnManager.spawn();
             return;
         }
 
-        // if (globalCheese < 100)
-        // return;
-
         int maxRats = getMaxRatsForCheese(globalCheese);
 
-        if (estimatedMaxRats > maxRats)
-            return;
+        if (estimatedMaxRats > maxRats) return;
         SpawnManager.spawn();
-
-        // TODO: if we still have action cooldown, then spawn FAILED, and we need to:
-        // - Try spawn on every single spawnable tile
-        // - If that fails, then SURELY blocked by dirt, so clear a dirt (any works,
-        // maybe just closest to center idk)
     }
 
     int getMaxRatsForCheese(int globalCheese) {
-        // if (globalCheese < 50)
-        // return 0;
-        // if (globalCheese < 200)
-        // return 4;
         if (globalCheese < 400)
             return 8;
-        // if (globalCheese < 800)
-        // return 12;
         if (globalCheese < 1400)
             return 16;
-        // if (globalCheese < 2000) // 55.81%
-        // return 20;
-        // 2000-2999: continue pattern with 24
         return 20;
     }
 
@@ -377,7 +349,7 @@ public class RatKing extends Robot {
         return true;
     } #}
 
-    {# void tryDig() throws GameActionException {
+    void tryDig() throws GameActionException {
         MapLocation me = Robot.rc.getLocation();
         Direction dir = me.directionTo(getTarget());
         MapLocation front = me.add(dir);
@@ -398,5 +370,5 @@ public class RatKing extends Robot {
         if (Robot.rc.canRemoveDirt(frontRight)) {
             Robot.rc.removeDirt(frontRight);
         }
-    } #}
+    }
 }
