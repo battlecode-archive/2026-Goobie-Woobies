@@ -273,13 +273,12 @@ public class RatKing extends Robot {
     int evaluateLocationQuality(MapLocation loc) throws GameActionException {
         int score = 0;
         int mineCount = 0;
-        int cheeseCount = 0;
 
         // Count nearby cheese mines within radius ~7
         for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
             MapLocation mine = MapData.knownCheeseMines.locs[i];
             if (mine == null)
-                continue;
+                break;
             int dist = loc.distanceSquaredTo(mine);
             if (dist <= 50) {
                 mineCount++;
@@ -287,17 +286,17 @@ public class RatKing extends Robot {
             }
         }
 
-        // Count visible cheese
-        if (rc.canSenseLocation(loc)) {
-            MapInfo[] infos = rc.senseNearbyMapInfos(loc, 100);
-            for (MapInfo info : infos) {
-                if (info.getCheeseAmount() > 0) {
-                    cheeseCount += info.getCheeseAmount();
-                }
-            }
-        }
+//        // Count visible cheese
+//        if (rc.canSenseLocation(loc)) {
+//            MapInfo[] infos = rc.senseNearbyMapInfos(loc, 100);
+//            for (MapInfo info : infos) {
+//                if (info.getCheeseAmount() > 0) {
+//                    cheeseCount += info.getCheeseAmount();
+//                }
+//            }
+//        }
 
-        score += mineCount * 300 + cheeseCount;
+        score += mineCount * 300;
         return score;
     }
 
@@ -315,7 +314,7 @@ public class RatKing extends Robot {
         for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
             MapLocation mine = MapData.knownCheeseMines.locs[i];
             if (mine == null)
-                continue;
+                break;
 
             if (MapData.hasRatKing(mine, CommsArray.getRatKings()))
                 continue;
@@ -474,7 +473,7 @@ public class RatKing extends Robot {
                 || rc.getGlobalCheese() < 100
                 || estimatedMinRats < 8
                 || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
-                        && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
+                && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
 
             if (CommsArray.readFormationRallyPoint() != null)
                 CommsArray.clearFormationRallyPoint();
@@ -526,10 +525,10 @@ public class RatKing extends Robot {
             } else {
                 return;
             }
-        // Priority 2: Spawn defensively if hurt or under threat
+            // Priority 2: Spawn defensively if hurt or under threat
         } else if (myHealth < Constants.RAT_KING_HURT_HP || underThreat || lastMinuteKing) {
             preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, underThreat);
-        // Priority 3: Spawn at unclaimed cheese mine
+            // Priority 3: Spawn at unclaimed cheese mine
         } else {
             preferredRallyPoint = MapData.getCheeseMineRally(myLoc);
             if (preferredRallyPoint == null) {
@@ -571,8 +570,8 @@ public class RatKing extends Robot {
             }
         }
 
-        Direction[] dirs = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
-                Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST };
+        Direction[] dirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+                Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST};
         for (int dist = 3; dist <= 5; dist++) {
             for (Direction dir : dirs) {
                 MapLocation candidate = ratKingLoc;
