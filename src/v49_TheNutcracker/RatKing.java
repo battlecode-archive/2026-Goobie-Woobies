@@ -11,6 +11,10 @@ public class RatKing extends Robot {
     static int cheeseSpentSpawning = 0;
     static boolean spawnedRatKing = false;
 
+    static MapLocation betterKingLocation = null;
+    static int turnsTargetingBetterLocation = 0;
+    static int lastDistanceToBetterLocation = Integer.MAX_VALUE;
+
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
         RatKingMicroManager.init();
@@ -47,10 +51,54 @@ public class RatKing extends Robot {
             cheeseMineInfo += " (" + (sharedArrayCount * 2) + ")";
         }
         Debug.addIndicatorString(cheeseMineInfo);
+
+        updateBetterKingLocation();
+    }
+
+    void updateBetterKingLocation() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+
+        if (rc.getGlobalCheese() > 500) {
+            MapLocation newBetterLoc = findBetterKingLocation();
+
+            if (newBetterLoc != null) {
+                // New better location found or location changed
+                if (betterKingLocation == null || !betterKingLocation.equals(newBetterLoc)) {
+                    betterKingLocation = newBetterLoc;
+                    turnsTargetingBetterLocation = 0;
+                    lastDistanceToBetterLocation = myLoc.distanceSquaredTo(betterKingLocation);
+                } else {
+                    // Same target - check if making progress (require 10+ distance improvement)
+                    int currentDist = myLoc.distanceSquaredTo(betterKingLocation);
+
+                    if (currentDist < lastDistanceToBetterLocation - 10) {
+                        turnsTargetingBetterLocation = 0;
+                        lastDistanceToBetterLocation = currentDist;
+                    } else {
+                        turnsTargetingBetterLocation++;
+                    }
+                }
+
+                Debug.addIndicatorString("BetterLoc: " + betterKingLocation + " stuck:" + turnsTargetingBetterLocation);
+            } else {
+                betterKingLocation = null;
+                turnsTargetingBetterLocation = 0;
+                lastDistanceToBetterLocation = Integer.MAX_VALUE;
+            }
+        } else {
+            betterKingLocation = null;
+            turnsTargetingBetterLocation = 0;
+            lastDistanceToBetterLocation = Integer.MAX_VALUE;
+        }
     }
 
     @Override
     public void turn() throws GameActionException {
+        if (shouldDisintegrate()) {
+            rc.disintegrate();
+            return;
+        }
+
         MapLocation m = getThreat();
         if (m != null)
             SpawnManager.spawnDefense(m);
@@ -106,28 +154,35 @@ public class RatKing extends Robot {
         int ratKingsAlive = CommsArray.livingRatKingCount;
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
 
-        MapLocation target;
-        if (ballin) {
-            int mapSize = Robot.W * Robot.H;
-            int minDistThreshold = mapSize / 20;
+        MapLocation target = null;
 
-            target = MapData.getCheeseMineClosestToCenter();
-            MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+        if (betterKingLocation != null && myLoc.distanceSquaredTo(betterKingLocation) > 25) {
+            target = betterKingLocation;
+        }
 
-            if (closestKing != null && target != null && target.distanceSquaredTo(closestKing) < minDistThreshold) {
-                MapData.blacklistCheeseMineForExploration(target);
+        if (target == null) {
+            if (ballin) {
+                int mapSize = Robot.W * Robot.H;
+                int minDistThreshold = mapSize / 20;
+
                 target = MapData.getCheeseMineClosestToCenter();
-                if (target != null && target.distanceSquaredTo(closestKing) < minDistThreshold) {
-                    target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
-                }
-            }
-        } else {
-            target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
-            MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
-            if (closestKing != null && target != null) {
-                if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+                MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+
+                if (closestKing != null && target != null && target.distanceSquaredTo(closestKing) < minDistThreshold) {
                     MapData.blacklistCheeseMineForExploration(target);
-                    target = MapData.getClosestNonBlacklistedCheeseMine(target);
+                    target = MapData.getCheeseMineClosestToCenter();
+                    if (target != null && target.distanceSquaredTo(closestKing) < minDistThreshold) {
+                        target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+                    }
+                }
+            } else {
+                target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+                MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+                if (closestKing != null && target != null) {
+                    if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+                        MapData.blacklistCheeseMineForExploration(target);
+                        target = MapData.getClosestNonBlacklistedCheeseMine(target);
+                    }
                 }
             }
         }
@@ -145,6 +200,133 @@ public class RatKing extends Robot {
             target = Robot.centerLoc;
 
         return target;
+    }
+
+    boolean shouldDisintegrate() throws GameActionException {
+        // Safety: always keep at least 1 king alive
+        if (CommsArray.livingRatKingCount <= 1) {
+            Debug.addIndicatorString("Disint: Safe (only 1 king)");
+            return false;
+        }
+
+        // Only disintegrate when cheese is scarce and we have redundant kings
+        int globalCheese = rc.getGlobalCheese();
+        if (globalCheese >= 500 || CommsArray.livingRatKingCount <= 2) {
+            Debug.addIndicatorString("Disint: Safe (cheese=" + globalCheese + " kings=" + CommsArray.livingRatKingCount + ")");
+            return false;
+        }
+
+        // Only weak kings should disintegrate
+        int myHealth = rc.getHealth();
+        if (myHealth >= 300) {
+            Debug.addIndicatorString("Disint: Safe (health=" + myHealth + ")");
+            return false;
+        }
+
+        // Find the weakest king (use index as tiebreaker)
+        StringBuilder kingsInfo = new StringBuilder("Kings: ");
+        int lowestHealth = Integer.MAX_VALUE;
+        int lowestHealthIndex = -1;
+        for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+            MapLocation kingLoc = CommsArray.readRatKingLoc(i);
+            if (kingLoc == null)
+                continue;
+            int health = CommsArray.readRatKingHealth(i);
+            kingsInfo.append("[").append(i).append(":H").append(health).append("] ");
+            if (health < lowestHealth || (health == lowestHealth && i > lowestHealthIndex)) {
+                lowestHealth = health;
+                lowestHealthIndex = i;
+            }
+        }
+        kingsInfo.append("Lowest:").append(lowestHealthIndex).append(" Me:").append(CommsArray.ratKingIndex);
+        Debug.addIndicatorString(kingsInfo.toString());
+
+        if (lowestHealthIndex != CommsArray.ratKingIndex) {
+            Debug.addIndicatorString("Disint: Safe (not lowest)");
+            return false;
+        }
+
+        // Additional condition: stuck and clustered with another king
+        if (BugNav.stuckTurns >= 20 && turnCount > 100) {
+            MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(rc.getLocation(), CommsArray.ratKingIndex);
+            if (closestKing != null) {
+                int mapSize = Robot.W * Robot.H;
+                int tooCloseThreshold = mapSize / 50;
+                if (rc.getLocation().distanceSquaredTo(closestKing) < tooCloseThreshold) {
+                    Debug.addIndicatorString("DISINTEGRATING: Stuck " + BugNav.stuckTurns + " turns, too close to king");
+                    return true;
+                }
+            }
+        }
+
+        Debug.addIndicatorString("DISINTEGRATING: Lowest health (" + myHealth + "), cheese=" + globalCheese);
+        return true;
+    }
+
+    int evaluateLocationQuality(MapLocation loc) throws GameActionException {
+        int score = 0;
+        int mineCount = 0;
+        int cheeseCount = 0;
+
+        // Count nearby cheese mines within radius ~7
+        for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
+            MapLocation mine = MapData.knownCheeseMines.locs[i];
+            if (mine == null)
+                continue;
+            int dist = loc.distanceSquaredTo(mine);
+            if (dist <= 50) {
+                mineCount++;
+                score += 200 - dist / 2;
+            }
+        }
+
+        // Count visible cheese
+        if (rc.canSenseLocation(loc)) {
+            MapInfo[] infos = rc.senseNearbyMapInfos(loc, 100);
+            for (MapInfo info : infos) {
+                if (info.getCheeseAmount() > 0) {
+                    cheeseCount += info.getCheeseAmount();
+                }
+            }
+        }
+
+        score += mineCount * 300 + cheeseCount;
+        return score;
+    }
+
+    MapLocation findBetterKingLocation() throws GameActionException {
+        MapLocation myLoc = rc.getLocation();
+        int currentScore = evaluateLocationQuality(myLoc);
+        MapLocation bestLoc = null;
+        int bestScore = currentScore;
+
+        // Require significant improvement: 10+ tiles away, 300+ score improvement
+        int minDistance = 100;
+        int minImprovement = 300;
+
+        // Check all known cheese mines for better location
+        for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
+            MapLocation mine = MapData.knownCheeseMines.locs[i];
+            if (mine == null)
+                continue;
+
+            if (MapData.hasRatKing(mine, CommsArray.getRatKings()))
+                continue;
+
+            int score = evaluateLocationQuality(mine);
+            if (score > bestScore + minImprovement) {
+                int dist = myLoc.distanceSquaredTo(mine);
+                if (dist > minDistance && dist < 1600) {
+                    bestScore = score;
+                    bestLoc = mine;
+                }
+            }
+        }
+
+        // indicate best loc and its score, include location
+        Debug.addIndicatorString("BetterLocEval: " + bestLoc + " with score: " + bestScore);
+
+        return bestLoc;
     }
 
     void trySpawn() throws GameActionException {
@@ -231,19 +413,19 @@ public class RatKing extends Robot {
             int previousAlive = otherRatKingPreviousAlive[i];
 
             if (previousAlive == -1) {
-                // First time seeing this rat king
                 otherRatKingPreviousAlive[i] = currentAliveInt;
                 otherRatKingTurnsWithoutFlip[i] = 0;
+                ++CommsArray.livingRatKingCount;
             } else if (currentAliveInt == previousAlive) {
                 otherRatKingTurnsWithoutFlip[i]++;
                 if (otherRatKingTurnsWithoutFlip[i] >= 2 && Robot.turnCount > 1) {
-                    // Bro is cooked
                     CommsArray.clearRatKingSlot(i);
                     otherRatKingPreviousAlive[i] = -1;
                     otherRatKingTurnsWithoutFlip[i] = 0;
+                } else {
+                    ++CommsArray.livingRatKingCount;
                 }
             } else {
-                // Bit flipped, rat king is alive
                 otherRatKingPreviousAlive[i] = currentAliveInt;
                 otherRatKingTurnsWithoutFlip[i] = 0;
                 ++CommsArray.livingRatKingCount;
@@ -278,6 +460,9 @@ public class RatKing extends Robot {
 
     void trySetFormationRallyPoint() throws GameActionException {
         int ratKingsAlive = CommsArray.livingRatKingCount;
+        Debug.addIndicatorString("ratKingsAlive: " + ratKingsAlive);
+
+        // Don't spawn if we already have max kings or insufficient resources
         if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS
                 || rc.getGlobalCheese() < 100
                 || estimatedMinRats < 8
@@ -289,7 +474,9 @@ public class RatKing extends Robot {
             return;
         }
 
+        // Clear rally if a king has already formed there
         MapLocation currentRally = CommsArray.readFormationRallyPoint();
+        Debug.addIndicatorString("currentRally: " + currentRally);
         if (currentRally != null) {
             if (rc.canSenseRobotAtLocation(currentRally)
                     && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
@@ -303,24 +490,48 @@ public class RatKing extends Robot {
         boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
         boolean lastMinuteKing = ratKingsAlive < 2 && rc.getRoundNum() > 1900;
 
+        // Check if king is stuck trying to reach a better location
+        Debug.addIndicatorString("betterKingLocation: " + betterKingLocation + " turnsTargeting: " + turnsTargetingBetterLocation + "ratKingsAlive: " + ratKingsAlive);
+        boolean stuckTryingToReachBetterLocation = betterKingLocation != null
+                && turnsTargetingBetterLocation >= 15
+                && rc.getGlobalCheese() > 800
+                && ratKingsAlive < 2;
+
+        Debug.addIndicatorString("Stuck:" + stuckTryingToReachBetterLocation + " BL:" + betterKingLocation + " T:" + turnsTargetingBetterLocation);
+
+        // Only spawn if one of these conditions is met
         if (!(myHealth < Constants.RAT_KING_HURT_HP && !spawnedRatKing) && !ballin
-                && !lastMinuteKing)
+                && !lastMinuteKing && !stuckTryingToReachBetterLocation)
             return;
 
         MapLocation myLoc = rc.getLocation();
         RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(visionRadiusSquared, opponent);
         boolean underThreat = nearbyEnemies.length > 3;
 
-        MapLocation preferredRallyPoint;
+        MapLocation preferredRallyPoint = null;
 
-        if (myHealth < Constants.RAT_KING_HURT_HP || underThreat || lastMinuteKing) {
+        // Priority 1: Spawn at better location if stuck trying to reach it
+        if (stuckTryingToReachBetterLocation && !underThreat) {
+            MapLocation existingRally = CommsArray.readFormationRallyPoint();
+            if (existingRally == null || !existingRally.equals(betterKingLocation)) {
+                preferredRallyPoint = betterKingLocation;
+                Debug.println("SPAWNING AT BETTER LOCATION: " + betterKingLocation);
+            } else {
+                return;
+            }
+        // Priority 2: Spawn defensively if hurt or under threat
+        } else if (myHealth < Constants.RAT_KING_HURT_HP || underThreat || lastMinuteKing) {
             preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, underThreat);
+        // Priority 3: Spawn at unclaimed cheese mine
         } else {
             preferredRallyPoint = MapData.getCheeseMineRally(myLoc);
             if (preferredRallyPoint == null) {
                 preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, false);
             }
         }
+
+        if (preferredRallyPoint == null)
+            return;
 
         RatKing.spawnedRatKing = true;
         CommsArray.writeFormationRallyPoint(preferredRallyPoint);
@@ -329,7 +540,6 @@ public class RatKing extends Robot {
     MapLocation findRatKingFormationSpot(MapLocation ratKingLoc, RobotInfo[] enemies, boolean underThreat) {
         Direction preferredDir = null;
 
-        // If under threat, prefer direction away from enemies
         if (underThreat && enemies.length > 0) {
             int avgX = 0, avgY = 0;
             for (RobotInfo enemy : enemies) {
