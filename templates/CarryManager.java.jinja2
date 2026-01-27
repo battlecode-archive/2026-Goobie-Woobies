@@ -137,9 +137,6 @@ public class CarryManager {
         ratKing = null;
 
         int minDist = Constants.INF;
-        // RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared,
-        // Robot.opponent);
-
         for (RobotInfo r : robots) {
             MapLocation loc = r.getLocation();
             if (r.getType().isRatKingType()) {
@@ -172,9 +169,9 @@ public class CarryManager {
     }
 
     static MapLocation findWall(MapLocation me) throws GameActionException {
-        {# MapLocation wall = MapData.getClosestWall(me);
+        MapLocation wall = MapData.getClosestWall(me);
         if (wall != null)
-            return wall; #}
+            return wall;
 
         int minDist = Constants.INF;
         MapLocation cWall = null;

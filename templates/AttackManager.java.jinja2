@@ -62,9 +62,9 @@ public class AttackManager {
         if (Robot.rc.canTurn())
             Robot.rc.turn(Robot.rc.getLocation().directionTo(targetLoc));
 
-        {# if (!target.getType().isCatType() && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
+        if (!target.getType().isCatType() && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
                 && TrapManager.fuzzyPlaceRatTrap(targetLoc))
-            return; #}
+            return;
 
         int enemyHP = target.getHealth();
 
@@ -80,7 +80,7 @@ public class AttackManager {
             }
         }
 
-        {# if (!target.getType().isCatType()
+        if (!target.getType().isCatType()
                 && Robot.rc.getAllCheese() >= Constants.USE_CHEESE_FOR_TRAPS_THRESHOLD
                 && TrapManager.fuzzyPlaceRatTrap(targetLoc)) {
             return;
@@ -88,7 +88,7 @@ public class AttackManager {
 
         if (target.getType().isCatType() && TrapManager.fuzzyPlaceCatTrap(targetLoc)) {
             return;
-        } #}
+        }
 
         if (cheeseToSpend > 0) {
             Robot.rc.attack(targetLoc, cheeseToSpend);

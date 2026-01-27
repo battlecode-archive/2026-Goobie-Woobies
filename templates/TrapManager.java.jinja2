@@ -52,7 +52,7 @@ public class TrapManager {
         return B;
     }
 
-    public static boolean fuzzyPlaceCatTrap(MapLocation loc) throws GameActionException {
+    static boolean fuzzyPlaceCatTrap(MapLocation loc) throws GameActionException {
         if (Robot.rc.isCooperation() && Robot.rc.isActionReady()) {
             MapLocation tryLoc;
             for (Direction dir : directions) {
@@ -65,4 +65,19 @@ public class TrapManager {
         }
         return false;
     }
+
+    static boolean fuzzyPlaceRatTrap(MapLocation loc) throws GameActionException {
+        if (Robot.rc.isActionReady()) {
+            MapLocation tryLoc;
+            for (Direction dir : directions) {
+                tryLoc = loc.add(dir);
+                if (Robot.rc.canPlaceRatTrap(tryLoc)) {
+                    Robot.rc.placeRatTrap(tryLoc);
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
 }

@@ -175,6 +175,8 @@ class MapData {
         long lastSquare = (1L << (rc.getMapWidth() - 1));
         MapInfo infos[] = rc.senseNearbyMapInfos(Robot.visionRadiusSquared);
         for (int i = infos.length; --i >= 0; ) {
+            if (infos[i].getTrap() == TrapType.RAT_TRAP && Robot.rc.getType().isBabyRatType())
+                MicroManager.updateTrap(infos[i].getMapLocation());
             if (!infos[i].hasCheeseMine()) continue;
             MapLocation mine = infos[i].getMapLocation();
             int m = Util.encode10Loc(mine);
@@ -287,7 +289,6 @@ class MapData {
     {{ dump(type='Positive') }}
     {{ dump(type='Negative') }}
     
-    {# This is faster, but massive. #}
     {% if not prod %}
     {% set LIMIT = 6 %}
     static void display() throws GameActionException {
@@ -335,12 +336,6 @@ class MapData {
             MapLocation mineLoc = mines.locs[i];
             if (mineLoc == null)
                 continue;
-
-            {# if (!hasMine(mineLoc)) {
-                Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
-                MapData.addCheeseMineToCache(mineLoc);
-                continue;
-            } #}
 
             Integer blacklistUntilRound = blacklistedMines.get(mineLoc);
             if (blacklistUntilRound != null) {
@@ -397,5 +392,39 @@ class MapData {
         blacklistedMines.put(loc, blacklistUntilRound);
     }
 
+    static MapLocation getClosestWall(MapLocation c) throws GameActionException {
+        int x = c.x;
+        int y = c.y;
+        MapLocation best = null;
+        int bestDist = Constants.INF;
 
+        {% set MAX_D = 3 %}
+
+        {% for d in range(1, MAX_D + 1) %}
+        {% for dx in range(-d, d + 1) %}
+            {% set dy1 = -(d - (dx if dx >= 0 else -dx)) %}
+            {% set dy2 =  (d - (dx if dx >= 0 else -dx)) %}
+            if (x + {{ dx }} >= 0 && x + {{ dx }} < Robot.W && y + {{ dy1 }} >= 0 && y + {{ dy1 }} < Robot.H) {
+                if (isWall(x + {{ dx }}, y + {{ dy1 }}) || isDirt(x + {{ dx }}, y + {{ dy1 }})) {
+                    if ({{ d }} < bestDist) {
+                        best = new MapLocation(x + {{ dx }}, y + {{ dy1 }});
+                        bestDist = {{ d }};
+                    }
+                }
+            }
+            {% if dy1 != dy2 %}
+            if (x + {{ dx }} >= 0 && x + {{ dx }} < Robot.W && y + {{ dy2 }} >= 0 && y + {{ dy2 }} < Robot.H) {
+                if (isWall(x + {{ dx }}, y + {{ dy2 }}) || isDirt(x + {{ dx }}, y + {{ dy2 }})) {
+                    if ({{ d }} < bestDist) {
+                        best = new MapLocation(x + {{ dx }}, y + {{ dy2 }});
+                        bestDist = {{ d }};
+                    }
+                }
+            }
+            {% endif %}
+        {% endfor %}
+        {% endfor %}
+
+        return best;
+    }
 }

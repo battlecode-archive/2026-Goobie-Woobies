@@ -28,14 +28,6 @@ public class RatKing extends Robot {
 
         RatKingMicroManager.computeMicroArray();
         hasMicro = RatKingMicroManager.doMicro();
-
-        {# int sharedArrayCount = CommsArray.getLocationsInSharedArraySize();
-        boolean rewritten = CommsArray.isCheeseMinesRewritten();
-        String cheeseMineInfo = "CM: " + sharedArrayCount;
-        if (rewritten) {
-            cheeseMineInfo += " (" + (sharedArrayCount * 2) + ")";
-        }
-        Debug.addIndicatorString(cheeseMineInfo); #}
     }
 
     @Override
