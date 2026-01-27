@@ -17,41 +17,109 @@ public class BabyRat extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         Debug.startBytecodeCheck();
+        int start = Clock.getBytecodeNum();
+        Debug.printBytecode("before beforeTurn: " + start, Debug.CHECK_BYTECODE_ID);
+
         BugNav.allowedToTurnForFun = true;
+        int afterBugNav = Clock.getBytecodeNum();
+        Debug.printBytecode("after BugNav setup: " + (afterBugNav - start), Debug.CHECK_BYTECODE_ID);
+
         closestRatKing = RatKingManager.getClosest(rc.getLocation());
+        int afterClosest = Clock.getBytecodeNum();
+        Debug.printBytecode("after getClosestRatKing: " + (afterClosest - afterBugNav), Debug.CHECK_BYTECODE_ID);
 
         Comms.updateSym();
+        int afterUpdateSym = Clock.getBytecodeNum();
+        Debug.printBytecode("after Comms.updateSym: " + (afterUpdateSym - afterClosest), Debug.CHECK_BYTECODE_ID);
+
         Comms.removePOIs();
+        int afterRemovePOIs = Clock.getBytecodeNum();
+        Debug.printBytecode("after Comms.removePOIs: " + (afterRemovePOIs - afterUpdateSym), Debug.CHECK_BYTECODE_ID);
+
         Comms.readSqueaks();
+        int afterReadSqueaks = Clock.getBytecodeNum();
+        Debug.printBytecode("after Comms.readSqueaks: " + (afterReadSqueaks - afterRemovePOIs), Debug.CHECK_BYTECODE_ID);
 
         MovementManager.update();
+        int afterMovement = Clock.getBytecodeNum();
+        Debug.printBytecode("after MovementManager.update: " + (afterMovement - afterReadSqueaks), Debug.CHECK_BYTECODE_ID);
+
         updateHelpTarget();
+        int afterHelpTarget = Clock.getBytecodeNum();
+        Debug.printBytecode("after updateHelpTarget: " + (afterHelpTarget - afterMovement), Debug.CHECK_BYTECODE_ID);
 
         Explore.updateExploreTarget();
+        int afterExploreTarget = Clock.getBytecodeNum();
+        Debug.printBytecode("after Explore.updateExploreTarget: " + (afterExploreTarget - afterHelpTarget), Debug.CHECK_BYTECODE_ID);
+
         Explore.updateClosestMineTarget();
+        int afterMineTarget = Clock.getBytecodeNum();
+        Debug.printBytecode("after Explore.updateClosestMineTarget: " + (afterMineTarget - afterExploreTarget), Debug.CHECK_BYTECODE_ID);
 
         MicroManager.computeMicroArray();
+        int afterComputeMicro = Clock.getBytecodeNum();
+        Debug.printBytecode("after MicroManager.computeMicroArray: " + (afterComputeMicro - afterMineTarget), Debug.CHECK_BYTECODE_ID);
+
         MapData.load();
-        {# MapData.display(); #}
+        int afterMapLoad = Clock.getBytecodeNum();
+        Debug.printBytecode("after MapData.load: " + (afterMapLoad - afterComputeMicro), Debug.CHECK_BYTECODE_ID);
+
+        // MapData.display(); // optional, can be expensive
         SymmetryManager.run();
-        {# checkSpawnRatKingAlive(); #}
+        int afterSymmetry = Clock.getBytecodeNum();
+        Debug.printBytecode("after SymmetryManager.run: " + (afterSymmetry - afterMapLoad), Debug.CHECK_BYTECODE_ID);
+
+        int end = Clock.getBytecodeNum();
+        Debug.printBytecode("end beforeTurn: " + end + "; total used: " + (end - start), Debug.CHECK_BYTECODE_ID);
     }
+
 
     @Override
     void turn() throws GameActionException {
+        int start = Clock.getBytecodeNum();
+        Debug.printBytecode("start turn: " + start, Debug.CHECK_BYTECODE_ID);
+
         tryFormRatKing();
+        Debug.printBytecode("after tryFormRatKing: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         CarryManager.tryPickup();
+        Debug.printBytecode("after CarryManager.tryPickup: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         CarryManager.tryThrow();
+        Debug.printBytecode("after CarryManager.tryThrow: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         TrapManager.placeRatTrap();
-        {# AttackManager.attack(); #}
+        Debug.printBytecode("after TrapManager.placeRatTrap: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
+        AttackManager.attack();
+        Debug.printBytecode("after AttackManager.attack: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         CheeseManager.tryGrabCheese();
-        if (!MicroManager.doMicro())
+        Debug.printBytecode("after CheeseManager.tryGrabCheese: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
+        if (!MicroManager.doMicro()) {
+            Debug.printBytecode("before move: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
             move();
+            Debug.printBytecode("after move: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+        }
+
         CheeseManager.tryGrabCheese();
+        Debug.printBytecode("after second CheeseManager.tryGrabCheese: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         CheeseManager.tryTransfer();
+        Debug.printBytecode("after CheeseManager.tryTransfer: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         CarryManager.tryPickup();
+        Debug.printBytecode("after second CarryManager.tryPickup: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
         CarryManager.tryThrow();
-        {# AttackManager.attack(); #}
+        Debug.printBytecode("after second CarryManager.tryThrow: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
+        AttackManager.attack();
+        Debug.printBytecode("after second AttackManager.attack: " + (Clock.getBytecodeNum() - start), Debug.CHECK_BYTECODE_ID);
+
+        int end = Clock.getBytecodeNum();
+        Debug.printBytecode("end turn: " + end + "; total used: " + (end - start), Debug.CHECK_BYTECODE_ID);
     }
 
     @Override
@@ -103,9 +171,9 @@ public class BabyRat extends Robot {
             return r.location;
         }
 
-        {# if (helpTarget != null) {
+        if (helpTarget != null) {
             return helpTarget;
-        } #}
+        }
 
         if (target == null) {
             target = CheeseManager.findNearestCheese();
@@ -141,12 +209,10 @@ public class BabyRat extends Robot {
                 return true;
             }
         }
-        Debug.addIndicatorString("POI SIZE: " + Comms.POIs.size());
 
         for (int i = 0; i < Comms.POIs.keys.length(); i++) {
             int li = Comms.POIs.keys.charAt(i);
             MapLocation loc = Util.decode10Int(li);
-            Debug.addIndicatorString("mnr " + loc);
         }
 
         if (Comms.POIs.size() > 0)
@@ -257,26 +323,6 @@ public class BabyRat extends Robot {
         helpTarget = null;
     }
 
-    {# private void checkSpawnRatKingAlive() throws GameActionException {
-        if (spawnerRatKingIndex == null)
-            return;
-
-        MapLocation ratKingLoc = CommsArray.readRatKingLoc(spawnerRatKingIndex);
-        if (ratKingLoc == null) {
-            // Spawn rat king is dead, find closest
-            if (closestRatKing != null) {
-                for (int i = 0; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
-                    MapLocation otherRatKingLoc = CommsArray.readRatKingLoc(i);
-                    if (otherRatKingLoc != null && otherRatKingLoc.equals(closestRatKing)) {
-                        spawnerRatKingIndex = i;
-                        Debug.addIndicatorString("switched to rk: " + spawnerRatKingIndex);
-                        return;
-                    }
-                }
-            }
-        }
-    } #}
-
     MapLocation getFormationTarget() throws GameActionException {
         if (rc.getRoundNum() < 10) return null;
 
@@ -354,8 +400,6 @@ public class BabyRat extends Robot {
 
         return blockedTiles > 2;
     }
-
-
 
     MapLocation findNearbyValidFormationSpot(MapLocation blockedCenter) throws GameActionException {
 

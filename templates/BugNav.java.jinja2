@@ -182,23 +182,23 @@ public class BugNav {
             return -9999;
 
         int score = 0;
-        {# if (MapData.isDirt(loc))
-            score -= 20; #}
+        if (MapData.isDirt(loc))
+            score -= 20;
 
         return score;
     }
 
     static boolean reachableFrom(MapLocation loc, MapLocation target) throws GameActionException {
-        {# if (!MapData.isPassable(target))
-            return false; #}
+        if (MapData.isWall(target))
+            return false;
 
         MapLocation checkLoc = loc;
         int i = 8;
         while (--i >= 0) {
             if (!Robot.rc.onTheMap(checkLoc)) return false;
-            {# if (!Robot.rc.onTheMap(checkLoc) || !MapData.isPassable(checkLoc)) {
+            if (!Robot.rc.onTheMap(checkLoc) || MapData.isWall(checkLoc)) {
                 return false;
-            } #}
+            }
             checkLoc = checkLoc.add(checkLoc.directionTo(target));
         }
         return true;
