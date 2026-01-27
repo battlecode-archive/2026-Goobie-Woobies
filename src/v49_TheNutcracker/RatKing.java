@@ -103,14 +103,32 @@ public class RatKing extends Robot {
 
     MapLocation getTarget() throws GameActionException {
         MapLocation myLoc = rc.getLocation();
-        MapLocation target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+        int ratKingsAlive = CommsArray.livingRatKingCount;
+        boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
 
-        MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+        MapLocation target;
+        if (ballin) {
+            int mapSize = Robot.W * Robot.H;
+            int minDistThreshold = mapSize / 20;
 
-        if (closestKing != null && target != null) {
-            if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+            target = MapData.getCheeseMineClosestToCenter();
+            MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+
+            if (closestKing != null && target != null && target.distanceSquaredTo(closestKing) < minDistThreshold) {
                 MapData.blacklistCheeseMineForExploration(target);
-                target = MapData.getClosestNonBlacklistedCheeseMine(target);
+                target = MapData.getCheeseMineClosestToCenter();
+                if (target != null && target.distanceSquaredTo(closestKing) < minDistThreshold) {
+                    target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+                }
+            }
+        } else {
+            target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+            MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
+            if (closestKing != null && target != null) {
+                if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
+                    MapData.blacklistCheeseMineForExploration(target);
+                    target = MapData.getClosestNonBlacklistedCheeseMine(target);
+                }
             }
         }
 

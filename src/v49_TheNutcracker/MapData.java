@@ -290,6 +290,32 @@ public class MapData {
         return closest;
     }
 
+    public static MapLocation getCheeseMineClosestToCenter() {
+        if (knownCheeseMines.size == 0)
+            return null;
+
+        if (knownCheeseMinesNeedsUpdate) {
+            knownCheeseMines.updateIterable();
+            knownCheeseMinesNeedsUpdate = false;
+        }
+
+        MapLocation closest = null;
+        int minDist = Integer.MAX_VALUE;
+
+        for (int i = 0; i < knownCheeseMines.size; i++) {
+            MapLocation mineLoc = knownCheeseMines.locs[i];
+            if (mineLoc == null || !hasCheeseMine(mineLoc))
+                continue;
+
+            int dist = Util.chebyshevDistanceTo(Robot.centerLoc, mineLoc);
+            if (dist < minDist) {
+                minDist = dist;
+                closest = mineLoc;
+            }
+        }
+
+        return closest;
+    }
 
     public static void blacklistCheeseMineForExploration(MapLocation loc) throws GameActionException {
         int baseCooldown = Constants.CHEESE_MINE_BLACKLIST_COOLDOWN;
