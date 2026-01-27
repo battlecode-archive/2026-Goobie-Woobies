@@ -14,6 +14,7 @@ public class RatKing extends Robot {
     static MapLocation betterKingLocation = null;
     static int turnsTargetingBetterLocation = 0;
     static int lastDistanceToBetterLocation = Integer.MAX_VALUE;
+    static int lastBetterLocationEvalTurn = -100;
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
@@ -59,31 +60,37 @@ public class RatKing extends Robot {
         MapLocation myLoc = rc.getLocation();
 
         if (rc.getGlobalCheese() > 500) {
-            MapLocation newBetterLoc = findBetterKingLocation();
+            // Only recalculate every 20 turns to save bytecode
+            if (turnCount - lastBetterLocationEvalTurn >= 20) {
+                MapLocation newBetterLoc = findBetterKingLocation();
+                lastBetterLocationEvalTurn = turnCount;
 
-            if (newBetterLoc != null) {
-                // New better location found or location changed
-                if (betterKingLocation == null || !betterKingLocation.equals(newBetterLoc)) {
-                    betterKingLocation = newBetterLoc;
-                    turnsTargetingBetterLocation = 0;
-                    lastDistanceToBetterLocation = myLoc.distanceSquaredTo(betterKingLocation);
-                } else {
-                    // Same target - check if making progress (require 10+ distance improvement)
-                    int currentDist = myLoc.distanceSquaredTo(betterKingLocation);
-
-                    if (currentDist < lastDistanceToBetterLocation - 10) {
+                if (newBetterLoc != null) {
+                    // New better location found or location changed
+                    if (betterKingLocation == null || !betterKingLocation.equals(newBetterLoc)) {
+                        betterKingLocation = newBetterLoc;
                         turnsTargetingBetterLocation = 0;
-                        lastDistanceToBetterLocation = currentDist;
-                    } else {
-                        turnsTargetingBetterLocation++;
+                        lastDistanceToBetterLocation = myLoc.distanceSquaredTo(betterKingLocation);
                     }
+                } else {
+                    betterKingLocation = null;
+                    turnsTargetingBetterLocation = 0;
+                    lastDistanceToBetterLocation = Integer.MAX_VALUE;
+                }
+            }
+
+            // Update progress tracking every turn
+            if (betterKingLocation != null) {
+                int currentDist = myLoc.distanceSquaredTo(betterKingLocation);
+
+                if (currentDist < lastDistanceToBetterLocation - 10) {
+                    turnsTargetingBetterLocation = 0;
+                    lastDistanceToBetterLocation = currentDist;
+                } else {
+                    turnsTargetingBetterLocation++;
                 }
 
                 Debug.addIndicatorString("BetterLoc: " + betterKingLocation + " stuck:" + turnsTargetingBetterLocation);
-            } else {
-                betterKingLocation = null;
-                turnsTargetingBetterLocation = 0;
-                lastDistanceToBetterLocation = Integer.MAX_VALUE;
             }
         } else {
             betterKingLocation = null;
