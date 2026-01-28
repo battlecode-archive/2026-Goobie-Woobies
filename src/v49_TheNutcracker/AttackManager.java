@@ -4,6 +4,10 @@ import battlecode.common.*;
 
 public class AttackManager {
     static void attack() throws GameActionException {
+        attack(true);
+    }
+
+    static void attack(boolean attackEnemyTeam) throws GameActionException {
         if (!Robot.rc.isActionReady())
             return;
 
@@ -19,6 +23,10 @@ public class AttackManager {
 
         for (RobotInfo r : robots) {
             if (r.getTeam() == Robot.team)
+                continue;
+
+            // Skip enemy rats if we shouldn't attack enemy team
+            if (!attackEnemyTeam && !r.getType().isCatType())
                 continue;
 
             if (r.getType().isRatKingType()) {

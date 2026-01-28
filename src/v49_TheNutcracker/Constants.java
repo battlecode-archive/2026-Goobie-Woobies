@@ -27,4 +27,7 @@ public class Constants {
     public final static int USE_CHEESE_FOR_TRAPS_THRESHOLD = 2000;
 
     public final static int MAX_SYMMETRY_QUEUE_SIZE = 50;
+
+    // After this round in cooperative mode, focus on exploration/cats instead of attacking enemies
+    public final static int COOPERATIVE_MODE_EXPLORATION_ROUND = 500;
 }

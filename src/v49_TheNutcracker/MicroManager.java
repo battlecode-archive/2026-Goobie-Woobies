@@ -22,6 +22,10 @@ public class MicroManager {
     }
 
     static boolean doMicro() throws GameActionException {
+        return doMicro(true);
+    }
+
+    static boolean doMicro(boolean attackEnemyTeam) throws GameActionException {
         boolean canMove = rc.isMovementReady();
         boolean canTurn = rc.canTurn();
 
@@ -31,6 +35,19 @@ public class MicroManager {
         RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent);
         if (nearbyEnemies.length == 0 && CommsSqueak.enemies.size == 0)
             return false;
+
+        // Filter out enemy rats if we shouldn't attack enemy team
+        if (!attackEnemyTeam) {
+            int catCount = 0;
+            for (RobotInfo enemy : nearbyEnemies) {
+                if (enemy.getType() == UnitType.CAT) {
+                    catCount++;
+                }
+            }
+            // Only do micro if there are cats to deal with
+            if (catCount == 0)
+                return false;
+        }
 
         isCarrying = rc.getCarrying() != null;
         canAct = rc.isActionReady();

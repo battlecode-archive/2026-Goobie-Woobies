@@ -53,19 +53,25 @@ public class BabyRat extends Robot {
 
     @Override
     void turn() throws GameActionException {
+        // In late cooperative mode, don't attack enemy team (but still attack cats)
+        boolean attackEnemyTeam = !rc.isCooperation()
+                || rc.getRoundNum() < Constants.COOPERATIVE_MODE_EXPLORATION_ROUND;
+
         tryFormRatKing();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
         TrapManager.placeRatTrap();
-        AttackManager.attack();
+        AttackManager.attack(attackEnemyTeam);
         CheeseManager.tryGrabCheese();
-        if (!MicroManager.doMicro())
+
+        if (!MicroManager.doMicro(attackEnemyTeam))
             move();
+
         CheeseManager.tryGrabCheese();
         CheeseManager.tryTransfer();
         CarryManager.tryPickup();
         CarryManager.tryThrow();
-        AttackManager.attack();
+        AttackManager.attack(attackEnemyTeam);
     }
 
     @Override
@@ -119,20 +125,23 @@ public class BabyRat extends Robot {
             return formationTarget;
         }
 
-        RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
-        if (r != null) {
-            return r.location;
-            // lastSeenEnemy = r.getLocation();
-            // return lastSeenEnemy;
+        boolean targetEnemyTeam = !rc.isCooperation()
+                || rc.getRoundNum() < Constants.COOPERATIVE_MODE_EXPLORATION_ROUND;
+
+        if (!targetEnemyTeam) {
+            Debug.addIndicatorString("CoopExplore");
+        }
+
+        if (targetEnemyTeam) {
+            RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
+            if (r != null) {
+                return r.location;
+            }
         }
 
         if (helpTarget != null) {
             return helpTarget;
         }
-
-        // if (target == null) {
-        // target = lastSeenEnemy;
-        // }
 
         if (target == null) {
             target = CheeseManager.findNearestCheese();
@@ -146,7 +155,6 @@ public class BabyRat extends Robot {
                 Explore.earlyExploreTarget = target;
             } else {
                 if (Explore.shouldExploitOverExplore()) {
-                    // target = Explore.getExploitTarget();
                     target = Explore.closestMine;
 
                     if (target == null)
