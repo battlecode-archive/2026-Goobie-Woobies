@@ -19,11 +19,11 @@ TEAM_NAME = "Goobie Woobies"
 
 maps = [
     # Default
-    "DefaultSmall",
-    "DefaultMedium",
-    "DefaultLarge",
-    "cheeseguardians",
-    "evileye",
+    # "DefaultSmall",
+    # "DefaultMedium",
+    # "DefaultLarge",
+    # "cheeseguardians",
+    # "evileye",
 
     # Sprint 1
     "cheesefarm",
