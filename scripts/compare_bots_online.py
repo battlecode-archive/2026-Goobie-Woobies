@@ -278,7 +278,7 @@ def send_scrimmage_requests(access_token, teams_to_test, selected_maps):
 
 def main():
     parser = ArgumentParser(description="Compare bots online via scrimmages.")
-    parser.add_argument("mode", choices=["half", "full"], help="half (5 teams) or full (10 teams)")
+    parser.add_argument("mode", choices=["half", "full", "best"], help="half (5 teams), full (10 teams), or best (top 5 teams)")
     parser.add_argument("--use_prev_maps", action="store_true", help="use the last set of maps from last_maps file")
 
     args = parser.parse_args()
@@ -307,7 +307,22 @@ def main():
     if my_profile and my_profile.get("rating") is not None:
         print(f"{TEAM_NAME} ladder rating: {my_profile['rating']}")
 
-    teams_to_test = get_teams_to_test(mode)
+    if mode == "best":
+        # Get top 5 teams on the ladder
+        try:
+            with open("unranked_accepted_teams_rating.json", "r") as json_file:
+                team_data = json.load(json_file)
+
+            sorted_teams = sorted(team_data.items(), key=lambda item: (-item[1]["rating"], item[0]))
+            # Filter out our own team and take top 5
+            top_teams = [team for team in sorted_teams if team[0] != TEAM_NAME][:5]
+            teams_to_test = [{"name": team[0], **team[1]} for team in top_teams]
+        except (FileNotFoundError, json.JSONDecodeError):
+            print("Error loading team data for --best mode.")
+            return
+    else:
+        teams_to_test = get_teams_to_test(mode)
+
     if teams_to_test:
         print(f"Scrimming {len(teams_to_test)} teams:")
         for team in teams_to_test:
