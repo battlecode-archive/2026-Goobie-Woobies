@@ -206,6 +206,7 @@ public class MicroManager {
         int minDistToEnemy = Constants.INF;
         int minDistToCat = Constants.INF;
         int minDistTrap = Constants.INF;
+        int minDistToUnawareRat = Constants.INF;
         MapLocation closestEnemy;
         MapLocation closestCat;
         boolean canRatNap = false;
@@ -236,6 +237,10 @@ public class MicroManager {
 
             if (!isCat && !isFacingMe && dist <= myRange) {
                 canRatNap = true;
+            }
+
+            if (!isCat && !isFacingMe && dist < minDistToUnawareRat) {
+                minDistToUnawareRat = dist;
             }
 
             if (dist < minDistToEnemy) {
@@ -362,6 +367,11 @@ public class MicroManager {
                 return false;
 
             if (!inRange() && !isCarrying) {
+                if (minDistToUnawareRat < M.minDistToUnawareRat)
+                    return true;
+                if (minDistToUnawareRat > M.minDistToUnawareRat)
+                    return false;
+
                 if (minDistToEnemy < M.minDistToEnemy)
                     return true;
                 if (minDistToEnemy > M.minDistToEnemy)
