@@ -313,16 +313,21 @@ public class MicroManager {
                 return -1;
             if (catInRange && minDistToCat <= 4)
                 return -1;
+
+            if (enemiesInRange >= alliesDist2 + 3)
+                return 0;
             if (catsInMoveRange > 0 && alliesDist5 < 2)
                 return 0;
             if (enemyRatsInRange > 0 && alliesDist2 <= 1 && enemyRatsInRange > 1)
                 return 0;
-            if (enemiesInRange > alliesDist2 + 1)
-                return 0;
             if (enemyRatsInRange >= 2 && alliesDist2 < enemyRatsInRange)
                 return 0;
+
+            if (enemiesInRange > alliesDist2 + 1)
+                return 1;
             if (enemiesInMoveRange > alliesDist5 + 1)
                 return 1;
+
             if (weakEnemiesInRange > 0 && alliesDist2 >= weakEnemiesInRange)
                 return 2;
             return 2;
