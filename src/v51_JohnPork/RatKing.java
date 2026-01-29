@@ -29,8 +29,8 @@ public class RatKing extends Robot {
     @Override
     void beforeTurn() throws GameActionException {
         if ((turnCount >= 4) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-            && CommsArray.isSymmetryGloballyKnown()
-            && !CommsArray.isCheeseMinesRewritten())) {
+                && CommsArray.isSymmetryGloballyKnown()
+                && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -85,8 +85,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 2000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                    && CommsArray.isSymmetryGloballyKnown()
-                    && !CommsArray.isCheeseMinesRewritten()) {
+                        && CommsArray.isSymmetryGloballyKnown()
+                        && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -103,7 +103,8 @@ public class RatKing extends Robot {
 
         for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
             MapLocation mine = MapData.knownCheeseMines.locs[i];
-            if (mine == null) continue;
+            if (mine == null)
+                continue;
 
             if (SymmetryManager.isSymmetryDetermined()) {
                 if (CommsArray.isOnOurSide(mine)) {
@@ -137,8 +138,8 @@ public class RatKing extends Robot {
         if (CommsArray.livingRatKingCount == 1) {
             // Use friendly mines if symmetry known, otherwise all known mines
             FastIterableLocSet mineList = SymmetryManager.isSymmetryDetermined()
-                ? MapData.getFriendlySidedCheeseMines()
-                : MapData.getKnownCheeseMines();
+                    ? MapData.getFriendlySidedCheeseMines()
+                    : MapData.getKnownCheeseMines();
 
             MapLocation centerMine = MapData.getCheeseMineClosestToCenter(mineList);
 
@@ -201,8 +202,6 @@ public class RatKing extends Robot {
 
     void trySpawn() throws GameActionException {
         int globalCheese = rc.getGlobalCheese();
-        int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() / 2
-            : MapData.getKnownCheeseMinesCount();
         // int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
         // If above 3000 cheese, spawn regardless of limit
@@ -351,7 +350,7 @@ public class RatKing extends Robot {
         boolean onCooldown = Robot.turnCount - rallyPointClearedTurn < 5;
         boolean atMaxKings = ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS;
         boolean pastCutoff = ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
-            && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND;
+                && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND;
 
         if (atMaxKings || pastCutoff || globalCheese < 50) {
             CommsArray.clearFormationRallyPoint();
@@ -365,20 +364,21 @@ public class RatKing extends Robot {
         boolean lastMinute = ratKingsAlive < 2 && rc.getRoundNum() > 1900;
         boolean urgent = hurt || lastMinute;
 
-        int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() :
-            MapData.getFriendlySidedCheeseMinesCount();
+        int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount()
+                : MapData.getFriendlySidedCheeseMinesCount();
         boolean enoughMines = knownCheeseMines >= (ratKingsAlive * 3);
-//        boolean ballin = Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive - 1) * 2)
-//            && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
-        boolean enoughEcon =
-            Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive - 1) * 2) && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
-        boolean enoughCheese =
-            Robot.avgGlobalCheeseDeltaPerTurn20 >= (2 + (ratKingsAlive - 1)) && globalCheese >= (1975 + (ratKingsAlive - 1) * 200);
+        // boolean ballin = Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive -
+        // 1) * 2)
+        // && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
+        boolean enoughEcon = Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive - 1) * 2)
+                && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
+        boolean enoughCheese = Robot.avgGlobalCheeseDeltaPerTurn20 >= (2 + (ratKingsAlive - 1))
+                && globalCheese >= (1975 + (ratKingsAlive - 1) * 200);
         boolean enoughRats = estimatedMaxRats > 40;
         boolean bypassEnoughMines = rc.getRoundNum() > 1000 && (enoughEcon && enoughCheese && enoughRats);
-//        boolean shouldRally = urgent || (enoughMines && ballin);
-        boolean shouldRally =
-            urgent || (enoughMines && (enoughEcon || enoughCheese || enoughRats)) || bypassEnoughMines;
+        // boolean shouldRally = urgent || (enoughMines && ballin);
+        boolean shouldRally = urgent || (enoughMines && (enoughEcon || enoughCheese || enoughRats))
+                || bypassEnoughMines;
 
         if (!shouldRally)
             return;
@@ -387,7 +387,7 @@ public class RatKing extends Robot {
         if (currentRally != null) {
             // Clear if a rat king formed there
             if (rc.canSenseRobotAtLocation(currentRally)
-                && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+                    && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
                 CommsArray.clearFormationRallyPoint();
                 return;
             }
@@ -426,7 +426,7 @@ public class RatKing extends Robot {
 
         // Skip if location is blacklisted (unless urgent)
         if (!urgent && rallyPoint != null && rallyPoint.equals(blacklistedRallyPoint)
-            && Robot.turnCount < blacklistExpiresTurn) {
+                && Robot.turnCount < blacklistExpiresTurn) {
             return;
         }
 
@@ -441,12 +441,14 @@ public class RatKing extends Robot {
         // Single king: try opposite quadrant first for map control
         if (CommsArray.livingRatKingCount == 1 && SymmetryManager.isSymmetryDetermined()) {
             MapLocation loc = MapData.getMineInOppositeFriendlyQuadrant(myLoc, kings);
-            if (loc != null) return loc;
+            if (loc != null)
+                return loc;
         }
 
         // Try furthest friendly mine, then closest mine
         MapLocation loc = MapData.getFurthestFriendlyCheeseMineForRally(myLoc, kings);
-        if (loc != null) return loc;
+        if (loc != null)
+            return loc;
 
         return MapData.getCheeseMineRally(myLoc);
     }
@@ -479,8 +481,8 @@ public class RatKing extends Robot {
             }
         }
 
-        Direction[] dirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
-            Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST};
+        Direction[] dirs = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+                Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST };
         for (int dist = 3; dist <= 5; dist++) {
             for (Direction dir : dirs) {
                 MapLocation candidate = ratKingLoc;

@@ -76,6 +76,8 @@ public class SpawnManager {
             if (!Robot.rc.canBuildRat(loc))
                 continue;
             int d = loc.distanceSquaredTo(target);
+            if (d <= 4)
+                continue;
             if (bestLoc == null || d < bestDist) {
                 bestDist = d;
                 bestLoc = loc;
@@ -84,7 +86,7 @@ public class SpawnManager {
         if (bestLoc == null || !Robot.rc.canBuildRat(bestLoc))
             return;
 
-        Direction dir = Robot.rc.getLocation().directionTo(bestLoc);
+        Direction dir = Robot.rc.getLocation().directionTo(target);
         if (Robot.rc.canTurn(dir))
             Robot.rc.turn(dir);
         Robot.rc.buildRat(bestLoc);
