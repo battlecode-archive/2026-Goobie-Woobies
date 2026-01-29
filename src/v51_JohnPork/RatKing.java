@@ -369,9 +369,10 @@ public class RatKing extends Robot {
             Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive - 1) * 2) && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
         boolean enoughCheese =
             Robot.avgGlobalCheeseDeltaPerTurn20 >= (2 + (ratKingsAlive - 1)) && globalCheese >= (1975 + (ratKingsAlive - 1) * 200);
-
+        boolean enoughRats = estimatedMaxRats > 40;
+        boolean bypassEnoughMines = rc.getRoundNum() > 1000 && (enoughEcon && enoughCheese && enoughRats);
 //        boolean shouldRally = urgent || (enoughMines && ballin);
-        boolean shouldRally = urgent || (enoughMines && (enoughEcon || enoughCheese));
+        boolean shouldRally = urgent || (enoughMines && (enoughEcon || enoughCheese || enoughRats)) || bypassEnoughMines;
 
         if (!shouldRally)
             return;
