@@ -114,6 +114,10 @@ public class RatKing extends Robot {
     void afterTurn() throws GameActionException {
         flippedAliveBitThisTurn = CommsArray.writeRatKingLocHealthAndFlipAlive(flippedAliveBitThisTurn, rc.getHealth());
 
+        // Refresh cache after writing our location so trySetFormationRallyPoint sees us
+        cachedRatKingInfoRound = -1;
+        cacheRatKingInfoIfNeeded();
+
         if (turnCount > 2)
             trySetFormationRallyPoint();
 
@@ -388,6 +392,9 @@ public class RatKing extends Robot {
             MapLocation mine = MapData.knownCheeseMines.locs[i];
             if (mine == null)
                 break;
+
+            if (Util.chebyshevDistanceTo(myLoc, mine) <= 3)
+                continue;
 
             if (MapData.hasRatKing(mine, cachedRatKingLocs))
                 continue;
