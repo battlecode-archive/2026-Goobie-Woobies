@@ -232,13 +232,18 @@ public class MapData {
         MapLocation closest = null;
         int minDist = Integer.MAX_VALUE;
 
-        for (int i = 0; i < knownCheeseMines.size; i++) {
-            MapLocation mineLoc = knownCheeseMines.locs[i];
+        // if we got TONS of baby rats, half chance u try exploiting only enemy sided cheese mine
+        FastIterableLocSet cheeseMineList = knownCheeseMines;
+        if (Robot.estimatedMinRats > 24 && Robot.RNG.nextBoolean())
+            cheeseMineList = MapData.enemySidedCheeseMines;
+
+        for (int i = 0; i < cheeseMineList.size; i++) {
+            MapLocation mineLoc = cheeseMineList.locs[i];
             if (mineLoc == null)
                 continue;
 
             if (!hasCheeseMine(mineLoc)) {
-                Debug.println("ERROR: Location " + mineLoc + " in knownCheeseMines but hasCheeseMine() returns false!");
+                Debug.println("ERROR: Location " + mineLoc + " in cheeseMineList but hasCheeseMine() returns false!");
                 MapData.addCheeseMineToCache(mineLoc);
                 continue;
             }

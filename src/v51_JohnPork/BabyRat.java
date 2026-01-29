@@ -344,7 +344,7 @@ public class BabyRat extends Robot {
 
         MapLocation myLoc = rc.getLocation();
 
-        if (Util.chebyshevDistanceTo(rallyPoint, myLoc) > 25) {
+        if (Util.chebyshevDistanceTo(rallyPoint, myLoc) > 40) {
             return null;
         }
 
