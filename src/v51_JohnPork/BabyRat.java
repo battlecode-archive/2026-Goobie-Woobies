@@ -534,7 +534,7 @@ public class BabyRat extends Robot {
             return;
         }
 
-        if (rc.canBecomeRatKing()) {
+        if (Util.chebyshevDistanceTo(rallyPoint, rc.getLocation()) <= 4 && rc.canBecomeRatKing()) {
             rc.becomeRatKing();
             CommsArray.clearFormationRallyPoint();
         }
