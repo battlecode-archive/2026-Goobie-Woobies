@@ -13,11 +13,7 @@ public class MapData {
 
     static int[][] map;
 
-    // Cache of known cheese mines - avoids O(W*H) scan
-    // Uses FastIterableLocSet for efficient iteration over MapLocations
     static final FastIterableLocSet knownCheeseMines = new FastIterableLocSet(100);
-    private static boolean knownCheeseMinesNeedsUpdate = false;
-    // cheese mines that get blacklisted, so we don't keep trying to explore to them
     static final HashMap<MapLocation, Integer> exploreBlacklistCheeseMines = new HashMap<MapLocation, Integer>();
 
     // Cheese mines on "our side" vs "enemy side" of symmetry line
@@ -151,19 +147,13 @@ public class MapData {
             map[x][y] |= CHEESE_MINE_BIT | SEEN_BIT;
             // Add to FastIterableLocSet cache
             knownCheeseMines.add(loc);
-            knownCheeseMinesNeedsUpdate = true; // Mark that array needs updating
+            knownCheeseMines.updateIterable();
         }
     }
 
     public static MapLocation getClosestCheeseMine(MapLocation from) {
         if (knownCheeseMines.size == 0)
             return null;
-
-        // Update the iterable array if we've added new locations
-        if (knownCheeseMinesNeedsUpdate) {
-            knownCheeseMines.updateIterable();
-            knownCheeseMinesNeedsUpdate = false;
-        }
 
         MapLocation closest = null;
         int minDist = Integer.MAX_VALUE;
@@ -193,7 +183,6 @@ public class MapData {
         MapLocation closest = null;
         int minDist = Constants.INF;
 
-        knownCheeseMines.updateIterable();
         for (int i = 0; i < knownCheeseMines.size; i++) {
             MapLocation mineLoc = knownCheeseMines.locs[i];
             if (mineLoc == null)
@@ -236,11 +225,6 @@ public class MapData {
     public static MapLocation getClosestNonBlacklistedCheeseMine(MapLocation from, MapLocation[] excludeKings) {
         if (knownCheeseMines.size == 0)
             return null;
-
-        if (knownCheeseMinesNeedsUpdate) {
-            knownCheeseMines.updateIterable();
-            knownCheeseMinesNeedsUpdate = false;
-        }
 
         int currentRound = Robot.rc.getRoundNum();
         MapLocation closest = null;
@@ -309,11 +293,6 @@ public class MapData {
     public static MapLocation getCheeseMineClosestToCenter() {
         if (knownCheeseMines.size == 0)
             return null;
-
-        if (knownCheeseMinesNeedsUpdate) {
-            knownCheeseMines.updateIterable();
-            knownCheeseMinesNeedsUpdate = false;
-        }
 
         MapLocation closest = null;
         int minDist = Integer.MAX_VALUE;

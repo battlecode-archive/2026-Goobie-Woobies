@@ -30,23 +30,24 @@ public class CommsArray {
     private static final int LAST_RK_DISINTEGRATION_DECADE_OFFSET = RAT_KING_SECTION_END;
 
     private static final int SYMMETRY_SECTION_START = LAST_RK_DISINTEGRATION_DECADE_OFFSET
-            + LAST_RK_DISINTEGRATION_DECADE_BITS;
+        + LAST_RK_DISINTEGRATION_DECADE_BITS;
     private static final int SYMMETRY_SECTION_END = SYMMETRY_SECTION_START + SYMMETRY_BITS;
     private static final int REWRITTEN_FLAG_SECTION_END = SYMMETRY_SECTION_END + REWRITTEN_FLAG_BITS;
     private static final int FORMATION_RALLY_POINT_OFFSET = REWRITTEN_FLAG_SECTION_END; // 12 bits
     private static final int LAST_RALLY_SUCCESS_DECADE_BITS = 8;
     private static final int LAST_RALLY_SUCCESS_DECADE_OFFSET = FORMATION_RALLY_POINT_OFFSET + LOCATION_BITS;
-    private static final int CHEESE_MINE_SECTION_START = LAST_RALLY_SUCCESS_DECADE_OFFSET + LAST_RALLY_SUCCESS_DECADE_BITS;
+    private static final int CHEESE_MINE_SECTION_START =
+        LAST_RALLY_SUCCESS_DECADE_OFFSET + LAST_RALLY_SUCCESS_DECADE_BITS;
     private static final int CHEESE_MINE_LOCATION_BITS = LOCATION_BITS;
     private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - CHEESE_MINE_SECTION_START)
-            / CHEESE_MINE_LOCATION_BITS;
+        / CHEESE_MINE_LOCATION_BITS;
 
     public static int ratKingIndex = -1;
     public static int livingRatKingCount = 0;
 
     private static int cheeseMineInitProgress = 0;
     private static boolean isFirstRatKing = false;
-    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
+    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
     private static int cheeseMineReadingPointer = 0;
     private static final FastIntSet locationsInSharedArray = new FastIntSet();
     private static boolean isRewritingSharedArray = false;
@@ -173,9 +174,9 @@ public class CommsArray {
 
         int encodedLoc = Util.locationToInt(myLoc);
         int healthValue = Math.min((1 << RAT_KING_HEALTH_BITS) - 1,
-                (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
+            (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
         int newCombined = (encodedLoc << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT))
-                | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
+            | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
         return flippedAliveBit;
     }
@@ -259,7 +260,7 @@ public class CommsArray {
 
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS,
-                Util.NULL_LOCATION_INT << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT));
+            Util.NULL_LOCATION_INT << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT));
     }
 
     public static MapLocation getClosestRatKing(MapLocation from) throws GameActionException {
@@ -282,7 +283,7 @@ public class CommsArray {
     }
 
     public static MapLocation getClosestRatKingNotIncludingSelf(MapLocation from, int ratKingIndex)
-            throws GameActionException {
+        throws GameActionException {
         MapLocation closest = null;
         int closestDist = Integer.MAX_VALUE;
 
@@ -443,7 +444,7 @@ public class CommsArray {
         // Read one location at a time from the pointer until we hit null or end
         while (cheeseMineReadingPointer < MAX_CHEESE_MINE_LOCATIONS) {
             encodedLoc = readBits(CHEESE_MINE_SECTION_START + (cheeseMineReadingPointer * CHEESE_MINE_LOCATION_BITS),
-                    CHEESE_MINE_LOCATION_BITS);
+                CHEESE_MINE_LOCATION_BITS);
 
             // If we hit null (0xFFC or higher), stop reading
             if (encodedLoc >= 0xFFC) {
@@ -627,7 +628,7 @@ public class CommsArray {
         boolean hitEnd = false;
 
         while (rewritingReadPointer < MAX_CHEESE_MINE_LOCATIONS) {
-            if (Clock.getBytecodeNum() - startBytecode > maxBytecode - 300) {
+            if (Clock.getBytecodeNum() - startBytecode > maxBytecode - 350) {
                 return;
             }
 
@@ -672,7 +673,7 @@ public class CommsArray {
                 if (loc.equals(locToKeep)) {
                     if (rewritingReadPointer != rewritingWritePointer) {
                         int writeBitOffset = CHEESE_MINE_SECTION_START
-                                + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                         writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                         locationsInSharedArray.add(locToKeepInt);
                         if (rewritingReadPointer < rewritingWritePointer) {
@@ -685,7 +686,7 @@ public class CommsArray {
                 } else {
                     clearCheeseMineLoc(rewritingReadPointer);
                     int writeBitOffset = CHEESE_MINE_SECTION_START
-                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                        + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                     writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                     locationsInSharedArray.add(locToKeepInt);
                     rewritingWritePointer++;
@@ -696,7 +697,7 @@ public class CommsArray {
                 }
                 if (rewritingReadPointer != rewritingWritePointer) {
                     int writeBitOffset = CHEESE_MINE_SECTION_START
-                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                        + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                     writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, encodedLoc);
                     locationsInSharedArray.add(encodedLoc);
                     if (rewritingReadPointer < rewritingWritePointer) {
@@ -786,8 +787,8 @@ public class CommsArray {
             bitsToRead = Math.min(bitsRemaining, bitsAvailableInSlot);
 
             result = (result << bitsToRead)
-                    | (((Robot.rc.readSharedArray(currentBitPos / 10)) >> (bitsAvailableInSlot - bitsToRead))
-                            & ((1 << bitsToRead) - 1));
+                | (((Robot.rc.readSharedArray(currentBitPos / 10)) >> (bitsAvailableInSlot - bitsToRead))
+                & ((1 << bitsToRead) - 1));
 
             currentBitPos += bitsToRead;
             bitsRemaining -= bitsToRead;

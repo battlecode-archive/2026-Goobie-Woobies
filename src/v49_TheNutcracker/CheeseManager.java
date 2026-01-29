@@ -94,13 +94,17 @@ public class CheeseManager {
         MapLocation target = null;
         int minDist = Constants.INF;
 
+        MapLocation loc;
+        int dist;
         MapInfo[] infos = Robot.rc.senseNearbyMapInfos();
-        for (MapInfo info : infos) {
+        MapInfo info;
+        for (int i = infos.length; --i >= 0; ) {
+            info = infos[i];
             if (info.getCheeseAmount() <= 0)
                 continue;
 
-            MapLocation loc = info.getMapLocation();
-            int dist = me.distanceSquaredTo(loc);
+            loc = info.getMapLocation();
+            dist = me.distanceSquaredTo(loc);
             if (target == null || dist < minDist) {
                 minDist = dist;
                 target = loc;

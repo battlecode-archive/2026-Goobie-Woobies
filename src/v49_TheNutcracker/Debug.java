@@ -12,7 +12,7 @@ public class Debug {
     static final boolean PATHING = false;
     static final boolean MICRO = false;
     static final boolean MAP_DATA = false;
-    static final boolean CHECK_BYTECODE = false;
+    static final boolean CHECK_BYTECODE = true;
     static final int CHECK_BYTECODE_ID = 6969;
 
     private static StringBuilder sb;
@@ -43,8 +43,8 @@ public class Debug {
             int endRound = RobotPlayer.rc.getRoundNum();
             if (startRound != endRound) {
                 String errorMsg = String.format(
-                        "BYTECODE EXCEEDED! Robot ID: %d, Start Round: %d, End Round: %d, Turn Count: %d",
-                        RobotPlayer.rc.getID(), startRound, endRound, Robot.turnCount);
+                    "BYTECODE EXCEEDED! Robot ID: %d, Start Round: %d, End Round: %d, Turn Count: %d",
+                    RobotPlayer.rc.getID(), startRound, endRound, Robot.turnCount);
                 System.out.println(errorMsg);
                 System.err.println(errorMsg);
                 RobotPlayer.rc.resign();
@@ -124,7 +124,7 @@ public class Debug {
     }
 
     public static void setIndicatorLine(boolean cond, MapLocation startLoc, MapLocation endLoc, int r, int g, int b)
-            throws GameActionException {
+        throws GameActionException {
         if (VERBOSE && INDICATORS && cond && startLoc != null && endLoc != null && RobotPlayer.rc != null) {
             RobotPlayer.rc.setIndicatorLine(startLoc, endLoc, r, g, b);
         }
@@ -135,7 +135,7 @@ public class Debug {
     }
 
     public static void setIndicatorLine(MapLocation startLoc, MapLocation endLoc, int r, int g, int b)
-            throws GameActionException {
+        throws GameActionException {
         setIndicatorLine(INDICATORS, startLoc, endLoc, r, g, b);
     }
 }
