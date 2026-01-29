@@ -5,10 +5,10 @@ import battlecode.common.GameActionException;
 import battlecode.common.MapLocation;
 
 public class Debug {
-    static final boolean VERBOSE = false;
-    static final boolean FAIL_FAST = false;
-    static final boolean INFO = false;
-    static final boolean INDICATORS = false;
+    static final boolean VERBOSE = true;
+    static final boolean FAIL_FAST = true;
+    static final boolean INFO = true;
+    static final boolean INDICATORS = true;
     static final boolean PATHING = false;
     static final boolean MICRO = false;
     static final boolean MAP_DATA = false;

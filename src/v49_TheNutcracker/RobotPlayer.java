@@ -20,6 +20,7 @@ public class RobotPlayer {
             try {
                 if ((r instanceof BabyRat && rc.getType().isRatKingType())) {
                     r = new RatKing(rc);
+                    Robot.turnCount = 0;
                 }
                 r.runOneTurn();
             } catch (GameActionException e) {

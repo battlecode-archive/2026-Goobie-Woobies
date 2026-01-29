@@ -7,10 +7,12 @@ import v49_TheNutcracker.Fast.FastIntSet;
  * Memory Layout:
  * [0-84] : 5 Rat King locations (12 bits location + 4 bits health [0-500
  * scaled] + 1 bit alive each = 85 bits)
- * [85-87] : Symmetry (3 bits) (one bit per symmetry type disqualified)
- * [88] : Cheese mines rewritten flag (1 bit)
- * [89-100] : Formation rally point (12 bits location)
- * [101-628]: Cheese mine locations (44 × 12 bits each)
+ * [85-92] : Last disintegration decade (8 bits, roundNum/10)
+ * [93-95] : Symmetry (3 bits) (one bit per symmetry type disqualified)
+ * [96] : Cheese mines rewritten flag (1 bit)
+ * [97-108] : Formation rally point (12 bits location)
+ * [109-116] : Last rally success round (8 bits, roundNum/10)
+ * [117-...]: Cheese mine locations (12 bits each)
  */
 public class CommsArray {
     private static final int TOTAL_BITS = 10 * GameConstants.SHARED_ARRAY_SIZE;
@@ -23,10 +25,18 @@ public class CommsArray {
     private static final int RAT_KING_ALIVE_BIT = 1;
     private static final int RAT_KING_LOCATION_BITS = LOCATION_BITS + RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT;
     private static final int RAT_KING_SECTION_END = GameConstants.MAX_NUMBER_OF_RAT_KINGS * RAT_KING_LOCATION_BITS;
-    private static final int SYMMETRY_SECTION_END = RAT_KING_SECTION_END + SYMMETRY_BITS;
+
+    private static final int LAST_RK_DISINTEGRATION_DECADE_BITS = 8;
+    private static final int LAST_RK_DISINTEGRATION_DECADE_OFFSET = RAT_KING_SECTION_END;
+
+    private static final int SYMMETRY_SECTION_START = LAST_RK_DISINTEGRATION_DECADE_OFFSET
+            + LAST_RK_DISINTEGRATION_DECADE_BITS;
+    private static final int SYMMETRY_SECTION_END = SYMMETRY_SECTION_START + SYMMETRY_BITS;
     private static final int REWRITTEN_FLAG_SECTION_END = SYMMETRY_SECTION_END + REWRITTEN_FLAG_BITS;
-    private static final int FORMATION_RALLY_POINT_OFFSET = REWRITTEN_FLAG_SECTION_END; // [89-100], 12 bits
-    private static final int CHEESE_MINE_SECTION_START = REWRITTEN_FLAG_SECTION_END + LOCATION_BITS; // [101-...]
+    private static final int FORMATION_RALLY_POINT_OFFSET = REWRITTEN_FLAG_SECTION_END; // 12 bits
+    private static final int LAST_RALLY_SUCCESS_DECADE_BITS = 8;
+    private static final int LAST_RALLY_SUCCESS_DECADE_OFFSET = FORMATION_RALLY_POINT_OFFSET + LOCATION_BITS;
+    private static final int CHEESE_MINE_SECTION_START = LAST_RALLY_SUCCESS_DECADE_OFFSET + LAST_RALLY_SUCCESS_DECADE_BITS;
     private static final int CHEESE_MINE_LOCATION_BITS = LOCATION_BITS;
     private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - CHEESE_MINE_SECTION_START)
             / CHEESE_MINE_LOCATION_BITS;
@@ -178,6 +188,33 @@ public class CommsArray {
                 livingRatKingCount++;
         }
     }
+
+    // region ============= DISINTEGRATION COOLDOWN =============
+
+    public static int readLastRatKingDisintegratedDecade() throws GameActionException {
+        return readBits(LAST_RK_DISINTEGRATION_DECADE_OFFSET, LAST_RK_DISINTEGRATION_DECADE_BITS);
+    }
+
+    public static void writeLastRatKingDisintegratedDecade(int decade) throws GameActionException {
+        if (!Robot.rc.getType().isRatKingType()) {
+            return;
+        }
+        writeBits(LAST_RK_DISINTEGRATION_DECADE_OFFSET, LAST_RK_DISINTEGRATION_DECADE_BITS, decade);
+    }
+
+    public static int readLastRallySuccessRound() throws GameActionException {
+        int decade = readBits(LAST_RALLY_SUCCESS_DECADE_OFFSET, LAST_RALLY_SUCCESS_DECADE_BITS);
+        return decade * 10;
+    }
+
+    public static void writeLastRallySuccessRound(int round) throws GameActionException {
+        if (!Robot.rc.getType().isRatKingType()) {
+            return;
+        }
+        writeBits(LAST_RALLY_SUCCESS_DECADE_OFFSET, LAST_RALLY_SUCCESS_DECADE_BITS, round / 10);
+    }
+
+    // endregion
 
     public static boolean isRatKingAlive(int index) throws GameActionException {
         if (index < 0 || index >= GameConstants.MAX_NUMBER_OF_RAT_KINGS)
@@ -763,12 +800,12 @@ public class CommsArray {
     // region ============= SYMMETRY =============
 
     public static boolean isSymmetryGloballyKnown() throws GameActionException {
-        int symmInfo = readBits(RAT_KING_SECTION_END, SYMMETRY_BITS);
+        int symmInfo = readBits(SYMMETRY_SECTION_START, SYMMETRY_BITS);
         return symmInfo == 0b011 || symmInfo == 0b101 || symmInfo == 0b110;
     }
 
     public static int readSymmetryBitsFromSharedArray() throws GameActionException {
-        return readBits(RAT_KING_SECTION_END, SYMMETRY_BITS);
+        return readBits(SYMMETRY_SECTION_START, SYMMETRY_BITS);
     }
 
     public static boolean isCheeseMinesRewritten() throws GameActionException {
@@ -793,7 +830,7 @@ public class CommsArray {
         }
 
         if (isSymmetryGloballyKnown()) {
-            int symmInfo = readBits(RAT_KING_SECTION_END, SYMMETRY_BITS);
+            int symmInfo = readBits(SYMMETRY_SECTION_START, SYMMETRY_BITS);
             if ((symmInfo & 0x1) != 0) {
                 SymmetryManager.discardR();
             }
@@ -838,7 +875,7 @@ public class CommsArray {
         if ((discardedSyms & SymmetryManager.H) != 0)
             symmetryBits |= 0b100;
 
-        writeBits(RAT_KING_SECTION_END, SYMMETRY_BITS, symmetryBits);
+        writeBits(SYMMETRY_SECTION_START, SYMMETRY_BITS, symmetryBits);
         Debug.println("RAT KING WROTE SYMMETRY TO SHARED ARRAY: " + SymmetryManager.getSymString());
     }
     // endregion
