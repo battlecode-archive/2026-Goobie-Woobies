@@ -29,14 +29,19 @@ public class CommsArray {
     private static final int CHEESE_MINE_SECTION_START = REWRITTEN_FLAG_SECTION_END + LOCATION_BITS; // [101-...]
     private static final int CHEESE_MINE_LOCATION_BITS = LOCATION_BITS;
     private static final int MAX_CHEESE_MINE_LOCATIONS = (TOTAL_BITS - CHEESE_MINE_SECTION_START)
-            / CHEESE_MINE_LOCATION_BITS;
+        / CHEESE_MINE_LOCATION_BITS;
 
     public static int ratKingIndex = -1;
     public static int livingRatKingCount = 0;
 
+    // Track which side of the map we spawned on (determined by first rat king position)
+    private static Boolean weAreOnLeftSide = null;  // For H symmetry
+    private static Boolean weAreOnBottomSide = null; // For V symmetry
+    private static Boolean weAreOnLeftOrBottomSide = null; // For R symmetry
+
     private static int cheeseMineInitProgress = 0;
     private static boolean isFirstRatKing = false;
-    private static final int[] previousAliveBits = new int[] { -1, -1, -1, -1, -1 };
+    private static final int[] previousAliveBits = new int[]{-1, -1, -1, -1, -1};
     private static int cheeseMineReadingPointer = 0;
     private static final FastIntSet locationsInSharedArray = new FastIntSet();
     private static boolean isRewritingSharedArray = false;
@@ -52,7 +57,51 @@ public class CommsArray {
     public static void init() throws GameActionException {
         if (Robot.rc.getType().isRatKingType()) {
             assignRatKingIndex();
+            // Determine which side of the map we're on based on our spawn position
+            initializeOurSide();
         }
+    }
+
+    /**
+     * Initialize which side of the map we're on based on a rat king's position.
+     * For rat kings, uses own position. For baby rats, uses first rat king from shared array.
+     */
+    private static void initializeOurSide() {
+        if (weAreOnLeftSide != null) return; // Already initialized
+
+        MapLocation refLoc = null;
+
+        if (Robot.rc.getType().isRatKingType()) {
+            // Rat king uses its own position
+            refLoc = Robot.rc.getLocation();
+        } else {
+            // Baby rat: look up first rat king from shared array
+            try {
+                refLoc = readRatKingLoc(0);
+                if (refLoc == null) {
+                    // Try other indices
+                    for (int i = 1; i < GameConstants.MAX_NUMBER_OF_RAT_KINGS; i++) {
+                        refLoc = readRatKingLoc(i);
+                        if (refLoc != null) break;
+                    }
+                }
+            } catch (GameActionException e) {
+                // Fall back to own position
+                refLoc = Robot.rc.getLocation();
+            }
+        }
+
+        if (refLoc == null) {
+            // Fallback: use own position (shouldn't happen normally)
+            refLoc = Robot.rc.getLocation();
+        }
+
+        int midX = Robot.W / 2;
+        int midY = Robot.H / 2;
+
+        weAreOnLeftSide = refLoc.x < midX;
+        weAreOnBottomSide = refLoc.y < midY;
+        weAreOnLeftOrBottomSide = (refLoc.x < midX) || (refLoc.x == midX && refLoc.y < midY);
     }
 
     private static void assignRatKingIndex() throws GameActionException {
@@ -163,9 +212,9 @@ public class CommsArray {
 
         int encodedLoc = Util.locationToInt(myLoc);
         int healthValue = Math.min((1 << RAT_KING_HEALTH_BITS) - 1,
-                (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
+            (health * ((1 << RAT_KING_HEALTH_BITS) - 1)) / RAT_KING_MAX_HEALTH);
         int newCombined = (encodedLoc << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT))
-                | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
+            | (healthValue << RAT_KING_ALIVE_BIT) | flippedAliveBit;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS, newCombined);
         return flippedAliveBit;
     }
@@ -222,7 +271,7 @@ public class CommsArray {
 
         int bitOffset = index * RAT_KING_LOCATION_BITS;
         writeBits(bitOffset, RAT_KING_LOCATION_BITS,
-                Util.NULL_LOCATION_INT << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT));
+            Util.NULL_LOCATION_INT << (RAT_KING_HEALTH_BITS + RAT_KING_ALIVE_BIT));
     }
 
     public static MapLocation getClosestRatKing(MapLocation from) throws GameActionException {
@@ -245,7 +294,7 @@ public class CommsArray {
     }
 
     public static MapLocation getClosestRatKingNotIncludingSelf(MapLocation from, int ratKingIndex)
-            throws GameActionException {
+        throws GameActionException {
         MapLocation closest = null;
         int closestDist = Integer.MAX_VALUE;
 
@@ -406,7 +455,7 @@ public class CommsArray {
         // Read one location at a time from the pointer until we hit null or end
         while (cheeseMineReadingPointer < MAX_CHEESE_MINE_LOCATIONS) {
             encodedLoc = readBits(CHEESE_MINE_SECTION_START + (cheeseMineReadingPointer * CHEESE_MINE_LOCATION_BITS),
-                    CHEESE_MINE_LOCATION_BITS);
+                CHEESE_MINE_LOCATION_BITS);
 
             // If we hit null (0xFFC or higher), stop reading
             if (encodedLoc >= 0xFFC) {
@@ -453,34 +502,15 @@ public class CommsArray {
         if (loc2 == null)
             return loc1;
 
-        int sym = SymmetryManager.getSym();
-        if (sym == SymmetryManager.H) {
-            int midX = Robot.W / 2;
-            boolean loc1OnOurSide = loc1.x < midX;
-            boolean loc2OnOurSide = loc2.x < midX;
-            if (loc1OnOurSide && !loc2OnOurSide)
-                return loc1;
-            if (!loc1OnOurSide && loc2OnOurSide)
-                return loc2;
-        } else if (sym == SymmetryManager.V) {
-            int midY = Robot.H / 2;
-            boolean loc1OnOurSide = loc1.y < midY;
-            boolean loc2OnOurSide = loc2.y < midY;
-            if (loc1OnOurSide && !loc2OnOurSide)
-                return loc1;
-            if (!loc1OnOurSide && loc2OnOurSide)
-                return loc2;
-        } else if (sym == SymmetryManager.R) {
-            int midX = Robot.W / 2;
-            int midY = Robot.H / 2;
-            boolean loc1OnOurSide = (loc1.x < midX) || (loc1.x == midX && loc1.y < midY);
-            boolean loc2OnOurSide = (loc2.x < midX) || (loc2.x == midX && loc2.y < midY);
-            if (loc1OnOurSide && !loc2OnOurSide)
-                return loc1;
-            if (!loc1OnOurSide && loc2OnOurSide)
-                return loc2;
-        }
+        // Prefer the location on our side
+        boolean loc1OnOurSide = isOnOurSide(loc1);
+        boolean loc2OnOurSide = isOnOurSide(loc2);
+        if (loc1OnOurSide && !loc2OnOurSide)
+            return loc1;
+        if (!loc1OnOurSide && loc2OnOurSide)
+            return loc2;
 
+        // Tiebreaker: prefer lower coordinates
         if (loc1.x < loc2.x)
             return loc1;
         if (loc1.x > loc2.x)
@@ -491,17 +521,25 @@ public class CommsArray {
     }
 
     public static boolean isOnOurSide(MapLocation loc) {
+        // Ensure our side is initialized
+        if (weAreOnLeftSide == null) {
+            initializeOurSide();
+        }
+
         int sym = SymmetryManager.getSym();
+        int midX = Robot.W / 2;
+        int midY = Robot.H / 2;
+
         if (sym == SymmetryManager.H) {
-            int midX = Robot.W / 2;
-            return loc.x < midX;
+            boolean locOnLeftSide = loc.x < midX;
+            // If we're on left, our side is left. If we're on right, our side is right.
+            return weAreOnLeftSide == locOnLeftSide;
         } else if (sym == SymmetryManager.V) {
-            int midY = Robot.H / 2;
-            return loc.y < midY;
+            boolean locOnBottomSide = loc.y < midY;
+            return weAreOnBottomSide == locOnBottomSide;
         } else if (sym == SymmetryManager.R) {
-            int midX = Robot.W / 2;
-            int midY = Robot.H / 2;
-            return (loc.x < midX) || (loc.x == midX && loc.y < midY);
+            boolean locOnLeftOrBottom = (loc.x < midX) || (loc.x == midX && loc.y < midY);
+            return weAreOnLeftOrBottomSide == locOnLeftOrBottom;
         }
         return true;
     }
@@ -635,7 +673,7 @@ public class CommsArray {
                 if (loc.equals(locToKeep)) {
                     if (rewritingReadPointer != rewritingWritePointer) {
                         int writeBitOffset = CHEESE_MINE_SECTION_START
-                                + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                         writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                         locationsInSharedArray.add(locToKeepInt);
                         if (rewritingReadPointer < rewritingWritePointer) {
@@ -648,7 +686,7 @@ public class CommsArray {
                 } else {
                     clearCheeseMineLoc(rewritingReadPointer);
                     int writeBitOffset = CHEESE_MINE_SECTION_START
-                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                        + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                     writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, locToKeepInt);
                     locationsInSharedArray.add(locToKeepInt);
                     rewritingWritePointer++;
@@ -659,7 +697,7 @@ public class CommsArray {
                 }
                 if (rewritingReadPointer != rewritingWritePointer) {
                     int writeBitOffset = CHEESE_MINE_SECTION_START
-                            + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
+                        + (rewritingWritePointer * CHEESE_MINE_LOCATION_BITS);
                     writeBits(writeBitOffset, CHEESE_MINE_LOCATION_BITS, encodedLoc);
                     locationsInSharedArray.add(encodedLoc);
                     if (rewritingReadPointer < rewritingWritePointer) {
@@ -749,8 +787,8 @@ public class CommsArray {
             bitsToRead = Math.min(bitsRemaining, bitsAvailableInSlot);
 
             result = (result << bitsToRead)
-                    | (((Robot.rc.readSharedArray(currentBitPos / 10)) >> (bitsAvailableInSlot - bitsToRead))
-                            & ((1 << bitsToRead) - 1));
+                | (((Robot.rc.readSharedArray(currentBitPos / 10)) >> (bitsAvailableInSlot - bitsToRead))
+                & ((1 << bitsToRead) - 1));
 
             currentBitPos += bitsToRead;
             bitsRemaining -= bitsToRead;
@@ -862,9 +900,6 @@ public class CommsArray {
     }
 
     public static void clearFormationRallyPoint() throws GameActionException {
-        if (!Robot.rc.getType().isRatKingType()) {
-            return;
-        }
         writeBits(FORMATION_RALLY_POINT_OFFSET, LOCATION_BITS, Util.NULL_LOCATION_INT);
     }
 

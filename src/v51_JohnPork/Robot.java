@@ -17,6 +17,18 @@ public abstract class Robot {
             Direction.NORTHWEST,
     };
 
+    // Income tracking
+    private static final int CHEESE_HISTORY_LEN = 41;
+    private static int lastSeenGlobalCheese = -1;
+    private static final int[] cheeseHistory = new int[CHEESE_HISTORY_LEN];
+    private static int cheeseHistorySize = 0;
+    private static int cheeseHistoryWrite = 0;
+
+    public static int globalCheeseDeltaPerTurn = 0;
+    public static int avgGlobalCheeseDeltaPerTurn10 = 0;
+    public static int avgGlobalCheeseDeltaPerTurn20 = 0;
+    public static int avgGlobalCheeseDeltaPerTurn40 = 0;
+
     /**
      * Enumeration of buildable objects in the game.
      */
@@ -70,6 +82,9 @@ public abstract class Robot {
 
     public void generalBeforeTurn() throws GameActionException {
         Debug.printBytecode("BEFORE GENERAL TURN", Debug.CHECK_BYTECODE_ID);
+
+        updateGlobalCheeseDeltaAverages();
+
         Debug.printBytecode("BEFORE REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
         CommsArray.checkForRewriteAndResetPointer();
         Debug.printBytecode("AFTER REWRITE ARRAY", Debug.CHECK_BYTECODE_ID);
@@ -98,9 +113,11 @@ public abstract class Robot {
 
         avg += UnitType.BABY_RAT.bytecodeLimit - Clock.getBytecodesLeft();
 
-        Debug.addIndicatorString("Avg BC: " + (avg / (turnCount + 1)));
+//        Debug.addIndicatorString("Avg BC: " + (avg / (turnCount + 1)));
 
-        Debug.addIndicatorString("c: " + rc.getRawCheese());
+        Debug.addIndicatorString("avg10: " + avgGlobalCheeseDeltaPerTurn10
+                + " avg20: " + avgGlobalCheeseDeltaPerTurn20
+                + " avg40: " + avgGlobalCheeseDeltaPerTurn40);
         Debug.flush();
     }
 
@@ -123,5 +140,39 @@ public abstract class Robot {
         int costIncrement = (currentCost - 10) / 10;
         estimatedMinRats = costIncrement * 4;
         estimatedMaxRats = estimatedMinRats + 3;
+    }
+
+    private static void updateGlobalCheeseDeltaAverages() {
+        int cur = rc.getGlobalCheese();
+        if (lastSeenGlobalCheese == -1) {
+            lastSeenGlobalCheese = cur;
+            cheeseHistory[0] = cur;
+            cheeseHistorySize = 1;
+            cheeseHistoryWrite = 1;
+            return;
+        }
+        int delta = cur - lastSeenGlobalCheese;
+        lastSeenGlobalCheese = cur;
+        globalCheeseDeltaPerTurn = delta;
+
+        cheeseHistory[cheeseHistoryWrite] = cur;
+        cheeseHistoryWrite = (cheeseHistoryWrite + 1) % CHEESE_HISTORY_LEN;
+        if (cheeseHistorySize < CHEESE_HISTORY_LEN) {
+            cheeseHistorySize++;
+        }
+
+        int w10 = 10, w20 = 20, w40 = 40;
+        if (cheeseHistorySize > w10) {
+            int idx10 = (cheeseHistoryWrite - 1 - w10 + CHEESE_HISTORY_LEN) % CHEESE_HISTORY_LEN;
+            avgGlobalCheeseDeltaPerTurn10 = (cur - cheeseHistory[idx10]) / w10;
+        }
+        if (cheeseHistorySize > w20) {
+            int idx20 = (cheeseHistoryWrite - 1 - w20 + CHEESE_HISTORY_LEN) % CHEESE_HISTORY_LEN;
+            avgGlobalCheeseDeltaPerTurn20 = (cur - cheeseHistory[idx20]) / w20;
+        }
+        if (cheeseHistorySize > w40) {
+            int idx40 = (cheeseHistoryWrite - 1 - w40 + CHEESE_HISTORY_LEN) % CHEESE_HISTORY_LEN;
+            avgGlobalCheeseDeltaPerTurn40 = (cur - cheeseHistory[idx40]) / w40;
+        }
     }
 }

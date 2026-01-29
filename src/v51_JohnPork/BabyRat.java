@@ -8,6 +8,19 @@ public class BabyRat extends Robot {
     static boolean hasMicro = false;
     private static boolean returningForCheese = false;
 
+    // Counterclockwise order of offsets from center
+    // N -> NW -> W -> SW -> S -> SE -> E -> NE
+    private static final int[][] CCW_OFFSETS = {
+        {0, 1},   // NORTH
+        {-1, 1},  // NORTHWEST
+        {-1, 0},  // WEST
+        {-1, -1}, // SOUTHWEST
+        {0, -1},  // SOUTH
+        {1, -1},  // SOUTHEAST
+        {1, 0},   // EAST
+        {1, 1}    // NORTHEAST
+    };
+
     BabyRat(RobotController rc) throws GameActionException {
         super(rc);
         MicroManager.init();
@@ -16,7 +29,7 @@ public class BabyRat extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        Debug.startBytecodeCheck();
+//        Debug.startBytecodeCheck();
         BugNav.allowedToTurnForFun = true;
         closestRatKing = CommsArray.getClosestRatKing(rc.getLocation());
 
@@ -76,7 +89,7 @@ public class BabyRat extends Robot {
         // }
         SymmetryManager.checkSym();
         Debug.printBytecode("AFTER AFTER TURN", Debug.CHECK_BYTECODE_ID);
-        Debug.checkBytecode();
+//        Debug.checkBytecode();
     }
 
     void move() throws GameActionException {
@@ -107,16 +120,16 @@ public class BabyRat extends Robot {
     }
 
     MapLocation getTarget() throws GameActionException {
+        MapLocation formationTarget = getFormationTarget();
+        if (formationTarget != null) {
+            return formationTarget;
+        }
+
         MapLocation target = null;
         boolean needReturn = needsToReturn();
 
         if (needReturn) {
             return closestRatKing;
-        }
-
-        MapLocation formationTarget = getFormationTarget();
-        if (formationTarget != null) {
-            return formationTarget;
         }
 
         RobotInfo r = getClosestEnemy(rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.opponent));
@@ -240,7 +253,7 @@ public class BabyRat extends Robot {
         // Clamp for distances outside [MIN, MAX] so we don't return with < MIN or
         // require > MAX
         cheeseThreshold = Math.max(Constants.MIN_CHEESE_TO_RETURN,
-                Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
+            Math.min(Constants.MAX_CHEESE_TO_RETURN, cheeseThreshold));
 
         // When global cheese is low, lower the threshold so we return with less carried
         // cheese
@@ -250,11 +263,11 @@ public class BabyRat extends Robot {
             int range = Constants.CHEESE_GLOBAL_NO_EFFECT - Constants.CHEESE_GLOBAL_MAX_EFFECT;
             int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
             int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
-                    - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
-                            Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+                - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
+                Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
             reduction = amount * maxReduction / range;
             cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR,
-                    cheeseThreshold - reduction);
+                cheeseThreshold - reduction);
         }
 
         Debug.addIndicatorString(" CT: " + cheeseThreshold + (reduction > 0 ? " (-" + reduction + ")" : ""));
@@ -330,9 +343,8 @@ public class BabyRat extends Robot {
         }
 
         MapLocation myLoc = rc.getLocation();
-        int distToRally = myLoc.distanceSquaredTo(rallyPoint);
 
-        if (distToRally > 100) {
+        if (Util.chebyshevDistanceTo(rallyPoint, myLoc) > 25) {
             return null;
         }
 
@@ -344,6 +356,31 @@ public class BabyRat extends Robot {
         }
 
         if (myLoc.distanceSquaredTo(rallyPoint) <= 2) {
+            // We're in the 3x3 square around rally point
+
+            // If we're at the center, stay there
+            if (myLoc.equals(rallyPoint)) {
+                return rallyPoint;
+            }
+
+            // Check if center is occupied by a baby rat
+            boolean centerOccupied = false;
+            if (rc.canSenseLocation(rallyPoint)) {
+                RobotInfo centerRobot = rc.senseRobotAtLocation(rallyPoint);
+                if (centerRobot != null && centerRobot.getType() == UnitType.BABY_RAT) {
+                    centerOccupied = true;
+                }
+            }
+
+            // If center is occupied, spin counterclockwise within the 3x3
+            if (centerOccupied) {
+                MapLocation ccwTarget = getCounterclockwiseTarget(myLoc, rallyPoint);
+                if (ccwTarget != null) {
+                    return ccwTarget;
+                }
+            }
+
+            // Original logic: find closest open slot (used when center is not occupied)
             MapLocation myTargetSlot = null;
             int minDist = Constants.INF;
 
@@ -384,6 +421,58 @@ public class BabyRat extends Robot {
         }
 
         return rallyPoint;
+    }
+
+    private MapLocation getCounterclockwiseTarget(MapLocation myLoc, MapLocation rallyPoint) throws GameActionException {
+        int dx = myLoc.x - rallyPoint.x;
+        int dy = myLoc.y - rallyPoint.y;
+
+        // Find current CCW index
+        int currentIdx = -1;
+        for (int i = 0; i < 8; i++) {
+            if (CCW_OFFSETS[i][0] == dx && CCW_OFFSETS[i][1] == dy) {
+                currentIdx = i;
+                break;
+            }
+        }
+
+        if (currentIdx == -1) {
+            // Should never happen if we're in the 3x3 and not at center
+            return null;
+        }
+
+        RobotInfo[] nearbyRats = rc.senseNearbyRobots(10, team);
+
+        // Try positions counterclockwise from current position
+        for (int i = 1; i <= 8; i++) {
+            int nextIdx = (currentIdx + i) % 8;
+            MapLocation nextLoc = rallyPoint.translate(CCW_OFFSETS[nextIdx][0], CCW_OFFSETS[nextIdx][1]);
+
+            if (!rc.onTheMap(nextLoc))
+                continue;
+
+            if (rc.canSenseLocation(nextLoc)) {
+                MapInfo info = rc.senseMapInfo(nextLoc);
+                if (!info.isPassable())
+                    continue;
+            }
+
+            // Check if occupied by a baby rat
+            boolean occupied = false;
+            for (RobotInfo r : nearbyRats) {
+                if (r.getLocation().equals(nextLoc) && r.getType() == UnitType.BABY_RAT) {
+                    occupied = true;
+                    break;
+                }
+            }
+
+            if (!occupied) {
+                return nextLoc;
+            }
+        }
+
+        // All slots occupied, stay where we are
+        return myLoc;
     }
 
     boolean isRallyBlocked(MapLocation center) throws GameActionException {

@@ -1,6 +1,7 @@
 package v51_JohnPork;
 
 import battlecode.common.*;
+import v51_JohnPork.Fast.FastIterableLocSet;
 
 public class RatKing extends Robot {
     private static final int[] otherRatKingPreviousAlive = new int[GameConstants.MAX_NUMBER_OF_RAT_KINGS];
@@ -10,6 +11,14 @@ public class RatKing extends Robot {
     static int spawnedRats = 0;
     static int cheeseSpentSpawning = 0;
     static boolean spawnedRatKing = false;
+    private static MapLocation target = null;
+    private static MapLocation lastSeenRallyPoint = null;
+    private static int rallyPointClearedTurn = -100;
+    private static int rallyFirstSeenTurn = -1;
+    private static MapLocation blacklistedRallyPoint = null;
+    private static int blacklistExpiresTurn = -1;
+    private static MapLocation centerMineTarget = null;
+    private static int centerMineTargetSetTurn = -1;
 
     public RatKing(RobotController rc) throws GameActionException {
         super(rc);
@@ -19,9 +28,9 @@ public class RatKing extends Robot {
 
     @Override
     void beforeTurn() throws GameActionException {
-        if ((turnCount >= 3) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                && CommsArray.isSymmetryGloballyKnown()
-                && !CommsArray.isCheeseMinesRewritten())) {
+        if ((turnCount >= 4) || !(CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
+            && CommsArray.isSymmetryGloballyKnown()
+            && !CommsArray.isCheeseMinesRewritten())) {
             MapData.updateMapInfos();
         }
 
@@ -59,6 +68,8 @@ public class RatKing extends Robot {
         trySpawn();
         AttackManager.attack();
         CheeseManager.tryGrabCheese();
+        target = getTarget();
+        Debug.addIndicatorString("Target: " + target);
         tryDig();
         move();
         tryDig();
@@ -74,8 +85,8 @@ public class RatKing extends Robot {
         if (spareBytecode > 2000) {
             if (CommsArray.isCheeseMinesInitialized()) {
                 if (CommsArray.ratKingIndex == 0 && SymmetryManager.isSymmetryDetermined()
-                        && CommsArray.isSymmetryGloballyKnown()
-                        && !CommsArray.isCheeseMinesRewritten()) {
+                    && CommsArray.isSymmetryGloballyKnown()
+                    && !CommsArray.isCheeseMinesRewritten()) {
                     Debug.println("RAT KING: Attempting to rewrite cheese mines. Spare bytecode: " + spareBytecode);
                     CommsArray.rewriteCheeseMines(spareBytecode);
                 }
@@ -90,34 +101,94 @@ public class RatKing extends Robot {
             checkOtherRatKingsForDeath();
         }
 
+        for (int i = 0; i < MapData.knownCheeseMines.size; i++) {
+            MapLocation mine = MapData.knownCheeseMines.locs[i];
+            if (mine == null) continue;
+
+            if (SymmetryManager.isSymmetryDetermined()) {
+                if (CommsArray.isOnOurSide(mine)) {
+                    Debug.setIndicatorDot(mine, 0, 255, 0);
+                } else {
+                    Debug.setIndicatorDot(mine, 255, 0, 0);
+                }
+            } else {
+                Debug.setIndicatorDot(mine, 0, 0, 255);
+            }
+        }
+
         // SymmetryManager.checkSym();
     }
 
     void move() throws GameActionException {
         if (hasMicro || !rc.isMovementReady())
             return;
-        MapLocation target = getTarget();
-        Debug.addIndicatorString("Target: " + target);
         BugNav.moveTo(target);
     }
 
     MapLocation getTarget() throws GameActionException {
         MapLocation myLoc = rc.getLocation();
-        MapLocation target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+        MapLocation center = Robot.centerLoc;
+        MapLocation target = null;
 
+        // Default: closest non-blacklisted mine (what we're "orbiting")
+        MapLocation currentOrbitMine = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
+
+        // Single king: prioritize mine closest to center
+        if (CommsArray.livingRatKingCount == 1) {
+            // Use friendly mines if symmetry known, otherwise all known mines
+            FastIterableLocSet mineList = SymmetryManager.isSymmetryDetermined()
+                ? MapData.getFriendlySidedCheeseMines()
+                : MapData.getKnownCheeseMines();
+
+            MapLocation centerMine = MapData.getCheeseMineClosestToCenter(mineList);
+
+            if (centerMine != null && currentOrbitMine != null) {
+                int centerMineDist = Util.chebyshevDistanceTo(center, centerMine);
+                int currentOrbitDist = Util.chebyshevDistanceTo(center, currentOrbitMine);
+
+                // Only switch if center mine is at least 1 tile closer to center
+                if (centerMineDist + 1 <= currentOrbitDist) {
+                    // Track when we started targeting this mine
+                    if (centerMineTarget == null || !centerMineTarget.equals(centerMine)) {
+                        centerMineTarget = centerMine;
+                        centerMineTargetSetTurn = Robot.turnCount;
+                    }
+
+                    // Timeout: if we've been trying for too long, blacklist it
+                    int maxTurns = Util.chebyshevDistanceTo(myLoc, centerMine) * 5 + 10;
+                    if (Robot.turnCount - centerMineTargetSetTurn > maxTurns) {
+                        MapData.blacklistCheeseMineForExploration(centerMine);
+                        centerMineTarget = null;
+                        centerMineTargetSetTurn = -1;
+                    } else {
+                        target = centerMine;
+                    }
+                }
+            } else if (centerMine != null) {
+                // No current orbit mine, just use center mine
+                target = centerMine;
+            }
+        }
+
+        // Fallback to closest non-blacklisted mine
+        if (target == null) {
+            target = currentOrbitMine;
+            centerMineTarget = null;
+        }
+
+        // If another king is closer to our target, blacklist and find another
         MapLocation closestKing = CommsArray.getClosestRatKingNotIncludingSelf(myLoc, CommsArray.ratKingIndex);
-
         if (closestKing != null && target != null) {
             if (closestKing.distanceSquaredTo(target) < myLoc.distanceSquaredTo(target)) {
                 MapData.blacklistCheeseMineForExploration(target);
-                target = MapData.getClosestNonBlacklistedCheeseMine(target);
+                target = MapData.getClosestNonBlacklistedCheeseMine(myLoc);
             }
         }
-        MapLocation cheeseTarget = CheeseManager.findNearestCheese();
-        Debug.addIndicatorString("closeCheeseMine: " + target);
 
-        if (cheeseTarget != null) {
-            if (target != null && Util.chebyshevDistanceTo(cheeseTarget, target) >= 2) {
+        // Grab nearby cheese on the way
+        MapLocation cheeseTarget = CheeseManager.findNearestCheese();
+        if (cheeseTarget != null && target != null) {
+            if (Util.chebyshevDistanceTo(cheeseTarget, target) >= 2) {
                 target = cheeseTarget;
             }
         }
@@ -131,7 +202,7 @@ public class RatKing extends Robot {
     void trySpawn() throws GameActionException {
         int globalCheese = rc.getGlobalCheese();
         int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() / 2
-                : MapData.getKnownCheeseMinesCount();
+            : MapData.getKnownCheeseMinesCount();
         // int effectiveCheese = globalCheese + (knownCheeseMines * 100);
 
         // If above 3000 cheese, spawn regardless of limit
@@ -258,53 +329,119 @@ public class RatKing extends Robot {
     }
 
     void trySetFormationRallyPoint() throws GameActionException {
+        MapLocation currentRally = CommsArray.readFormationRallyPoint();
         int ratKingsAlive = CommsArray.livingRatKingCount;
-        if (ratKingsAlive == GameConstants.MAX_NUMBER_OF_RAT_KINGS
-                || rc.getGlobalCheese() < 100
-                || estimatedMinRats < 8
-                || (ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
-                        && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND)) {
+        int globalCheese = rc.getGlobalCheese();
 
-            if (CommsArray.readFormationRallyPoint() != null)
-                CommsArray.clearFormationRallyPoint();
-            return;
+        // Track rally point transitions
+        if (lastSeenRallyPoint == null && currentRally != null) {
+            rallyFirstSeenTurn = Robot.turnCount;
+        }
+        if (lastSeenRallyPoint != null && currentRally == null) {
+            rallyPointClearedTurn = Robot.turnCount;
+            rallyFirstSeenTurn = -1;
+        }
+        lastSeenRallyPoint = currentRally;
+
+        // Draw white line to active rally point
+        if (currentRally != null) {
+            Debug.setIndicatorLine(rc.getLocation(), currentRally, 255, 255, 255);
         }
 
-        MapLocation currentRally = CommsArray.readFormationRallyPoint();
+        boolean onCooldown = Robot.turnCount - rallyPointClearedTurn < 5;
+        boolean atMaxKings = ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS;
+        boolean pastCutoff = ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
+            && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND;
+
+        if (onCooldown || atMaxKings || pastCutoff)
+            return;
+
+        boolean hurt = rc.getHealth() < Constants.RAT_KING_HURT_HP && !spawnedRatKing;
+        boolean lastMinute = ratKingsAlive < 2 && rc.getRoundNum() > 1900;
+        boolean urgent = hurt || lastMinute;
+
+        int knownCheeseMines = CommsArray.isSymmetryGloballyKnown() ? MapData.getKnownCheeseMinesCount() :
+            MapData.getFriendlySidedCheeseMinesCount();
+        boolean enoughMines = knownCheeseMines >= (ratKingsAlive * 3);
+//        boolean ballin = Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive - 1) * 2)
+//            && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
+        boolean enoughEcon =
+            Robot.avgGlobalCheeseDeltaPerTurn20 >= (3 + (ratKingsAlive - 1) * 2) && globalCheese >= (1000 + (ratKingsAlive - 1) * 200);
+        boolean enoughCheese =
+            Robot.avgGlobalCheeseDeltaPerTurn20 >= (2 + (ratKingsAlive - 1)) && globalCheese >= (1975 + (ratKingsAlive - 1) * 200);
+
+//        boolean shouldRally = urgent || (enoughMines && ballin);
+        boolean shouldRally = urgent || (enoughMines && (enoughEcon || enoughCheese));
+
+        if (!shouldRally)
+            return;
+
+        // === HANDLE EXISTING RALLY ===
         if (currentRally != null) {
+            // Clear if a rat king formed there
             if (rc.canSenseRobotAtLocation(currentRally)
-                    && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
+                && rc.senseRobotAtLocation(currentRally).getType().isRatKingType()) {
                 CommsArray.clearFormationRallyPoint();
+                return;
+            }
+
+            // Check if rally has been there too long (stale)
+            int chebyshevDist = Util.chebyshevDistanceTo(rc.getLocation(), currentRally);
+            int maxTurns = chebyshevDist * 6;
+
+            if (rallyFirstSeenTurn >= 0 && Robot.turnCount - rallyFirstSeenTurn >= maxTurns) {
+                // Blacklist this location for 300 turns
+                blacklistedRallyPoint = currentRally;
+                blacklistExpiresTurn = Robot.turnCount + 300;
+                CommsArray.clearFormationRallyPoint();
+                // Continue to set new rally
             } else {
+                // Rally exists and isn't stale, don't overwrite
                 return;
             }
         }
 
-        int myHealth = rc.getHealth();
-        boolean ballin = rc.getGlobalCheese() > (2450 + (ratKingsAlive - 1) * 150);
-        boolean lastMinuteKing = ratKingsAlive < 2 && rc.getRoundNum() > 1900;
-
-        if (!(myHealth < Constants.RAT_KING_HURT_HP && !spawnedRatKing) && !ballin
-                && !lastMinuteKing)
-            return;
-
+        // === FIND RALLY LOCATION ===
         MapLocation myLoc = rc.getLocation();
         RobotInfo[] nearbyEnemies = rc.senseNearbyRobots(visionRadiusSquared, opponent);
         boolean underThreat = nearbyEnemies.length > 3;
 
-        MapLocation preferredRallyPoint;
-
-        if (myHealth < Constants.RAT_KING_HURT_HP || underThreat || lastMinuteKing) {
-            preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, underThreat);
+        MapLocation rallyPoint;
+        if (urgent) {
+            // Urgent: find empty 3x3 beside existing RK
+            rallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, underThreat);
         } else {
-            preferredRallyPoint = MapData.getCheeseMineRally(myLoc);
-            if (preferredRallyPoint == null) {
-                preferredRallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, false);
-            }
+            // Normal: find cheese mine
+            rallyPoint = findBestMineForRally(myLoc);
+            if (rallyPoint == null)
+                rallyPoint = findRatKingFormationSpot(myLoc, nearbyEnemies, false);
+        }
+
+        // Skip if location is blacklisted (unless urgent)
+        if (!urgent && rallyPoint != null && rallyPoint.equals(blacklistedRallyPoint)
+            && Robot.turnCount < blacklistExpiresTurn) {
+            return;
         }
 
         RatKing.spawnedRatKing = true;
-        CommsArray.writeFormationRallyPoint(preferredRallyPoint);
+        rallyFirstSeenTurn = Robot.turnCount;
+        CommsArray.writeFormationRallyPoint(rallyPoint);
+    }
+
+    private MapLocation findBestMineForRally(MapLocation myLoc) throws GameActionException {
+        MapLocation[] kings = CommsArray.getRatKings();
+
+        // Single king: try opposite quadrant first for map control
+        if (CommsArray.livingRatKingCount == 1 && SymmetryManager.isSymmetryDetermined()) {
+            MapLocation loc = MapData.getMineInOppositeFriendlyQuadrant(myLoc, kings);
+            if (loc != null) return loc;
+        }
+
+        // Try furthest friendly mine, then closest mine
+        MapLocation loc = MapData.getFurthestFriendlyCheeseMineForRally(myLoc, kings);
+        if (loc != null) return loc;
+
+        return MapData.getCheeseMineRally(myLoc);
     }
 
     MapLocation findRatKingFormationSpot(MapLocation ratKingLoc, RobotInfo[] enemies, boolean underThreat) {
@@ -335,8 +472,8 @@ public class RatKing extends Robot {
             }
         }
 
-        Direction[] dirs = { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
-                Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST };
+        Direction[] dirs = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST,
+            Direction.NORTHEAST, Direction.SOUTHEAST, Direction.SOUTHWEST, Direction.NORTHWEST};
         for (int dist = 3; dist <= 5; dist++) {
             for (Direction dir : dirs) {
                 MapLocation candidate = ratKingLoc;
@@ -385,7 +522,7 @@ public class RatKing extends Robot {
 
     void tryDig() throws GameActionException {
         MapLocation me = Robot.rc.getLocation();
-        Direction dir = me.directionTo(getTarget());
+        Direction dir = me.directionTo(target);
         MapLocation front = me.add(dir);
         MapLocation frontFront = front.add(dir);
         MapLocation frontLeft = front.add(dir.rotateLeft());
