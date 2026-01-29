@@ -554,12 +554,6 @@ public class RatKing extends Robot {
             dig5 = dig3.add(dir.rotateRight());
         }
 
-        Debug.setIndicatorDot(dig1, 23, 23, 23);
-        Debug.setIndicatorDot(dig2, 23, 23, 23);
-        Debug.setIndicatorDot(dig3, 23, 23, 23);
-        Debug.setIndicatorDot(dig4, 23, 23, 23);
-        Debug.setIndicatorDot(dig5, 23, 23, 23);
-
         if (Robot.rc.canRemoveDirt(dig1)) {
             Robot.rc.removeDirt(dig1);
             return;
