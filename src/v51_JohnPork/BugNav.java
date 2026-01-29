@@ -20,7 +20,7 @@ public class BugNav {
             return;
         bugNav(loc);
 
-        if (allowedToTurnForFun && Robot.rc.canTurn()) {
+        if (Robot.rc.getType().isBabyRatType() && allowedToTurnForFun && Robot.rc.canTurn()) {
             Direction d = Robot.rc.getDirection();
             if (turnRight)
                 Robot.rc.turn(d.rotateRight().rotateRight());
@@ -63,7 +63,7 @@ public class BugNav {
         lastLocation = currentLocation;
         currentLocation = me;
         if (lastTargetLocation == null || lastTargetLocation.distanceSquaredTo(loc) > 8
-                || bugStackIndex >= MAX_STACK_SIZE - 10) {
+            || bugStackIndex >= MAX_STACK_SIZE - 10) {
             bugStack = new Direction[MAX_STACK_SIZE];
             bugStackIndex = 0;
             lastTargetLocation = loc;
@@ -74,8 +74,8 @@ public class BugNav {
         }
 
         while (bugStackIndex != 0 && (Robot.rc.canMove(bugStack[bugStackIndex - 1])
-                || (bugStackIndex > 1 && Robot.rc.canMove(bugStack[bugStackIndex - 2])
-                        && !me.add(bugStack[bugStackIndex - 2]).equals(lastLocation)))) {
+            || (bugStackIndex > 1 && Robot.rc.canMove(bugStack[bugStackIndex - 2])
+            && !me.add(bugStack[bugStackIndex - 2]).equals(lastLocation)))) {
             bugStackIndex--;
         }
         if (reachableFrom(me, loc)) {
@@ -101,17 +101,17 @@ public class BugNav {
             }
 
             if (MovementManager.canMove(dirToTarget) && score1 > bestScore
-                    && !me.add(dirToTarget).equals(lastLocation)) {
+                && !me.add(dirToTarget).equals(lastLocation)) {
                 bestDir = dirToTarget;
                 bestScore = score1;
             }
             if (MovementManager.canMove(dirToTarget.rotateLeft()) && score2 > bestScore
-                    && !me.add(dirToTarget.rotateLeft()).equals(lastLocation)) {
+                && !me.add(dirToTarget.rotateLeft()).equals(lastLocation)) {
                 bestDir = dirToTarget.rotateLeft();
                 bestScore = score2;
             }
             if (MovementManager.canMove(dirToTarget.rotateRight()) && score3 > bestScore
-                    && !me.add(dirToTarget.rotateRight()).equals(lastLocation)) {
+                && !me.add(dirToTarget.rotateRight()).equals(lastLocation)) {
                 bestDir = dirToTarget.rotateRight();
                 bestScore = score3;
             }
@@ -214,24 +214,24 @@ public class BugNav {
 
     static Direction[] fuzzyDirs(Direction dir) throws GameActionException {
         if (!Robot.right) {
-            return new Direction[] {
-                    dir,
-                    dir.rotateLeft(),
-                    dir.rotateRight(),
-                    dir.rotateLeft().rotateLeft(),
-                    dir.rotateRight().rotateRight(),
-                    dir.rotateLeft().rotateLeft().rotateLeft(),
-                    dir.rotateRight().rotateRight().rotateRight()
+            return new Direction[]{
+                dir,
+                dir.rotateLeft(),
+                dir.rotateRight(),
+                dir.rotateLeft().rotateLeft(),
+                dir.rotateRight().rotateRight(),
+                dir.rotateLeft().rotateLeft().rotateLeft(),
+                dir.rotateRight().rotateRight().rotateRight()
             };
         } else {
-            return new Direction[] {
-                    dir,
-                    dir.rotateRight(),
-                    dir.rotateLeft(),
-                    dir.rotateRight().rotateRight(),
-                    dir.rotateLeft().rotateLeft(),
-                    dir.rotateRight().rotateRight().rotateRight(),
-                    dir.rotateLeft().rotateLeft().rotateLeft(),
+            return new Direction[]{
+                dir,
+                dir.rotateRight(),
+                dir.rotateLeft(),
+                dir.rotateRight().rotateRight(),
+                dir.rotateLeft().rotateLeft(),
+                dir.rotateRight().rotateRight().rotateRight(),
+                dir.rotateLeft().rotateLeft().rotateLeft(),
             };
         }
     }

@@ -372,7 +372,8 @@ public class RatKing extends Robot {
         boolean enoughRats = estimatedMaxRats > 40;
         boolean bypassEnoughMines = rc.getRoundNum() > 1000 && (enoughEcon && enoughCheese && enoughRats);
 //        boolean shouldRally = urgent || (enoughMines && ballin);
-        boolean shouldRally = urgent || (enoughMines && (enoughEcon || enoughCheese || enoughRats)) || bypassEnoughMines;
+        boolean shouldRally =
+            urgent || (enoughMines && (enoughEcon || enoughCheese || enoughRats)) || bypassEnoughMines;
 
         if (!shouldRally)
             return;
@@ -524,23 +525,59 @@ public class RatKing extends Robot {
     void tryDig() throws GameActionException {
         MapLocation me = Robot.rc.getLocation();
         Direction dir = me.directionTo(target);
-        MapLocation front = me.add(dir);
-        MapLocation frontFront = front.add(dir);
-        MapLocation frontLeft = front.add(dir.rotateLeft());
-        MapLocation frontRight = front.add(dir.rotateRight());
 
-        if (Robot.rc.canRemoveDirt(frontFront)) {
-            Robot.rc.removeDirt(frontFront);
+        MapLocation front;
+        MapLocation dig1;
+        MapLocation dig2;
+        MapLocation dig3;
+        MapLocation dig4;
+        MapLocation dig5;
+
+        if (dir.dx != 0 && dir.dy != 0) {
+            front = me.add(dir);
+            dig1 = front.add(dir);
+            dig2 = front.add(dir.rotateLeft());
+            dig3 = front.add(dir.rotateRight());
+            dig4 = front.add(dir.rotateLeft().rotateLeft());
+            dig5 = front.add(dir.rotateRight().rotateLeft());
+        } else {
+            front = me.add(dir);
+            dig1 = front.add(dir);
+            dig2 = front.add(dir.rotateLeft());
+            dig3 = front.add(dir.rotateRight());
+            dig4 = dig2.add(dir.rotateLeft());
+            dig5 = dig3.add(dir.rotateRight());
+        }
+
+        Debug.setIndicatorDot(dig1, 23, 23, 23);
+        Debug.setIndicatorDot(dig2, 23, 23, 23);
+        Debug.setIndicatorDot(dig3, 23, 23, 23);
+        Debug.setIndicatorDot(dig4, 23, 23, 23);
+        Debug.setIndicatorDot(dig5, 23, 23, 23);
+
+        if (Robot.rc.canRemoveDirt(dig1)) {
+            Robot.rc.removeDirt(dig1);
             return;
         }
 
-        if (Robot.rc.canRemoveDirt(frontLeft)) {
-            Robot.rc.removeDirt(frontLeft);
+        if (Robot.rc.canRemoveDirt(dig2)) {
+            Robot.rc.removeDirt(dig2);
             return;
         }
 
-        if (Robot.rc.canRemoveDirt(frontRight)) {
-            Robot.rc.removeDirt(frontRight);
+        if (Robot.rc.canRemoveDirt(dig3)) {
+            Robot.rc.removeDirt(dig3);
+            return;
         }
+
+        if (Robot.rc.canRemoveDirt(dig4)) {
+            Robot.rc.removeDirt(dig4);
+            return;
+        }
+
+        if (Robot.rc.canRemoveDirt(dig5)) {
+            Robot.rc.removeDirt(dig5);
+        }
+
     }
 }
