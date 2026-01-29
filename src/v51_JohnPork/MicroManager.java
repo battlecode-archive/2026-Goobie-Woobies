@@ -43,11 +43,14 @@ public class MicroManager {
         }
 
         Debug.addIndicatorString(
-                "best micro: " + bestMicro.dir + "; best dir: " + rc.getLocation().directionTo(bestMicro.closestEnemy));
+                "best micro: " + bestMicro.dir + "; best dir: " +
+                (bestMicro.closestEnemy != null ? rc.getLocation().directionTo(bestMicro.closestEnemy) : "NONE"));
         if (canMove && bestMicro.dir == Direction.CENTER) {
-            Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
-            if (canTurn && bestMicro.closestEnemy != null && d != Direction.CENTER)
-                rc.turn(d);
+            if (canTurn && bestMicro.closestEnemy != null) {
+                Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
+                if (d != Direction.CENTER)
+                    rc.turn(d);
+            }
             MapLocation myLoc = rc.getLocation();
             Direction myDir = rc.getDirection();
             MapLocation l1 = myLoc.add(myDir);
@@ -66,9 +69,11 @@ public class MicroManager {
 
         if (canMove && bestMicro.dir != Direction.CENTER && rc.canMove(bestMicro.dir)) {
             rc.move(bestMicro.dir);
-            Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
-            if (canTurn && bestMicro.closestEnemy != null && d != Direction.CENTER)
-                rc.turn(d);
+            if (canTurn && bestMicro.closestEnemy != null) {
+                Direction d = rc.getLocation().directionTo(bestMicro.closestEnemy);
+                if (d != Direction.CENTER)
+                    rc.turn(d);
+            }
             return true;
         }
 
