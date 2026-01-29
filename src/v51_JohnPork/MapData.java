@@ -334,25 +334,25 @@ public class MapData {
         MapLocation furthest = null;
         int maxDist = -1;
 
-        // If sided cheese mines have been populated, use them
-        if (friendlySidedCheeseMines.size > 0) {
-            for (int i = 0; i < friendlySidedCheeseMines.size; i++) {
-                MapLocation mineLoc = friendlySidedCheeseMines.locs[i];
-                if (mineLoc == null)
-                    continue;
-
-                // Skip if a king already claims this mine
-                if (hasRatKing(mineLoc, kings))
-                    continue;
-
-                int dist = Util.chebyshevDistanceTo(from, mineLoc);
-                if (dist > maxDist) {
-                    maxDist = dist;
-                    furthest = mineLoc;
-                }
-            }
-            return furthest;
-        }
+//        // If sided cheese mines have been populated, use them
+//        if (friendlySidedCheeseMines.size > 0) {
+//            for (int i = 0; i < friendlySidedCheeseMines.size; i++) {
+//                MapLocation mineLoc = friendlySidedCheeseMines.locs[i];
+//                if (mineLoc == null)
+//                    continue;
+//
+//                // Skip if a king already claims this mine
+//                if (hasRatKing(mineLoc, kings))
+//                    continue;
+//
+//                int dist = Util.chebyshevDistanceTo(from, mineLoc);
+//                if (dist > maxDist) {
+//                    maxDist = dist;
+//                    furthest = mineLoc;
+//                }
+//            }
+//            return furthest;
+//        }
 
         // Fallback: use knownCheeseMines, find first mine at least 15 tiles away
         for (int i = 0; i < knownCheeseMines.size; i++) {
