@@ -113,16 +113,16 @@ public class BabyRat extends Robot {
     }
 
     MapLocation getTarget() throws GameActionException {
+        MapLocation formationTarget = getFormationTarget();
+        if (formationTarget != null) {
+            return formationTarget;
+        }
+
         MapLocation target = null;
         boolean needReturn = needsToReturn();
 
         if (needReturn) {
             return closestRatKing;
-        }
-
-        MapLocation formationTarget = getFormationTarget();
-        if (formationTarget != null) {
-            return formationTarget;
         }
 
         boolean targetEnemyTeam = !rc.isCooperation()
@@ -259,7 +259,7 @@ public class BabyRat extends Robot {
             int maxReduction = Constants.MIN_CHEESE_TO_RETURN - Constants.CHEESE_GLOBAL_RETURN_FLOOR;
             int amount = Constants.CHEESE_GLOBAL_NO_EFFECT
                     - Math.min(Constants.CHEESE_GLOBAL_NO_EFFECT,
-                            Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
+                    Math.max(Constants.CHEESE_GLOBAL_MAX_EFFECT, global));
             reduction = amount * maxReduction / range;
             cheeseThreshold = Math.max(Constants.CHEESE_GLOBAL_RETURN_FLOOR,
                     cheeseThreshold - reduction);
@@ -338,9 +338,10 @@ public class BabyRat extends Robot {
         }
 
         MapLocation myLoc = rc.getLocation();
-        int distToRally = myLoc.distanceSquaredTo(rallyPoint);
+//        int distToRally = myLoc.distanceSquaredTo(rallyPoint);
+        int tilesToRally = Util.chebyshevDistanceTo(rallyPoint, myLoc);
 
-        if (distToRally > 100) {
+        if (tilesToRally > 20) {
             return null;
         }
 

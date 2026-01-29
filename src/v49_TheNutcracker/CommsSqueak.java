@@ -20,7 +20,7 @@ public class CommsSqueak {
     private static final int NULL_LOCATION_INT = Util.NULL_LOCATION_INT;
 
     public static final FastIntSet discoveredPOILocsForKing = new FastIntSet();
-    private static final FastIntSet discoveredPOILocs = new FastIntSet();
+//    private static final FastIntSet discoveredPOILocs = new FastIntSet();
 
     public static boolean hasNewSymmetryToRelay = false;
     public static boolean hasNewSymmetryForKing = false;
@@ -74,7 +74,7 @@ public class CommsSqueak {
             set.remove(loc2);
         }
 
-        return new int[] { loc1, loc2 };
+        return new int[]{loc1, loc2};
     }
 
     private static int getSymmetryBitsForSqueak() throws GameActionException {
@@ -159,12 +159,12 @@ public class CommsSqueak {
                         discoveredPOILocsForKing.add(loc2);
                     }
                 } else {
-                    if (loc1 != NULL_LOCATION_INT) {
-                        discoveredPOILocs.add(loc1);
-                    }
-                    if (loc2 != NULL_LOCATION_INT) {
-                        discoveredPOILocs.add(loc2);
-                    }
+//                    if (loc1 != NULL_LOCATION_INT) {
+//                        discoveredPOILocs.add(loc1);
+//                    }
+//                    if (loc2 != NULL_LOCATION_INT) {
+//                        discoveredPOILocs.add(loc2);
+//                    }
                 }
             }
         }
@@ -176,7 +176,7 @@ public class CommsSqueak {
         checkedIds.clear();
         RobotInfo[] robots = Robot.rc.senseNearbyRobots(Robot.visionRadiusSquared, Robot.team);
         Message[] squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum());
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
@@ -186,7 +186,7 @@ public class CommsSqueak {
         }
         countAllies(squeaks, robots);
         squeaks = Robot.rc.readSqueaks(Robot.rc.getRoundNum() - 1);
-        for (int i = squeaks.length; --i >= 0;) {
+        for (int i = squeaks.length; --i >= 0; ) {
             int content = squeaks[i].getBytes();
             if (processedSqueaks.contains(content))
                 continue;
@@ -406,7 +406,7 @@ public class CommsSqueak {
 
         int intLoc = Util.locationToInt(mineLoc);
         discoveredPOILocsForKing.add(intLoc);
-        discoveredPOILocs.add(intLoc);
+//        discoveredPOILocs.add(intLoc);
     }
 
     public static void purgeKingBuffersAtStartOfTurn() throws GameActionException {
