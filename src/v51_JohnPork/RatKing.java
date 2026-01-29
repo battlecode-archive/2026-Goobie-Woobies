@@ -353,7 +353,12 @@ public class RatKing extends Robot {
         boolean pastCutoff = ratKingsAlive >= GameConstants.MAX_NUMBER_OF_RAT_KINGS_AFTER_CUTOFF
             && rc.getRoundNum() >= GameConstants.RAT_KING_CUTOFF_ROUND;
 
-        if (onCooldown || atMaxKings || pastCutoff)
+        if (atMaxKings || pastCutoff || globalCheese < 50) {
+            CommsArray.clearFormationRallyPoint();
+            return;
+        }
+
+        if (onCooldown)
             return;
 
         boolean hurt = rc.getHealth() < Constants.RAT_KING_HURT_HP && !spawnedRatKing;
